@@ -39,7 +39,9 @@ namespace MeowKitchen
             Card(new Rect(1100,24,312,132));
             Text(new Rect(1120,39,270,29),model.settled?"下一位客人":"("+(model.book.Current==null?"":model.book.Current.customer)+") "+(model.served?"已收到餐":"的订单"),titleStyle);
             Text(new Rect(1120,76,270,30),OrderRequest(model.book.Current),bodyStyle);
-            Text(new Rect(1120,116,270,24),"金色小鱼干  "+model.balance,smallStyle);
+            // M1-D2c：售价也从单子里读，别只报余额——玩家得先知道这单值几条鱼。
+            string price=model.book.Current==null?"":model.served?"本单 "+model.moneyOnTable+" 条待收":"售价 "+model.book.Current.price+" 条";
+            Text(new Rect(1120,113,270,24),"金色小鱼干  "+model.balance+(price==""?"":"　·　"+price),smallStyle);
             Card(new Rect(28,126,470,102));
             Text(new Rect(46,137,430,24),"现在可以做什么",smallStyle);
             Text(new Rect(46,165,430,57),model.NextStep(),bodyStyle);
@@ -51,7 +53,8 @@ namespace MeowKitchen
                 Fill(new Rect(1120,231,270*Mathf.Clamp01(model.bakeTime/(settings.bakingStageSeconds*4)),8),model.IsFire?accent:green);
                 Text(new Rect(1120,247,270,24),"留意颜色和提示音，熟了及时取出",smallStyle);
             }
-            if(model.served && !model.reviewRead) {
+            // M1-D2c：红点跟着「有没有一条没看过的评价」，而不是跟着 served（收钱后 served 会复位）。
+            if(model.rated!=null && !model.reviewRead) {
                 Fill(new Rect(1223,292,12,12),accent);
                 Text(new Rect(1242,284,170,30),"Tab · 新评价",bodyStyle);
             }
@@ -93,19 +96,19 @@ namespace MeowKitchen
         void Intro()
         {
             Fill(new Rect(0,0,1440,900),new Color(.1f,.16f,.13f,.52f)); Card(new Rect(390,236,660,456));
-            Text(new Rect(430,268,580,28),"第一份饼，从这里开始",smallStyle);
+            Text(new Rect(430,268,580,28),"今天一共 "+model.book.orders.Length+" 位客人",smallStyle);
             Text(new Rect(430,307,580,55),"老板，开门啦！",bigStyle);
             Text(new Rect(430,378,580,86),(model.book.Current==null?"今天的客人都走了。":model.book.Current.customer+"想要"+OrderRequest(model.book.Current)+"。")+"\n先熟悉厨房，照着左上角提示慢慢做。",bodyStyle);
             Text(new Rect(430,478,580,70),"WASD 走动，鼠标看四周。\n对准物件按 F 拿放；加工要按住 F，松开可以接着做。",bodyStyle);
             Text(new Rect(430,552,580,48),"出锅先拿在手上，装进方盘后才能加料、对折。\n锅外加工 " + settings.processingSeconds.ToString("0.#") + " 秒；烘饼计时保持原样。",smallStyle);
-            if(Button(new Rect(430,615,350,47),"开始第一单")) { started=true; SetCursor(true); }
+            if(Button(new Rect(430,615,350,47),"开始营业")) { started=true; SetCursor(true); }
             if(Button(new Rect(800,615,210,47),"退出",false)) Quit();
         }
         void Menu()
         {
             Fill(new Rect(0,0,1440,900),new Color(.1f,.16f,.13f,.6f)); Card(new Rect(480,244,480,407));
             if(confirmRestart) {
-                Text(new Rect(520,280,400,45),"重新开始这一单？",titleStyle);
+                Text(new Rect(520,280,400,45),"重新开始今天的营业？",titleStyle);
                 Text(new Rect(520,350,400,85),"这次的材料、钱和评价会重置。\n厨房会恢复到开始营业时。",bodyStyle);
                 if(Button(new Rect(520,457,400,47),"确认清空并重开")) Restart();
                 if(Button(new Rect(520,527,400,47),"返回，继续这次营业",false)) confirmRestart=false;
@@ -119,12 +122,14 @@ namespace MeowKitchen
         }
         void Reviews()
         {
-            if(model.served) model.reviewRead=true;
+            if(model.rated!=null) model.reviewRead=true;
             Fill(new Rect(0,0,1440,900),new Color(.1f,.16f,.13f,.6f)); Card(new Rect(420,220,600,450));
             Text(new Rect(460,259,520,45),"店铺评价",bigStyle);
-            OrderDef rated=model.book.Current;
-            Text(new Rect(460,326,520,30),model.served?(rated==null?"上一位客人":rated.customer)+"   ·   "+model.stars+" / 5 星":"第一天 · 暂无评价",titleStyle);
-            Text(new Rect(460,383,520,125),model.served?model.review:"把第一份饼交给客人后，他会留下评价。\n\n打开这个页面时，厨房里的计时全部暂停。",bodyStyle);
+            // M1-D2c：读「刚交付那单」（model.rated）。收钱后 book 已前进到下一单、
+            // served 也已复位，读 book.Current / served 都会把下一位顾客的名字挂到这一单的评语上。
+            OrderDef rated=model.rated;
+            Text(new Rect(460,326,520,30),rated==null?"第一天 · 暂无评价":rated.customer+"   ·   "+model.stars+" / 5 星",titleStyle);
+            Text(new Rect(460,383,520,125),rated==null?"把第一份饼交给客人后，他会留下评价。\n\n打开这个页面时，厨房里的计时全部暂停。":model.review,bodyStyle);
             Text(new Rect(460,525,520,42),model.AllOrdersDone?"今天的客人都收到餐了。接下来可以继续逛厨房，或重做一次。":"钱需要到出餐口手动收取，才会记入余额。",smallStyle);
             if(Button(new Rect(460,593,520,47),"返回厨房  /  Tab")) { reviewOpen=false; SetCursor(true); }
         }

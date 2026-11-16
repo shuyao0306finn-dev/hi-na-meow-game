@@ -354,6 +354,17 @@ namespace MeowKitchen
             m.slots[Spot.PlateShelf]=new Item(Kind.Plate); m.held=null; m.Press(Spot.PlateShelf);
             Require(!m.Press(Spot.Delivery) && m.book.Done,"no next-day entry once every order is settled");
             passed.Add("D-G09 三单全部完成后 Finished 为真且无下一天入口");
+
+            // D2c：评价页必须读「刚交付的那一单」。收钱时 book 已前进、served 也复位，
+            // 读 book.Current 会把下一位顾客的名字挂到上一单的评语上——这条用例专防这个回退。
+            m=new KitchenModel();
+            Item ratedPlate=Make(m,Orders.All[0]);
+            Deliver(m,ratedPlate);
+            Require(m.rated!=null && m.rated.id=="ORDER-01","delivery pins the rated order to the one just handed over");
+            m.Press(Spot.Delivery);
+            Require(m.rated!=null && m.rated.id=="ORDER-01","cash does not steal the review from the delivered order");
+            Require(m.book.Current!=null && m.book.Current.id=="ORDER-02" && m.rated!=m.book.Current,"the review does not follow the next customer");
+            passed.Add("D2c 评价跟随刚交付那单，收钱后不挂到下一位顾客名下");
             return passed.ToArray();
         }
     }

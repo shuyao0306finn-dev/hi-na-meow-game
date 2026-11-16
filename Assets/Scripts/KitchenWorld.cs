@@ -68,10 +68,11 @@ namespace MeowKitchen
             Label("厨房试作 02 · 按手绘图调整布局",new Vector3(-1.8f,2.55f,4.95f),.055f,wood,false);
             // Perimeter workflow follows the owner's sketch; the centre stays open.
             Counter(Spot.Flour,"01  面粉架",new Vector3(-6.4f,0,2.7f),new Color(.83f,.66f,.45f),1.65f,-90);
-            Counter(Spot.PotatoShelf,"土豆 / 原料架",new Vector3(-6.4f,0,.9f),new Color(.83f,.66f,.45f),1.65f,-90);
+            // M1-D2c：货架名从食材表取，新增一种料不用再回来改场景代码。
+            Counter(Spot.PotatoShelf,Ingredients.RawName(Ingredient.Potato)+" / 原料架",new Vector3(-6.4f,0,.9f),new Color(.83f,.66f,.45f),1.65f,-90);
             // D3 前置：火腿架与巧克力架补在背墙西段（垃圾桶左侧空档），与土豆架同属原料区，玩家不用绕到收银台一侧。
-            Counter(Spot.HamShelf,"火腿架",new Vector3(-4.55f,0,4.3f),new Color(.83f,.66f,.45f),.8f);
-            Counter(Spot.ChocolateShelf,"巧克力架",new Vector3(-5.35f,0,4.3f),new Color(.83f,.66f,.45f),.8f);
+            Counter(Spot.HamShelf,Ingredients.RawName(Ingredient.Ham)+"架",new Vector3(-4.55f,0,4.3f),new Color(.83f,.66f,.45f),.8f);
+            Counter(Spot.ChocolateShelf,Ingredients.RawName(Ingredient.Chocolate)+"架",new Vector3(-5.35f,0,4.3f),new Color(.83f,.66f,.45f),.8f);
             Shape("Ham shelf stock",PrimitiveType.Cylinder,new Vector3(-4.55f,1.1f,4.3f),new Vector3(.34f,.12f,.34f),new Color(.83f,.5f,.45f));
             Shape("Chocolate shelf stock",PrimitiveType.Cube,new Vector3(-5.35f,1.14f,4.3f),new Vector3(.36f,.16f,.36f),new Color(.4f,.28f,.22f));
             Counter(Spot.ToolShelf,"搅拌器",new Vector3(-6.4f,0,-1),sage,1.65f,-90);
