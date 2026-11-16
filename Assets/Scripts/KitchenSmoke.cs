@@ -99,8 +99,85 @@ namespace MeowKitchen
                 File.WriteAllText(Path.Combine(evidence,"运行检查.txt"),"PASS\nUnity "+Application.unityVersion+"\nGraphics: "+SystemInfo.graphicsDeviceType+"\nUpdated scene processing: 2 seconds\nBaking stage: 8 seconds (unchanged)\nNew layout: 15 workstation camera targets PASS\nPlayer collision: PASS\nPan output in hand: PASS\nLoose floor/table cake cannot fill or fold: PASS\nGround/table/plate transfers preserve cake: PASS\nOnly plated cake accepts filling and folding: PASS\nFirst order delivery and one-time collection: PASS\nBalance: "+model.balance+"\nReview stars: "+model.stars+"\n");
             } catch(Exception e) { failure=e.ToString(); }
             if(failure!=null) { FinishSmoke(false,failure); yield break; }
-            if(!headless) { yield return new WaitForSecondsRealtime(.3f); yield return new WaitForEndOfFrame(); ScreenCapture.CaptureScreenshot(Path.Combine(evidence,"04_收款与真实评价.png")); yield return new WaitForSecondsRealtime(.3f); }
-            FinishSmoke(true,"v0.2.1 plated-pancake runtime checks passed");
+            // M1-D1b：加工管线泛化必须在真机场景里也成立，不只是纯数据层。
+            try {
+                model.Reset();
+                float ps=settings.processingSeconds;
+                string[] stages=new string[9];
+                // 火腿：菜板切碎
+                model.slots[Spot.Board]=new Item(Kind.Ham);
+                KitchenChecks.Require(model.CanHold(Spot.Board),"counter accepts ham for chopping");
+                KitchenChecks.Require(model.WorkName(Spot.Board)=="切火腿碎","ham verb comes from the ingredient table");
+                model.Work(Spot.Board,ps-.01f);
+                KitchenChecks.Require(model.At(Spot.Board).kind==Kind.Ham,"ham is not chopped before two seconds");
+                model.Work(Spot.Board,.01f);
+                KitchenChecks.Require(model.At(Spot.Board).kind==Kind.ChoppedHam,"ham becomes chopped after two seconds");
+                stages[0]="ham chopped in 2s: PASS";
+                // 巧克力：菜板切碎
+                model.slots[Spot.Board]=new Item(Kind.Chocolate);
+                model.Work(Spot.Board,ps);
+                KitchenChecks.Require(model.At(Spot.Board).kind==Kind.ChoppedChocolate,"chocolate becomes chopped after two seconds");
+                stages[1]="chocolate chopped in 2s: PASS";
+                // 炒锅只认土豆
+                model.slots[Spot.Stove]=new Item(Kind.ChoppedHam);
+                KitchenChecks.Require(!model.CanHold(Spot.Stove),"stove rejects ham; only potato has a fry step");
+                KitchenChecks.Require(model.At(Spot.Stove).kind==Kind.ChoppedHam,"stove leaves ham untouched");
+                stages[2]="stove rejects non-potato: PASS";
+                // 奶油：面糊台打发 → 装罐台装罐
+                model.slots[Spot.Stove]=null;
+                model.slots[Spot.Mixing]=new Item(Kind.CreamBottle); model.held=new Item(Kind.Mixer);
+                KitchenChecks.Require(model.CanHold(Spot.Mixing),"mixing counter whips cream when holding the mixer");
+                KitchenChecks.Require(model.WorkName(Spot.Mixing)=="打发淡奶油","cream verb comes from the ingredient table");
+                model.Work(Spot.Mixing,ps);
+                KitchenChecks.Require(model.At(Spot.Mixing).kind==Kind.WhippedCream,"cream becomes whipped after two seconds");
+                model.held=null; model.Press(Spot.Mixing);
+                KitchenChecks.Require(model.held!=null && model.held.kind==Kind.WhippedCream,"whipped cream can be picked up");
+                KitchenChecks.Require(model.Press(Spot.Filling2),"jar station accepts whipped cream");
+                KitchenChecks.Require(model.held.kind==Kind.CreamJar && model.held.stock==5,"cream becomes a five-serving jar");
+                stages[3]="cream whipped then jarred: PASS";
+                // 罐类加料递减
+                model.slots[Spot.PlateShelf]=new Item(Kind.Plate);
+                model.slots[Spot.PlateShelf].cakes.Add(new Item(Kind.OpenCake));
+                model.Work(Spot.PlateShelf,ps);
+                KitchenChecks.Require(model.slots[Spot.PlateShelf].cakes[0].contents.Count==1 && model.held.kind==Kind.CreamJar && model.held.stock==4,"jar loses one serving, stays a jar");
+                stages[4]="jar serving decrements: PASS";
+                // 面糊与奶油共用工位不互吞
+                model.Reset();
+                model.slots[Spot.Mixing]=new Item(Kind.WetBowl); model.held=new Item(Kind.CreamBottle);
+                KitchenChecks.Require(!model.CanHold(Spot.Mixing),"cream cannot occupy a mixing counter already holding batter mix");
+                model.held=new Item(Kind.Mixer);
+                KitchenChecks.Require(model.CanHold(Spot.Mixing) && model.WorkName(Spot.Mixing)=="搅拌面糊","batter mixing still wins when the mixer is held");
+                stages[5]="mixing counter does not swallow: PASS";
+                // 生料不能直接上饼
+                model.slots[Spot.PlateShelf]=new Item(Kind.Plate);
+                model.slots[Spot.PlateShelf].cakes.Add(new Item(Kind.OpenCake));
+                model.held=new Item(Kind.Potato);
+                KitchenChecks.Require(!model.CanWorkPlate(model.slots[Spot.PlateShelf]),"raw potato cannot be added straight onto a cake");
+                model.held=new Item(Kind.CreamBottle);
+                KitchenChecks.Require(!model.CanWorkPlate(model.slots[Spot.PlateShelf]),"unwhipped cream cannot be added straight onto a cake");
+                stages[6]="raw materials rejected on plate: PASS";
+                // 六种食材的 ready 形态都能加料
+                int ready=0;
+                foreach(IngredientDef def in Ingredients.All) {
+                    var item=new Item(def.readyKind); item.stock=def.jarStock;
+                    model.held=item;
+                    if(model.CanWorkPlate(model.slots[Spot.PlateShelf])) ready++;
+                }
+                KitchenChecks.Require(ready==6,"all six prepared ingredients can top a cake, got "+ready);
+                stages[7]="all six prepared ingredients accepted: PASS";
+                // 货架余量各算各的
+                model.Reset();
+                int before; model.shelfStock.TryGetValue(Ingredient.Potato,out before);
+                model.Press(Spot.PotatoShelf); model.Press(Spot.Trash);
+                int afterHam; model.shelfStock.TryGetValue(Ingredient.Ham,out afterHam);
+                KitchenChecks.Require(model.potatoStock==before-1 && afterHam==before,"shelf stock is per ingredient");
+                stages[8]="per-ingredient shelf stock: PASS";
+                model.Reset();
+                File.WriteAllText(Path.Combine(evidence,"加工管线检查.txt"),"PASS\n"+string.Join("\n",stages)+"\nWorkstation count: "+world.stations.Count+"\nProcessing seconds: "+ps);
+            } catch(Exception e) { failure=e.ToString(); }
+            if(failure!=null) { FinishSmoke(false,failure); yield break; }
+            if(!headless) { yield return new WaitForSecondsRealtime(.3f); yield return new WaitForEndOfFrame(); ScreenCapture.CaptureScreenshot(Path.Combine(evidence,"05_六种食材加工.png")); yield return null; }
+            FinishSmoke(true,"v0.2.2 six-ingredient pipeline checks passed");
         }
         void Teleport(Vector3 position) { controller.enabled=false; world.cat.position=position; controller.enabled=true; }
         void AimAt(Vector3 point)

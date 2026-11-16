@@ -167,7 +167,9 @@ namespace MeowKitchen
         static string ItemKey(Item item)
         {
             if(item==null) return "-";
-            string key=item.kind+":"+item.burnt+":"+item.fillings;
+            string key=item.kind+":"+item.burnt+":"+item.contents.Count;
+            // 加料外观按食材区分，不同食材同样份数也算不同外观
+            foreach(Ingredient added in item.contents) key+="+"+added;
             foreach(Item cake in item.cakes) key+="["+ItemKey(cake)+"]";
             return key;
         }
