@@ -1,0 +1,192 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace MeowKitchen
+{
+    public class StationTarget : MonoBehaviour { public Spot spot; public string title; public Vector3 position => transform.position; }
+    public class FloorTarget : MonoBehaviour { public Item item; }
+    public class FaceCamera : MonoBehaviour
+    {
+        void LateUpdate() {
+            if (!Camera.main) return;
+            transform.rotation = Camera.main.transform.rotation;
+            float distance=Vector3.Distance(transform.position,Camera.main.transform.position);
+            transform.localScale=Vector3.one*Mathf.Clamp(distance*.38f,.45f,3.5f);
+        }
+    }
+
+    public class KitchenWorld : MonoBehaviour
+    {
+        public readonly Dictionary<Spot, StationTarget> stations = new Dictionary<Spot, StationTarget>();
+        readonly Dictionary<string, Material> materials = new Dictionary<string, Material>();
+        public Transform cat, heldAnchor, viewRoot, foodRoot;
+        public Camera cameraView;
+        public Font chineseFont;
+        public Color cream = new Color(.94f,.89f,.79f), wood = new Color(.57f,.36f,.23f), sage = new Color(.48f,.64f,.54f);
+        public Material Mat(Color color)
+        {
+            string key = ColorUtility.ToHtmlStringRGBA(color);
+            if (!materials.TryGetValue(key, out Material m)) {
+                Material template=Resources.Load<Material>("KitchenSurface");
+                m=template ? new Material(template) : new Material(Shader.Find("Standard"));
+                m.color = color; m.SetFloat("_Glossiness", .18f); materials[key] = m;
+            }
+            return m;
+        }
+        public GameObject Shape(string name, PrimitiveType type, Vector3 position, Vector3 size, Color color, Transform parent = null, bool solid = false)
+        {
+            GameObject o = GameObject.CreatePrimitive(type); o.name = name;
+            if (parent) o.transform.SetParent(parent, false);
+            o.transform.localPosition = position; o.transform.localScale = size;
+            o.GetComponent<Renderer>().sharedMaterial = Mat(color);
+            if (!solid) { var c = o.GetComponent<Collider>(); c.enabled = false; Destroy(c); }
+            return o;
+        }
+        public void Build()
+        {
+            chineseFont = Font.CreateDynamicFontFromOSFont(new[] { "Microsoft YaHei", "SimHei", "Arial" }, 30);
+            RenderSettings.ambientLight = new Color(.7f,.74f,.72f);
+            RenderSettings.fog = true; RenderSettings.fogColor = new Color(.88f,.88f,.79f); RenderSettings.fogDensity = .013f;
+            var sun = new GameObject("Warm morning light").AddComponent<Light>(); sun.type = LightType.Directional;
+            sun.transform.rotation = Quaternion.Euler(48,-30,0); sun.intensity = 1.15f; sun.shadows = LightShadows.Soft;
+            sun.color = new Color(1,.94f,.83f);
+            Shape("Floor",PrimitiveType.Cube,new Vector3(0,-.15f,0),new Vector3(17,.3f,12),cream,null,true);
+            for (int x=-7;x<8;x++) for (int z=-5;z<5;z++)
+                Shape("Tile",PrimitiveType.Cube,new Vector3(x+.5f,.004f,z+.5f),new Vector3(.976f,.014f,.976f), (x+z)%2==0 ? new Color(.82f,.85f,.75f) : new Color(.95f,.92f,.84f));
+            Shape("Back wall",PrimitiveType.Cube,new Vector3(0,1.7f,5.3f),new Vector3(17,3.4f,.24f),cream,null,true);
+            Shape("West wall",PrimitiveType.Cube,new Vector3(-7.3f,1.7f,0),new Vector3(.24f,3.4f,11),cream,null,true);
+            Shape("Front wall",PrimitiveType.Cube,new Vector3(0,.3f,-5.3f),new Vector3(17,.6f,.24f),sage,null,true);
+            Shape("East wall",PrimitiveType.Cube,new Vector3(8.3f,1.7f,0),new Vector3(.24f,3.4f,11),cream,null,true);
+            Shape("Back skirting",PrimitiveType.Cube,new Vector3(0,.43f,5.13f),new Vector3(17,.13f,.08f),wood);
+            Shape("Side skirting",PrimitiveType.Cube,new Vector3(-7.13f,.43f,0),new Vector3(.08f,.13f,11),wood);
+            Shape("Window",PrimitiveType.Cube,new Vector3(5,2,5.12f),new Vector3(4,1.5f,.08f),new Color(.68f,.82f,.83f));
+            for(int i=0;i<3;i++) Shape("Window mullion",PrimitiveType.Cube,new Vector3(3.1f+i*1.9f,2,5.02f),new Vector3(.08f,1.65f,.1f),Color.white);
+            Shape("Window sill",PrimitiveType.Cube,new Vector3(5,1.2f,4.98f),new Vector3(4.2f,.13f,.35f),wood);
+            Label("喵不是蛋烘糕手吗！",new Vector3(-1.8f,2.95f,4.95f),.12f,new Color(.25f,.35f,.29f),false);
+            Label("FIRST ORDER / 厨房试作 01",new Vector3(-1.8f,2.55f,4.95f),.055f,wood,false);
+            Counter(Spot.Flour,"01  面粉架",new Vector3(-5,0,3.8f),new Color(.83f,.66f,.45f));
+            Counter(Spot.BowlShelf,"小铁盆",new Vector3(-3,0,3.8f),sage);
+            Counter(Spot.Water,"02  接水池",new Vector3(-1,0,3.8f),new Color(.52f,.68f,.72f));
+            Counter(Spot.Mixing,"03  面糊台",new Vector3(1,0,3.8f),sage);
+            Counter(Spot.PotatoShelf,"土豆架",new Vector3(-5.5f,0,1.2f),new Color(.83f,.66f,.45f));
+            Counter(Spot.Board,"04  切丝",new Vector3(-5.5f,0,-1.2f),sage);
+            Counter(Spot.Stove,"05  炒熟",new Vector3(-5.5f,0,-3.6f),sage);
+            Counter(Spot.ToolShelf,"搅拌器 / 放置台",new Vector3(-1.6f,0,1.1f),sage);
+            Counter(Spot.Spare,"放置台",new Vector3(-1.6f,0,-1.1f),sage);
+            Counter(Spot.PlateShelf,"白色方盘",new Vector3(-1.6f,0,-3.5f),sage);
+            Counter(Spot.Pan,"06  烘饼锅",new Vector3(2.1f,0,1.2f),new Color(.76f,.48f,.31f));
+            Counter(Spot.Filling,"07  加料位 A",new Vector3(2.1f,0,-1.1f),sage);
+            Counter(Spot.Filling2,"加料位 B",new Vector3(4.2f,0,1.2f),sage);
+            Counter(Spot.Delivery,"08  出餐 / 收钱",new Vector3(2.1f,0,-3.5f),new Color(.76f,.48f,.31f));
+            Counter(Spot.ExtinguisherShelf,"灭火器",new Vector3(-3.5f,0,-3.6f),new Color(.73f,.38f,.32f),.8f);
+            Counter(Spot.Trash,"垃圾桶",new Vector3(-3.8f,0,1.2f),new Color(.48f,.53f,.45f),.8f);
+            Shape("Ingredient flour sack",PrimitiveType.Capsule,new Vector3(-5,1.32f,3.8f),new Vector3(.6f,.38f,.5f),cream);
+            Label("面 粉",new Vector3(-5,1.7f,3.8f),.045f,wood);
+            for(int i=0;i<5;i++) Shape("Potatoes",PrimitiveType.Sphere,new Vector3(-5.9f+(i%3)*.3f,1.18f+(i/3)*.14f,1.05f+(i/3)*.24f),new Vector3(.29f,.22f,.24f),new Color(.72f,.52f,.25f));
+            Shape("Sink",PrimitiveType.Cube,new Vector3(-1,1.1f,3.8f),new Vector3(1.1f,.12f,.62f),new Color(.43f,.54f,.57f));
+            Shape("Water",PrimitiveType.Cube,new Vector3(-1,1.17f,3.8f),new Vector3(.83f,.025f,.43f),new Color(.44f,.75f,.8f));
+            Shape("Tap",PrimitiveType.Cylinder,new Vector3(-1,1.4f,4.15f),new Vector3(.08f,.3f,.08f),new Color(.73f,.76f,.76f));
+            Shape("Tap spout",PrimitiveType.Cube,new Vector3(-1,1.63f,4.02f),new Vector3(.1f,.09f,.36f),new Color(.73f,.76f,.76f));
+            Shape("Chopping board",PrimitiveType.Cube,new Vector3(-5.5f,1.12f,-1.2f),new Vector3(1.1f,.06f,.6f),new Color(.73f,.49f,.28f));
+            PanVisual(new Vector3(2.1f,1.12f,1.2f)); PanVisual(new Vector3(-5.5f,1.12f,-3.6f));
+            for(int i=0;i<2;i++) {
+                Vector3 p = new Vector3(6.2f,0,2.5f-i*5);
+                Shape("Dining table",PrimitiveType.Cylinder,p+Vector3.up*.82f,new Vector3(1.75f,.07f,1.75f),wood,null,true);
+                Shape("Table leg",PrimitiveType.Cylinder,p+Vector3.up*.4f,new Vector3(.18f,.4f,.18f),wood);
+                for(int j=-1;j<=1;j+=2) Shape("Stool",PrimitiveType.Cylinder,p+new Vector3(j*1.2f,.36f,0),new Vector3(.65f,.36f,.65f),sage,null,true);
+            }
+            Transform customer = MakeCat("周一困 · 占位猫",new Vector3(4.1f,0,-3.4f),new Color(.57f,.6f,.62f)); customer.rotation=Quaternion.Euler(0,-90,0);
+            Label("周一困\n一份土豆丝的，谢谢！",new Vector3(4.1f,2.2f,-3.4f),.065f,new Color(.24f,.32f,.28f));
+            Plant(new Vector3(7.6f,0,4.5f)); Plant(new Vector3(-6.5f,0,4.5f));
+            cat = MakeCat("Player · placeholder cat",new Vector3(-.2f,0,.1f),new Color(.95f,.67f,.32f));
+            heldAnchor = new GameObject("Hand anchor").transform; heldAnchor.SetParent(cat,false); heldAnchor.localPosition=new Vector3(0,.9f,.62f);
+            var cc = cat.gameObject.AddComponent<CharacterController>(); cc.height=1.55f; cc.center=Vector3.up*.8f; cc.radius=.28f; cc.stepOffset=.22f;
+            cat.gameObject.layer=2; foreach(Transform t in cat.GetComponentsInChildren<Transform>()) t.gameObject.layer=2;
+            cameraView = new GameObject("Main Camera").AddComponent<Camera>(); cameraView.tag="MainCamera";
+            cameraView.fieldOfView=58; cameraView.nearClipPlane=.1f; cameraView.farClipPlane=70;
+            cameraView.backgroundColor=new Color(.79f,.84f,.79f); cameraView.clearFlags=CameraClearFlags.SolidColor;
+            cameraView.gameObject.AddComponent<AudioListener>();
+            viewRoot=new GameObject("Runtime item visuals").transform; foodRoot=new GameObject("Runtime pan content").transform;
+        }
+        void Counter(Spot s,string title,Vector3 pos,Color color,float width=1.65f)
+        {
+            GameObject root=new GameObject(title); root.transform.position=pos;
+            Shape("Cabinet",PrimitiveType.Cube,new Vector3(0,.51f,0),new Vector3(width,.98f,.95f),color,root.transform,true);
+            Shape("Countertop",PrimitiveType.Cube,new Vector3(0,1.04f,0),new Vector3(width+.1f,.12f,1.05f),cream,root.transform,true);
+            Shape("Handle",PrimitiveType.Cube,new Vector3(0,.7f,-.49f),new Vector3(.4f,.045f,.045f),wood,root.transform);
+            var target=root.AddComponent<StationTarget>(); target.spot=s; target.title=title; stations[s]=target;
+            var hit=root.AddComponent<BoxCollider>(); hit.center=new Vector3(0,1.25f,0); hit.size=new Vector3(width+.05f,.55f,1.15f); hit.isTrigger=true;
+            Label(title,pos+Vector3.up*1.92f,.052f,new Color(.25f,.34f,.29f));
+        }
+        void PanVisual(Vector3 pos)
+        {
+            Shape("Hob",PrimitiveType.Cube,pos,new Vector3(1.15f,.12f,.76f),new Color(.29f,.32f,.32f));
+            Shape("Pan",PrimitiveType.Cylinder,pos+Vector3.up*.12f,new Vector3(.82f,.075f,.82f),new Color(.2f,.24f,.25f));
+            Shape("Pan handle",PrimitiveType.Cube,pos+new Vector3(-.6f,.14f,0),new Vector3(.56f,.08f,.12f),wood);
+        }
+        public Transform MakeCat(string name,Vector3 pos,Color fur)
+        {
+            var root=new GameObject(name).transform; root.position=pos;
+            Shape("Body",PrimitiveType.Capsule,new Vector3(0,.62f,0),new Vector3(.64f,.48f,.5f),fur,root);
+            Shape("Apron",PrimitiveType.Sphere,new Vector3(0,.58f,.2f),new Vector3(.5f,.61f,.16f),cream,root);
+            Shape("Head",PrimitiveType.Sphere,new Vector3(0,1.21f,0),new Vector3(.8f,.67f,.63f),fur,root);
+            Ear(root,new Vector3(-.26f,1.48f,0),fur); Ear(root,new Vector3(.26f,1.48f,0),fur);
+            for(int i=-1;i<=1;i+=2) {
+                Shape("Eye",PrimitiveType.Sphere,new Vector3(i*.17f,1.24f,.29f),new Vector3(.075f,.1f,.035f),new Color(.2f,.25f,.23f),root);
+                Shape("Cheek",PrimitiveType.Sphere,new Vector3(i*.25f,1.12f,.28f),new Vector3(.12f,.06f,.025f),new Color(.91f,.57f,.49f),root);
+                Shape("Paw",PrimitiveType.Sphere,new Vector3(i*.22f,.13f,.1f),new Vector3(.29f,.21f,.4f),fur,root);
+                Shape("Arm",PrimitiveType.Capsule,new Vector3(i*.37f,.68f,.12f),new Vector3(.17f,.23f,.18f),fur,root);
+            }
+            Shape("Nose",PrimitiveType.Sphere,new Vector3(0,1.16f,.325f),new Vector3(.08f,.05f,.025f),new Color(.52f,.32f,.28f),root);
+            var tail=Shape("Tail",PrimitiveType.Capsule,new Vector3(.31f,.52f,-.35f),new Vector3(.15f,.31f,.15f),fur,root); tail.transform.localRotation=Quaternion.Euler(30,0,-22);
+            return root;
+        }
+        void Ear(Transform parent,Vector3 p,Color fur)
+        {
+            var mesh=new Mesh(); mesh.vertices=new[]{new Vector3(-.15f,0,-.1f),new Vector3(.15f,0,-.1f),new Vector3(.15f,0,.1f),new Vector3(-.15f,0,.1f),new Vector3(0,.32f,0)};
+            mesh.triangles=new[]{0,4,1,1,4,2,2,4,3,3,4,0,0,1,2,0,2,3}; mesh.RecalculateNormals();
+            var ear=new GameObject("Cat ear"); ear.transform.SetParent(parent,false); ear.transform.localPosition=p;
+            ear.AddComponent<MeshFilter>().sharedMesh=mesh; ear.AddComponent<MeshRenderer>().sharedMaterial=Mat(fur);
+        }
+        void Plant(Vector3 p)
+        {
+            Shape("Pot",PrimitiveType.Cylinder,p+Vector3.up*.35f,new Vector3(.65f,.35f,.65f),wood);
+            for(int i=0;i<5;i++) { var leaf=Shape("Leaf",PrimitiveType.Sphere,p+new Vector3(Mathf.Sin(i*1.3f)*.23f,1+i*.12f,Mathf.Cos(i*1.3f)*.23f),new Vector3(.22f,.8f,.14f),sage); leaf.transform.rotation=Quaternion.Euler(i*17,0,i*20); }
+        }
+        public void Label(string text,Vector3 pos,float size,Color color,bool billboard=true)
+        {
+            var o=new GameObject(text); o.transform.position=pos;
+            var tm=o.AddComponent<TextMesh>(); tm.text=text; tm.font=chineseFont; tm.fontSize=50; tm.characterSize=size*.25f; tm.anchor=TextAnchor.MiddleCenter; tm.alignment=TextAlignment.Center; tm.color=color;
+            o.GetComponent<MeshRenderer>().sharedMaterial=chineseFont.material;
+            if(billboard) o.AddComponent<FaceCamera>();
+        }
+        public GameObject ItemVisual(Item item,Transform parent,Vector3 position)
+        {
+            var root=new GameObject(item.Name); root.transform.SetParent(parent,false); root.transform.localPosition=position;
+            Color metal=new Color(.69f,.73f,.73f), potato=new Color(.85f,.68f,.29f);
+            switch(item.kind) {
+                case Kind.Bowl: case Kind.FlourBowl: case Kind.WetBowl: case Kind.Batter: case Kind.SmallBowl: case Kind.CutPotato: case Kind.CookedPotato:
+                    Shape("Bowl",PrimitiveType.Cylinder,Vector3.up*.12f,new Vector3(.55f,.12f,.55f),metal,root.transform);
+                    if(item.kind!=Kind.Bowl && item.kind!=Kind.SmallBowl) Shape("Contents",PrimitiveType.Cylinder,Vector3.up*.25f,new Vector3(.48f,.016f,.48f),item.kind==Kind.CookedPotato ? new Color(.86f,.65f,.25f) : item.kind==Kind.CutPotato ? potato : new Color(1,.92f,.66f),root.transform);
+                    if(item.kind==Kind.CutPotato || item.kind==Kind.CookedPotato) for(int i=0;i<8;i++) { var strip=Shape("Potato strip",PrimitiveType.Cube,new Vector3((i%3-1)*.12f,.28f,(i/3-1)*.1f),new Vector3(.05f,.04f,.29f),potato,root.transform); strip.transform.localRotation=Quaternion.Euler(0,i*23,0); }
+                    break;
+                case Kind.Potato: Shape("Potato",PrimitiveType.Sphere,Vector3.up*.18f,new Vector3(.4f,.32f,.28f),potato,root.transform); break;
+                case Kind.Mixer:
+                    Shape("Handle",PrimitiveType.Cylinder,Vector3.up*.28f,new Vector3(.1f,.22f,.1f),wood,root.transform);
+                    Shape("Whisk",PrimitiveType.Sphere,Vector3.up*.09f,new Vector3(.22f,.25f,.22f),metal,root.transform); break;
+                case Kind.Plate:
+                    Shape("White square plate",PrimitiveType.Cube,new Vector3(0,.05f,0),new Vector3(.94f,.06f,.73f),Color.white,root.transform);
+                    for(int i=0;i<item.cakes.Count;i++) ItemVisual(item.cakes[i],root.transform,new Vector3(item.cakes.Count==1?0:(i-.5f)*.43f,.1f,0)); break;
+                case Kind.OpenCake: case Kind.FoldedCake:
+                    Color c=item.burnt ? new Color(.25f,.16f,.1f) : new Color(.95f,.69f,.28f);
+                    Shape("Pancake",PrimitiveType.Cylinder,new Vector3(0,.035f,0),new Vector3(item.kind==Kind.OpenCake?.7f:.38f,.035f,.66f),c,root.transform);
+                    for(int i=0;i<item.fillings*6;i++) Shape("Potato filling",PrimitiveType.Cube,new Vector3(Mathf.Sin(i*2.2f)*.18f,.09f,Mathf.Cos(i*2.2f)*.19f),new Vector3(.04f,.035f,.22f),potato,root.transform);
+                    break;
+                case Kind.Extinguisher:
+                    Shape("Extinguisher",PrimitiveType.Cylinder,Vector3.up*.28f,new Vector3(.28f,.28f,.28f),new Color(.8f,.28f,.21f),root.transform);
+                    Shape("Hose",PrimitiveType.Cube,new Vector3(.14f,.55f,0),new Vector3(.23f,.07f,.1f),Color.gray,root.transform); break;
+            }
+            return root;
+        }
+    }
+}

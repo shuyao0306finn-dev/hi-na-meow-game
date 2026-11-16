@@ -1,0 +1,6 @@
+* text=auto eol=lf
+# Unity's serializers emit trailing spaces on empty YAML values.
+*.asset -whitespace
+*.unity -whitespace
+*.meta -whitespace
+*.mat -whitespace
