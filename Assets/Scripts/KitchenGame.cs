@@ -52,7 +52,7 @@ namespace MeowKitchen
                 else if(started) menuOpen=!menuOpen;
                 SetCursor(started && !menuOpen && !reviewOpen);
             }
-            if(started && !menuOpen && Input.GetKeyDown(KeyCode.Tab)) { reviewOpen=!reviewOpen; if(reviewOpen && model.served) model.reviewRead=true; SetCursor(!reviewOpen); }
+            if(started && !menuOpen && Input.GetKeyDown(KeyCode.Tab)) { reviewOpen=!reviewOpen; if(reviewOpen && model.rated!=null) model.reviewRead=true; SetCursor(!reviewOpen); }
             if(Paused) { highlight.gameObject.SetActive(false); return; }
             bool pointer=Input.GetMouseButton(1);
             SetCursor(!pointer);
