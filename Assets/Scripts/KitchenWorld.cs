@@ -20,7 +20,8 @@ namespace MeowKitchen
         public static readonly Vector3 StartPosition=new Vector3(-1.7f,0,0);
         public readonly Dictionary<Spot, StationTarget> stations = new Dictionary<Spot, StationTarget>();
         readonly Dictionary<string, Material> materials = new Dictionary<string, Material>();
-        public Transform cat, heldAnchor, viewRoot, foodRoot;
+        public Transform cat, heldAnchor, viewRoot, foodRoot, customerRoot;
+        public TextMesh orderSignText;
         public Camera cameraView;
         public Font chineseFont;
         public Color cream = new Color(.94f,.89f,.79f), wood = new Color(.57f,.36f,.23f), sage = new Color(.48f,.64f,.54f);
@@ -114,8 +115,9 @@ namespace MeowKitchen
                 Shape("Table leg",PrimitiveType.Cylinder,p+Vector3.up*.4f,new Vector3(.18f,.4f,.18f),wood);
                 for(int j=-1;j<=1;j+=2) Shape("Stool",PrimitiveType.Cylinder,p+new Vector3(0,.3f,j*.95f),new Vector3(.55f,.3f,.55f),sage,null,true);
             }
-            Transform customer = MakeCat("周一困 · 占位猫",new Vector3(3.4f,0,1.4f),new Color(.57f,.6f,.62f)); customer.rotation=Quaternion.Euler(0,-90,0);
-            Label("周一困\n一份土豆丝的，谢谢！",new Vector3(3.4f,2.2f,1.4f),.065f,new Color(.24f,.32f,.28f));
+            Transform customer = MakeCat(Orders.All[0].customer+" · 占位猫",new Vector3(3.4f,0,1.4f),new Color(.57f,.6f,.62f)); customer.rotation=Quaternion.Euler(0,-90,0);
+            customerRoot=customer;
+            Label(Orders.All[0].customer+"\n"+Orders.All[0].RequestLine(),new Vector3(3.4f,2.2f,1.4f),.065f,new Color(.24f,.32f,.28f),true,true);
             Plant(new Vector3(7.6f,0,4.5f)); Plant(new Vector3(-6.5f,0,4.5f));
             cat = MakeCat("Player · placeholder cat",StartPosition,new Color(.95f,.67f,.32f));
             heldAnchor = new GameObject("Hand anchor").transform; heldAnchor.SetParent(cat,false); heldAnchor.localPosition=new Vector3(.48f,1f,.5f);
@@ -172,12 +174,21 @@ namespace MeowKitchen
             Shape("Pot",PrimitiveType.Cylinder,p+Vector3.up*.35f,new Vector3(.65f,.35f,.65f),wood);
             for(int i=0;i<5;i++) { var leaf=Shape("Leaf",PrimitiveType.Sphere,p+new Vector3(Mathf.Sin(i*1.3f)*.23f,1+i*.12f,Mathf.Cos(i*1.3f)*.23f),new Vector3(.22f,.8f,.14f),sage); leaf.transform.rotation=Quaternion.Euler(i*17,0,i*20); }
         }
-        public void Label(string text,Vector3 pos,float size,Color color,bool billboard=true)
+        public void Label(string text,Vector3 pos,float size,Color color,bool billboard=true,bool orderSign=false)
         {
             var o=new GameObject(text); o.transform.position=pos;
             var tm=o.AddComponent<TextMesh>(); tm.text=text; tm.font=chineseFont; tm.fontSize=50; tm.characterSize=size*.25f; tm.anchor=TextAnchor.MiddleCenter; tm.alignment=TextAlignment.Center; tm.color=color;
             o.GetComponent<MeshRenderer>().sharedMaterial=chineseFont.material;
             if(billboard) o.AddComponent<FaceCamera>();
+            if(orderSign) orderSignText=tm;
+        }
+        /// <summary>M1-D2a：门口那只占位猫和它头上的订单牌跟着当前订单走，不再写死第一单。</summary>
+        public void ShowOrder(OrderDef order)
+        {
+            string who=order==null?"今天没有客人":order.customer;
+            string line=order==null?"":order.RequestLine();
+            if(orderSignText!=null) orderSignText.text=who+(line==""?"":"\n"+line);
+            if(customerRoot!=null) customerRoot.name=who+" · 占位猫";
         }
         public GameObject ItemVisual(Item item,Transform parent,Vector3 position)
         {

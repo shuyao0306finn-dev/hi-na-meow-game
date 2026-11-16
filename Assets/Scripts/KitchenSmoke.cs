@@ -93,8 +93,10 @@ namespace MeowKitchen
             try {
                 model.Fold(Spot.PlateShelf); model.Press(Spot.PlateShelf); model.Press(Spot.Delivery);
                 KitchenChecks.Require(model.served && model.moneyOnTable==100 && model.balance==200,"plated folded cake delivered, cash stays on table");
-                model.Press(Spot.Delivery); model.Press(Spot.Delivery);
+                model.Press(Spot.Delivery);
                 KitchenChecks.Require(model.Finished && model.balance==300 && model.stars==5,"first order still settles correctly without duplicate income");
+                model.Press(Spot.Delivery);
+                KitchenChecks.Require(model.balance==300 && model.book.index==1 && !model.settled,"cash collected once, then the next customer steps up");
                 reviewOpen=true; model.reviewRead=true; RefreshVisuals(true);
                 File.WriteAllText(Path.Combine(evidence,"运行检查.txt"),"PASS\nUnity "+Application.unityVersion+"\nGraphics: "+SystemInfo.graphicsDeviceType+"\nUpdated scene processing: 2 seconds\nBaking stage: 8 seconds (unchanged)\nNew layout: 15 workstation camera targets PASS\nPlayer collision: PASS\nPan output in hand: PASS\nLoose floor/table cake cannot fill or fold: PASS\nGround/table/plate transfers preserve cake: PASS\nOnly plated cake accepts filling and folding: PASS\nFirst order delivery and one-time collection: PASS\nBalance: "+model.balance+"\nReview stars: "+model.stars+"\n");
             } catch(Exception e) { failure=e.ToString(); }
@@ -212,8 +214,34 @@ namespace MeowKitchen
                 File.WriteAllText(Path.Combine(evidence,"加工管线检查.txt"),"PASS\n"+string.Join("\n",stages)+"\nWorkstation count: "+world.stations.Count+"\nProcessing seconds: "+ps);
             } catch(Exception e) { failure=e.ToString(); }
             if(failure!=null) { FinishSmoke(false,failure); yield break; }
+            // M1-D2a：三单串行必须在真机场景里也成立（纯数据层以外再验一次）。
+            try {
+                model.Reset();
+                var orderStages=new System.Collections.Generic.List<string>();
+                int[] pays={100,160,240};
+                for(int i=0;i<Orders.All.Length;i++) {
+                    OrderDef order=model.book.Current;
+                    KitchenChecks.Require(order!=null && order.id==Orders.All[i].id,"scene order sequence follows the ledger");
+                    Item servedPlate=KitchenChecks.Make(model,order);
+                    KitchenChecks.Deliver(model,servedPlate);
+                    KitchenChecks.Require(model.served && model.moneyOnTable==pays[i],"scene delivery leaves the order's own price");
+                    KitchenChecks.Require(!model.book.Done,"next customer waits until the cash is collected");
+                    int before=model.balance;
+                    KitchenChecks.Cash(model);
+                    KitchenChecks.Require(model.balance==before+pays[i] && model.moneyOnTable==0,"scene cash collected once for "+order.id);
+                    KitchenChecks.Require(model.book.index==i+1 || model.book.Done,"book advances after cash");
+                    orderStages.Add(order.id+" delivered and settled: PASS ("+pays[i]+" 小鱼干)");
+                }
+                KitchenChecks.Require(model.AllOrdersDone && model.balance==200+100+160+240,"three orders settle in sequence in the real scene");
+                KitchenChecks.Require(!model.Press(Spot.Delivery) && model.book.Done,"no next-day entry after the last order");
+                orderStages.Add("three-order sequence with 100/160/240: PASS");
+                orderStages.Add("no next-day entry after the last order: PASS");
+                model.Reset();
+                File.WriteAllText(Path.Combine(evidence,"订单序列检查.txt"),"PASS\n"+string.Join("\n",orderStages));
+            } catch(Exception e) { failure=e.ToString(); }
+            if(failure!=null) { FinishSmoke(false,failure); yield break; }
             if(!headless) { yield return new WaitForSecondsRealtime(.3f); yield return new WaitForEndOfFrame(); ScreenCapture.CaptureScreenshot(Path.Combine(evidence,"05_六种食材加工.png")); yield return null; }
-            FinishSmoke(true,"v0.2.2 six-ingredient pipeline checks passed");
+            FinishSmoke(true,"v0.2.3 three-order sequence and settlement checks passed");
         }
         void Teleport(Vector3 position) { controller.enabled=false; world.cat.position=position; controller.enabled=true; }
         void AimAt(Vector3 point)

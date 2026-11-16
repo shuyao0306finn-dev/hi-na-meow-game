@@ -81,16 +81,43 @@ namespace MeowKitchen
             return plate;
         }
 
-        /// <summary>D3 里要等订单数据化（M1-D2a）才能真跑的用例，先登记不冒充通过。</summary>
+        /// <summary>M1-D2a 补齐后这里应为空；留着是为了让「还有几条真用例没跑」这件事本身可被检查。</summary>
         public static string[] Pending()
         {
-            return new string[] {
-                "D-N01 三单串行金额 100/160/240，收钱后才进下一单 → 待 M1-D2a OrderDef/OrderBook",
-                "D-N03 同一份饼重复加同种料判错配 → 待 M1-D2a Matched 多重集比较",
-                "D-N04 ORDER-03 两饼同盘可交、一份或三份拒交 → 待 M1-D2a 盘内份数校验",
-                "D-G08 订单序列回 ORDER-01（余量部分已在此处通过） → 待 M1-D2a",
-                "D-G09 三单全部完成后 Finished 为真 → 待 M1-D2a",
-            };
+            return new string[0];
+        }
+
+        /// <summary>上一单的钱收完后，出餐口按 F 才招呼下一位客人（钱与招呼是两步，避免误触直接跳过一单）。</summary>
+        public static void Greet(KitchenModel m) { if(m.settled) Require(m.Press(Spot.Delivery),"greet the next customer"); }
+
+        /// <summary>把一块准备好配料的方盘交付出去（手里先拿盘、再按出餐口）。</summary>
+        public static void Deliver(KitchenModel m,Item plate)
+        {
+            m.held=null; Greet(m);
+            m.slots[Spot.PlateShelf]=plate;
+            Require(m.Press(Spot.PlateShelf),"pick the plate up for delivery");
+            Require(m.Press(Spot.Delivery),"delivery accepted");
+        }
+
+        /// <summary>按 F 收下摆在出餐口的小鱼干。</summary>
+        public static void Cash(KitchenModel m) { Require(m.Press(Spot.Delivery),"collect the cash on the delivery counter"); }
+
+        /// <summary>按订单表做出一份配好的方盘：每份饼按 cakes[i] 上料，再逐份对折。</summary>
+        public static Item Make(KitchenModel m,OrderDef order)
+        {
+            Item plate=Plated(m,order.CakeCount);
+            for(int i=0;i<order.CakeCount;i++)
+            {
+                foreach(Ingredient want in order.cakes[i])
+                {
+                    m.held=null;
+                    Prepared(m,want);
+                    m.Work(Spot.PlateShelf,m.config.processingSeconds);
+                }
+                m.held=null;
+                Require(m.Fold(Spot.PlateShelf),"fold cake "+i+" of "+order.id);
+            }
+            return plate;
         }
         public static string[] Run()
         {
@@ -261,6 +288,72 @@ namespace MeowKitchen
             int total=oneCake.cakes[0].fillings+threeFillings.cakes[0].fillings+twoCakesOrder.cakes[0].fillings+twoCakesOrder.cakes[1].fillings;
             Require(total==8,"all eight standard fillings completed in one session without stock shortage");
             passed.Add("D-N05 八次标准加料一局内完成且不缺料");
+
+            // M1-D2a：订单序列与结算（OrderDef / OrderBook / Matched / Score）。
+            m=new KitchenModel();
+            int[] pays={100,160,240};
+            for(int i=0;i<Orders.All.Length;i++)
+            {
+                OrderDef order=m.book.Current;
+                Require(order!=null && order.id==Orders.All[i].id,"order sequence follows the ledger: "+i);
+                Item servedPlate=Make(m,order);
+                Deliver(m,servedPlate);
+                Require(m.served && m.moneyOnTable==pays[i],"delivered order "+order.id+" leaves its own price on the table");
+                Require(!m.book.Done && m.book.Current==order,"cash is not collected yet, so the next customer does not step up");
+                int beforeCash=m.balance;
+                Require(m.Press(Spot.Delivery),"collect cash for "+order.id);
+                Require(m.balance==beforeCash+pays[i] && m.moneyOnTable==0,"cash for "+order.id+" enters the balance exactly once");
+                Require(m.book.index==i+1 || m.book.Done,"book advances only after the cash is collected");
+            }
+            Require(m.AllOrdersDone && m.balance==200+100+160+240,"three orders settle in sequence with 100/160/240");
+            passed.Add("D-N01 三单串行金额 100/160/240，收钱后才进下一单");
+
+            m=new KitchenModel();
+            Item dup=new Item(Kind.Plate); dup.cakes.Add(new Item(Kind.OpenCake));
+            m.slots[Spot.PlateShelf]=dup; m.held=new Item(Kind.CookedPotato);
+            m.Work(Spot.PlateShelf,ps);
+            m.held=new Item(Kind.CookedPotato); m.Work(Spot.PlateShelf,ps);
+            Require(dup.cakes[0].fillings==2,"duplicate filling still lands in the plate");
+            m.held=null; m.Fold(Spot.PlateShelf);
+            Require(!KitchenModel.Matched(Orders.All[0],dup),"a cake with two potato fillings no longer matches ORDER-01");
+            Require(m.Score(Orders.All[0],dup)==3,"mismatched order scores three stars before any cap");
+            var single=new Item(Kind.Plate); var only=new Item(Kind.FoldedCake); only.contents.Add(Ingredient.Potato); single.cakes.Add(only);
+            Require(KitchenModel.Matched(Orders.All[0],single) && m.Score(Orders.All[0],single)==5,"one potato filling still matches ORDER-01");
+            passed.Add("D-N03 同一份饼重复加同种料判错配");
+
+            m=new KitchenModel(); m.book.Next(); m.book.Next();
+            Require(m.book.Current.id=="ORDER-03","book can be moved to the two-cake order");
+            Item two=Make(m,m.book.Current);
+            Deliver(m,two);
+            Require(m.served && m.moneyOnTable==240,"ORDER-03 delivers two cakes on one plate");
+            m.Press(Spot.Delivery);
+            m=new KitchenModel(); m.book.Reset(); m.book.Next(); m.book.Next();
+            Item oneOnly=Plated(m,1); m.held=null; Prepared(m,Ingredient.Strawberry); m.Work(Spot.PlateShelf,ps);
+            m.held=null; Prepared(m,Ingredient.Cream); m.Work(Spot.PlateShelf,ps); m.held=null; m.Fold(Spot.PlateShelf);
+            Require(!KitchenModel.Matched(m.book.Current,oneOnly),"one cake cannot satisfy the two-cake order");
+            m.slots[Spot.PlateShelf]=oneOnly; m.held=null; m.Press(Spot.PlateShelf);
+            Require(!m.Press(Spot.Delivery) && !m.served,"delivery of one cake for a two-cake order is refused");
+            Item three=Plated(m,3);
+            Require(!KitchenModel.Matched(m.book.Current,three),"three cakes cannot satisfy the two-cake order");
+            passed.Add("D-N04 ORDER-03 两饼同盘可交、一份或三份拒交");
+
+            m=new KitchenModel();
+            Require(m.balance==200 && m.onFloor.Count==0 && !m.served && !m.settled,"fresh model starts clean");
+            Item firstOrder=Make(m,Orders.All[0]); Deliver(m,firstOrder); m.Press(Spot.Delivery);
+            Require(m.book.index==1,"after the first order the book has moved on");
+            m.Reset();
+            Require(m.book.index==0 && m.book.Current.id=="ORDER-01" && !m.settled && !m.served,"restart returns to ORDER-01");
+            passed.Add("D-G08 订单序列回 ORDER-01、钱与桌面清空");
+
+            m=new KitchenModel();
+            foreach(OrderDef order in Orders.All)
+            {
+                Item donePlate=Make(m,order); Deliver(m,donePlate); m.Press(Spot.Delivery);
+            }
+            Require(m.AllOrdersDone && m.balance==700 && m.moneyOnTable==0,"all three orders done with 700 fish collected");
+            m.slots[Spot.PlateShelf]=new Item(Kind.Plate); m.held=null; m.Press(Spot.PlateShelf);
+            Require(!m.Press(Spot.Delivery) && m.book.Done,"no next-day entry once every order is settled");
+            passed.Add("D-G09 三单全部完成后 Finished 为真且无下一天入口");
             return passed.ToArray();
         }
     }

@@ -24,6 +24,8 @@ namespace MeowKitchen
             Text(rect,value,primary?keyStyle:new GUIStyle(keyStyle){normal={textColor=ink}});
             return GUI.Button(rect,GUIContent.none,GUIStyle.none);
         }
+        /// <summary>M1-D2a：订单卡上那句「N 份饼 / 料 ×N」直接由 OrderDef 给，别再写死第一单。</summary>
+        string OrderRequest(OrderDef order) { return order == null ? "没有待做的饼" : order.RequestLine(); }
         void OnGUI()
         {
             if(model==null || world==null) return;
@@ -33,10 +35,10 @@ namespace MeowKitchen
             GUI.matrix=Matrix4x4.TRS(new Vector3(offsetX,offsetY),Quaternion.identity,Vector3.one*scale);
             Card(new Rect(28,24,470,87));
             Text(new Rect(46,36,435,35),"喵不是蛋烘糕手吗！",titleStyle);
-            Text(new Rect(47,75,430,25),"第一单 · 试作 02     盘内加料 / " + settings.processingSeconds.ToString("0.#") + " 秒加工",smallStyle);
+            Text(new Rect(47,75,430,25),"第 "+(model.book.index+1)+" / "+model.book.orders.Length+" 单 · 盘内加料 / " + settings.processingSeconds.ToString("0.#") + " 秒加工",smallStyle);
             Card(new Rect(1100,24,312,132));
-            Text(new Rect(1120,39,270,29),model.served?"周一困 · 已收到餐":"周一困的订单",titleStyle);
-            Text(new Rect(1120,76,270,30),"1 份饼  /  土豆丝 × 1",bodyStyle);
+            Text(new Rect(1120,39,270,29),model.settled?"下一位客人":"("+(model.book.Current==null?"":model.book.Current.customer)+") "+(model.served?"已收到餐":"的订单"),titleStyle);
+            Text(new Rect(1120,76,270,30),OrderRequest(model.book.Current),bodyStyle);
             Text(new Rect(1120,116,270,24),"金色小鱼干  "+model.balance,smallStyle);
             Card(new Rect(28,126,470,102));
             Text(new Rect(46,137,430,24),"现在可以做什么",smallStyle);
@@ -93,7 +95,7 @@ namespace MeowKitchen
             Fill(new Rect(0,0,1440,900),new Color(.1f,.16f,.13f,.52f)); Card(new Rect(390,236,660,456));
             Text(new Rect(430,268,580,28),"第一份饼，从这里开始",smallStyle);
             Text(new Rect(430,307,580,55),"老板，开门啦！",bigStyle);
-            Text(new Rect(430,378,580,86),"周一困想要一份土豆丝蛋烘糕。\n先熟悉厨房，照着左上角提示慢慢做。",bodyStyle);
+            Text(new Rect(430,378,580,86),(model.book.Current==null?"今天的客人都走了。":model.book.Current.customer+"想要"+OrderRequest(model.book.Current)+"。")+"\n先熟悉厨房，照着左上角提示慢慢做。",bodyStyle);
             Text(new Rect(430,478,580,70),"WASD 走动，鼠标看四周。\n对准物件按 F 拿放；加工要按住 F，松开可以接着做。",bodyStyle);
             Text(new Rect(430,552,580,48),"出锅先拿在手上，装进方盘后才能加料、对折。\n锅外加工 " + settings.processingSeconds.ToString("0.#") + " 秒；烘饼计时保持原样。",smallStyle);
             if(Button(new Rect(430,615,350,47),"开始第一单")) { started=true; SetCursor(true); }
@@ -120,9 +122,10 @@ namespace MeowKitchen
             if(model.served) model.reviewRead=true;
             Fill(new Rect(0,0,1440,900),new Color(.1f,.16f,.13f,.6f)); Card(new Rect(420,220,600,450));
             Text(new Rect(460,259,520,45),"店铺评价",bigStyle);
-            Text(new Rect(460,326,520,30),model.served?"周一困   ·   "+model.stars+" / 5 星":"第一天 · 暂无评价",titleStyle);
+            OrderDef rated=model.book.Current;
+            Text(new Rect(460,326,520,30),model.served?(rated==null?"上一位客人":rated.customer)+"   ·   "+model.stars+" / 5 星":"第一天 · 暂无评价",titleStyle);
             Text(new Rect(460,383,520,125),model.served?model.review:"把第一份饼交给客人后，他会留下评价。\n\n打开这个页面时，厨房里的计时全部暂停。",bodyStyle);
-            Text(new Rect(460,525,520,42),model.Finished?"第一单已完成。接下来可以继续逛厨房，或重做一次。":"钱需要到出餐口手动收取，才会记入余额。",smallStyle);
+            Text(new Rect(460,525,520,42),model.AllOrdersDone?"今天的客人都收到餐了。接下来可以继续逛厨房，或重做一次。":"钱需要到出餐口手动收取，才会记入余额。",smallStyle);
             if(Button(new Rect(460,593,520,47),"返回厨房  /  Tab")) { reviewOpen=false; SetCursor(true); }
         }
         void Quit()
