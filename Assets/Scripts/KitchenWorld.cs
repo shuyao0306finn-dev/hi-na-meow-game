@@ -68,6 +68,11 @@ namespace MeowKitchen
             // Perimeter workflow follows the owner's sketch; the centre stays open.
             Counter(Spot.Flour,"01  面粉架",new Vector3(-6.4f,0,2.7f),new Color(.83f,.66f,.45f),1.65f,-90);
             Counter(Spot.PotatoShelf,"土豆 / 原料架",new Vector3(-6.4f,0,.9f),new Color(.83f,.66f,.45f),1.65f,-90);
+            // D3 前置：火腿架与巧克力架补在背墙西段（垃圾桶左侧空档），与土豆架同属原料区，玩家不用绕到收银台一侧。
+            Counter(Spot.HamShelf,"火腿架",new Vector3(-4.55f,0,4.3f),new Color(.83f,.66f,.45f),.8f);
+            Counter(Spot.ChocolateShelf,"巧克力架",new Vector3(-5.35f,0,4.3f),new Color(.83f,.66f,.45f),.8f);
+            Shape("Ham shelf stock",PrimitiveType.Cylinder,new Vector3(-4.55f,1.1f,4.3f),new Vector3(.34f,.12f,.34f),new Color(.83f,.5f,.45f));
+            Shape("Chocolate shelf stock",PrimitiveType.Cube,new Vector3(-5.35f,1.14f,4.3f),new Vector3(.36f,.16f,.36f),new Color(.4f,.28f,.22f));
             Counter(Spot.ToolShelf,"搅拌器",new Vector3(-6.4f,0,-1),sage,1.65f,-90);
             Counter(Spot.Mixing,"03  面糊 / 搅拌台",new Vector3(-6.4f,0,-3),sage,1.65f,-90);
             Counter(Spot.BowlShelf,"小铁盆",new Vector3(-4.6f,0,-3.9f),sage,1.65f,180);

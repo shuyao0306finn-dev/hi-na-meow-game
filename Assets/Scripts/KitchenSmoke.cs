@@ -26,10 +26,10 @@ namespace MeowKitchen
             try {
                 var checks=KitchenChecks.Run();
                 File.WriteAllText(Path.Combine(evidence,"规则检查.txt"),"PASS\n"+string.Join("\n",checks));
-                KitchenChecks.Require(controller!=null && world.stations.Count==16,"runtime kitchen and controller created");
+                KitchenChecks.Require(controller!=null && world.stations.Count==18,"runtime kitchen and controller created");
                 KitchenChecks.Require(settings.processingSeconds==2 && settings.bakingStageSeconds==8,"scene uses updated two-second processing and unchanged eight-second baking");
                 model.Reset();
-                Spot[] route={Spot.Flour,Spot.BowlShelf,Spot.Water,Spot.Mixing,Spot.PotatoShelf,Spot.Board,Spot.Stove,Spot.Pan,Spot.PlateShelf,Spot.Delivery,Spot.ToolShelf,Spot.ExtinguisherShelf,Spot.Trash,Spot.Filling,Spot.Filling2};
+                Spot[] route={Spot.Flour,Spot.BowlShelf,Spot.Water,Spot.Mixing,Spot.PotatoShelf,Spot.HamShelf,Spot.ChocolateShelf,Spot.Board,Spot.Stove,Spot.Pan,Spot.PlateShelf,Spot.Delivery,Spot.ToolShelf,Spot.ExtinguisherShelf,Spot.Trash,Spot.Filling,Spot.Filling2,Spot.Spare};
                 foreach(Spot stop in route) {
                     StationTarget station=world.stations[stop];
                     Teleport(station.position-station.transform.forward*1.8f);
