@@ -81,7 +81,7 @@ namespace MeowKitchen
             Counter(Spot.Trash,"垃圾桶",new Vector3(-3.6f,0,4.3f),new Color(.48f,.53f,.45f),.8f);
             Counter(Spot.ExtinguisherShelf,"灭火器",new Vector3(-2.2f,0,4.3f),new Color(.73f,.38f,.32f),.8f);
             Counter(Spot.Water,"02  接水池",new Vector3(-.2f,0,4.3f),new Color(.52f,.68f,.72f));
-            Counter(Spot.Filling2,"水池沥水台",new Vector3(1.5f,0,4.3f),sage);
+            Counter(Spot.Filling2,"07  装罐台",new Vector3(1.5f,0,4.3f),sage);
             Shape("Ingredient flour sack",PrimitiveType.Capsule,new Vector3(-6.4f,1.32f,2.7f),new Vector3(.6f,.38f,.5f),cream);
             Shape("Pantry backing",PrimitiveType.Cube,new Vector3(-7.02f,1.75f,1.8f),new Vector3(.08f,1.3f,3.55f),wood);
             for(int row=0;row<2;row++) {
@@ -178,13 +178,34 @@ namespace MeowKitchen
         {
             var root=new GameObject(item.Name); root.transform.SetParent(parent,false); root.transform.localPosition=position;
             Color metal=new Color(.69f,.73f,.73f), potato=new Color(.85f,.68f,.29f);
+            Color ham=new Color(.86f,.43f,.42f), floss=new Color(.9f,.74f,.48f), jam=new Color(.83f,.2f,.28f), cocoa=new Color(.42f,.26f,.18f), cream=new Color(.99f,.96f,.9f);
             switch(item.kind) {
-                case Kind.Bowl: case Kind.FlourBowl: case Kind.WetBowl: case Kind.Batter: case Kind.SmallBowl: case Kind.CutPotato: case Kind.CookedPotato:
+                case Kind.Bowl: case Kind.FlourBowl: case Kind.WetBowl: case Kind.Batter: case Kind.SmallBowl: case Kind.CutPotato: case Kind.CookedPotato: case Kind.ChoppedHam: case Kind.ChoppedChocolate:
                     Shape("Bowl",PrimitiveType.Cylinder,Vector3.up*.12f,new Vector3(.55f,.12f,.55f),metal,root.transform);
-                    if(item.kind!=Kind.Bowl && item.kind!=Kind.SmallBowl) Shape("Contents",PrimitiveType.Cylinder,Vector3.up*.25f,new Vector3(.48f,.016f,.48f),item.kind==Kind.CookedPotato ? new Color(.86f,.65f,.25f) : item.kind==Kind.CutPotato ? potato : new Color(1,.92f,.66f),root.transform);
+                    if(item.kind!=Kind.Bowl && item.kind!=Kind.SmallBowl) {
+                        Color content=item.kind==Kind.CookedPotato ? new Color(.86f,.65f,.25f) : item.kind==Kind.CutPotato ? potato
+                            : item.kind==Kind.ChoppedHam ? ham : item.kind==Kind.ChoppedChocolate ? cocoa : new Color(1,.92f,.66f);
+                        Shape("Contents",PrimitiveType.Cylinder,Vector3.up*.25f,new Vector3(.48f,.016f,.48f),content,root.transform);
+                    }
                     if(item.kind==Kind.CutPotato || item.kind==Kind.CookedPotato) for(int i=0;i<8;i++) { var strip=Shape("Potato strip",PrimitiveType.Cube,new Vector3((i%3-1)*.12f,.28f,(i/3-1)*.1f),new Vector3(.05f,.04f,.29f),potato,root.transform); strip.transform.localRotation=Quaternion.Euler(0,i*23,0); }
+                    if(item.kind==Kind.ChoppedHam || item.kind==Kind.ChoppedChocolate) { Color bits=item.kind==Kind.ChoppedHam?ham:cocoa; for(int i=0;i<7;i++) { var cube=Shape("Bits",PrimitiveType.Cube,new Vector3(Mathf.Sin(i*2.1f)*.16f,.29f,Mathf.Cos(i*2.1f)*.15f),new Vector3(.07f,.05f,.07f),bits,root.transform); cube.transform.localRotation=Quaternion.Euler(0,i*31f,0); } }
                     break;
                 case Kind.Potato: Shape("Potato",PrimitiveType.Sphere,Vector3.up*.18f,new Vector3(.4f,.32f,.28f),potato,root.transform); break;
+                case Kind.Ham:
+                    Shape("Ham",PrimitiveType.Cylinder,Vector3.up*.17f,new Vector3(.3f,.17f,.3f),ham,root.transform); break;
+                case Kind.Chocolate:
+                    Shape("Chocolate bar",PrimitiveType.Cube,Vector3.up*.09f,new Vector3(.36f,.14f,.2f),cocoa,root.transform); break;
+                case Kind.CreamBottle:
+                    Shape("Cream bottle",PrimitiveType.Cylinder,Vector3.up*.26f,new Vector3(.17f,.26f,.17f),cream,root.transform);
+                    Shape("Cap",PrimitiveType.Cylinder,Vector3.up*.53f,new Vector3(.09f,.05f,.09f),metal,root.transform); break;
+                case Kind.WhippedCream:
+                    Shape("Whipped bowl",PrimitiveType.Cylinder,Vector3.up*.12f,new Vector3(.52f,.12f,.52f),metal,root.transform);
+                    Shape("Whipped cream",PrimitiveType.Sphere,Vector3.up*.28f,new Vector3(.42f,.2f,.42f),cream,root.transform); break;
+                case Kind.FlossJar: case Kind.StrawberryJar: case Kind.CreamJar:
+                    Color jarColor=item.kind==Kind.FlossJar?floss:item.kind==Kind.StrawberryJar?jam:cream;
+                    Shape("Jar",PrimitiveType.Cylinder,Vector3.up*.2f,new Vector3(.3f,.2f,.3f),new Color(.85f,.88f,.88f,.8f),root.transform);
+                    Shape("Lid",PrimitiveType.Cylinder,Vector3.up*.42f,new Vector3(.28f,.03f,.28f),jarColor,root.transform);
+                    Shape("Fill",PrimitiveType.Cylinder,Vector3.up*.16f,new Vector3(.26f,.14f,.26f),jarColor,root.transform); break;
                 case Kind.Mixer:
                     Shape("Handle",PrimitiveType.Cylinder,Vector3.up*.28f,new Vector3(.1f,.22f,.1f),wood,root.transform);
                     Shape("Whisk",PrimitiveType.Sphere,Vector3.up*.09f,new Vector3(.22f,.25f,.22f),metal,root.transform); break;
@@ -198,7 +219,17 @@ namespace MeowKitchen
                 case Kind.OpenCake: case Kind.FoldedCake:
                     Color c=item.burnt ? new Color(.25f,.16f,.1f) : new Color(.95f,.69f,.28f);
                     Shape("Pancake",PrimitiveType.Cylinder,new Vector3(0,.035f,0),new Vector3(item.kind==Kind.OpenCake?.7f:.38f,.035f,.66f),c,root.transform);
-                    for(int i=0;i<item.fillings*6;i++) Shape("Potato filling",PrimitiveType.Cube,new Vector3(Mathf.Sin(i*2.2f)*.18f,.09f,Mathf.Cos(i*2.2f)*.19f),new Vector3(.04f,.035f,.22f),potato,root.transform);
+                    // 加料外观按食材上色：土豆丝是长条，其余是碎粒／点状
+                    for(int k=0;k<item.contents.Count;k++) {
+                        Ingredient added=item.contents[k];
+                        Color tint=added==Ingredient.Potato?potato:added==Ingredient.Ham?ham:added==Ingredient.Floss?floss:added==Ingredient.Strawberry?jam:added==Ingredient.Chocolate?cocoa:cream;
+                        bool strips=added==Ingredient.Potato;
+                        for(int i=0;i<6;i++) {
+                            float a=k*37f+i*2.2f;
+                            var piece=Shape(strips?"Filling strip":"Filling bits",PrimitiveType.Cube,new Vector3(Mathf.Sin(a)*.18f,.09f+k*.004f,Mathf.Cos(a)*.19f),strips?new Vector3(.04f,.035f,.22f):new Vector3(.06f,.04f,.06f),tint,root.transform);
+                            if(!strips) piece.transform.localRotation=Quaternion.Euler(0,i*29f,0);
+                        }
+                    }
                     break;
                 case Kind.Extinguisher:
                     Shape("Extinguisher",PrimitiveType.Cylinder,Vector3.up*.28f,new Vector3(.28f,.28f,.28f),new Color(.8f,.28f,.21f),root.transform);
