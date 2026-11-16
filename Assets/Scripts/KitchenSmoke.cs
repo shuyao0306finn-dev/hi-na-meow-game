@@ -103,7 +103,7 @@ namespace MeowKitchen
             try {
                 model.Reset();
                 float ps=settings.processingSeconds;
-                string[] stages=new string[9];
+                string[] stages=new string[11];
                 // 火腿：菜板切碎
                 model.slots[Spot.Board]=new Item(Kind.Ham);
                 KitchenChecks.Require(model.CanHold(Spot.Board),"counter accepts ham for chopping");
@@ -172,6 +172,42 @@ namespace MeowKitchen
                 int afterHam; model.shelfStock.TryGetValue(Ingredient.Ham,out afterHam);
                 KitchenChecks.Require(model.potatoStock==before-1 && afterHam==before,"shelf stock is per ingredient");
                 stages[8]="per-ingredient shelf stock: PASS";
+                // M1-D1c：加料目标锁死「第一份未对折的饼」，折完一份后自动指向下一份。
+                model.Reset();
+                var twoCakes=new Item(Kind.Plate);
+                twoCakes.cakes.Add(new Item(Kind.OpenCake)); twoCakes.cakes.Add(new Item(Kind.OpenCake));
+                model.slots[Spot.PlateShelf]=twoCakes;
+                KitchenChecks.Require(KitchenModel.TargetIndex(twoCakes)==1,"two-cake plate targets the first unfolded cake");
+                KitchenChecks.Require(KitchenModel.TargetIndex(new Item(Kind.Plate))==0,"empty plate has no filling target");
+                model.held=new Item(Kind.CookedPotato);
+                model.Work(Spot.PlateShelf,ps);
+                KitchenChecks.Require(twoCakes.cakes[0].contents.Count==1 && twoCakes.cakes[1].contents.Count==0,"filling lands on the first cake only");
+                model.held=new Item(Kind.CookedPotato);   // 上一份料已变成空碗，重新拿一份才看得到下一份的标签
+                KitchenChecks.Require(model.WorkName(Spot.PlateShelf).Contains("第 1 份"),"label keeps pointing at the first unfolded cake");
+                model.held=new Item(Kind.SmallBowl);
+                KitchenChecks.Require(model.Fold(Spot.PlateShelf),"first unfolded cake can fold");
+                KitchenChecks.Require(twoCakes.cakes[0].kind==Kind.FoldedCake && KitchenModel.TargetIndex(twoCakes)==2,"target advances to the second cake");
+                model.held=new Item(Kind.CookedPotato);
+                KitchenChecks.Require(model.WorkName(Spot.PlateShelf).Contains("第 2 份"),"label advances to the second cake");
+                model.held=new Item(Kind.SmallBowl);
+                KitchenChecks.Require(model.Fold(Spot.PlateShelf) && twoCakes.cakes[1].kind==Kind.FoldedCake,"second cake folds after the first");
+                KitchenChecks.Require(KitchenModel.TargetIndex(twoCakes)==0,"no target left once both cakes are folded");
+                model.held=new Item(Kind.CookedPotato);
+                KitchenChecks.Require(model.AddFillingReason(twoCakes)=="盘里的饼都折好了，不能再加料。","folded plate explains why filling is refused");
+                stages[9]="filling targets first unfolded cake: PASS";
+                // 重复加同一种料只提醒，不硬拦（M0 冻结断言要求同一份饼可连加两次）
+                model.Reset();
+                var dupPlate=new Item(Kind.Plate); dupPlate.cakes.Add(new Item(Kind.OpenCake));
+                model.slots[Spot.PlateShelf]=dupPlate; model.held=new Item(Kind.CookedPotato);
+                KitchenChecks.Require(model.DuplicateWarning(dupPlate)==null,"first helping has no duplicate warning");
+                model.Work(Spot.PlateShelf,ps);
+                KitchenChecks.Require(dupPlate.cakes[0].fillings==1,"first helping landed on the cake");
+                model.held=new Item(Kind.CookedPotato);
+                KitchenChecks.Require(model.CanWorkPlate(dupPlate),"duplicate filling is allowed, not blocked");
+                KitchenChecks.Require(model.DuplicateWarning(dupPlate)!=null && model.DuplicateWarning(dupPlate).Contains("已经有"),"second helping warns about the duplicate");
+                model.Work(Spot.PlateShelf,ps);
+                KitchenChecks.Require(dupPlate.cakes[0].fillings==2,"duplicate filling still lands, M0 frozen assertions rely on it");
+                stages[10]="duplicate filling warns but stays allowed: PASS";
                 model.Reset();
                 File.WriteAllText(Path.Combine(evidence,"加工管线检查.txt"),"PASS\n"+string.Join("\n",stages)+"\nWorkstation count: "+world.stations.Count+"\nProcessing seconds: "+ps);
             } catch(Exception e) { failure=e.ToString(); }
