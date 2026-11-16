@@ -340,6 +340,8 @@ namespace MeowKitchen
         }
         /// <summary>served＝本单已交付；settled＝本单的钱已收（之后按 F 才招呼下一位客人）。</summary>
         public bool served, settled, reviewRead;
+        /// <summary>D2c：刚交付那单的订单。收钱后 book 会前进到下一单，评价页必须读它而不是 book.Current。</summary>
+        public OrderDef rated;
         public string message, review = "";
         public KitchenModel(PrototypeConfig settings = null, OrderDef[] orderList = null)
         {
@@ -371,6 +373,7 @@ namespace MeowKitchen
             shelfStock.Clear();
             foreach (IngredientDef def in Ingredients.All) shelfStock[def.id] = config.prototypeShelfStock;
             balance = config.initialBalance; moneyOnTable = stars = 0; served = settled = reviewRead = false; review = "";
+            rated = null;
             book.Reset();
             message = OrderLine();
         }
@@ -583,6 +586,9 @@ namespace MeowKitchen
                 review = burnt ? order.burntLine : wrong ? order.wrongLine : late ? order.waitLine : order.goodLine;
                 if (burnt && wrong) review += " 配菜也和订单没有对上。";
                 if (late && (burnt || wrong)) review += " 另外，这次等候时间也比较长。";
+                // D2c：评价留在「刚交付的这单」上。收钱后 book 会前进到下一单，
+                // 评价页若读 book.Current 就会把下一位顾客的名字挂到这一单的评语上。
+                rated = order;
                 served = true; moneyOnTable = order.price; held.cakes.Clear();
                 Item emptyPlate = held; held = null;
                 if (!ReturnItem(emptyPlate, Spot.PlateShelf)) held = emptyPlate;

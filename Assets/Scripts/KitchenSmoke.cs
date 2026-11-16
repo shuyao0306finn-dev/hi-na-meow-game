@@ -240,8 +240,27 @@ namespace MeowKitchen
                 File.WriteAllText(Path.Combine(evidence,"订单序列检查.txt"),"PASS\n"+string.Join("\n",orderStages));
             } catch(Exception e) { failure=e.ToString(); }
             if(failure!=null) { FinishSmoke(false,failure); yield break; }
+            // M1-D2c：评价页读的必须是「刚交付那一单」。收钱后 book 前进、served 复位，
+            // 读 book.Current 就会把下一位顾客的名字挂到上一单的评语上。
+            try {
+                model.Reset();
+                var hudStages=new System.Collections.Generic.List<string>();
+                Item hudPlate=KitchenChecks.Make(model,model.book.Current);
+                KitchenChecks.Deliver(model,hudPlate);
+                KitchenChecks.Require(model.rated!=null && model.rated.id=="ORDER-01","review is pinned to the delivered order");
+                hudStages.Add("review names the delivered customer: PASS ("+model.rated.customer+")");
+                KitchenChecks.Cash(model);
+                KitchenChecks.Require(model.rated!=null && model.rated.id=="ORDER-01","cash keeps the review on the delivered order");
+                KitchenChecks.Require(model.book.Current!=null && model.book.Current.id=="ORDER-02" && model.rated!=model.book.Current,"the review never follows the next customer");
+                hudStages.Add("next customer does not steal the review: PASS ("+model.book.Current.customer+")");
+                KitchenChecks.Require(model.book.Current.RequestLine().Contains("火腿") && model.book.Current.RequestLine().Contains("肉松"),"order card request line comes from the ledger");
+                hudStages.Add("order card request line: "+model.book.Current.RequestLine());
+                model.Reset();
+                File.WriteAllText(Path.Combine(evidence,"文案与订单卡检查.txt"),"PASS\n"+string.Join("\n",hudStages));
+            } catch(Exception e) { failure=e.ToString(); }
+            if(failure!=null) { FinishSmoke(false,failure); yield break; }
             if(!headless) { yield return new WaitForSecondsRealtime(.3f); yield return new WaitForEndOfFrame(); ScreenCapture.CaptureScreenshot(Path.Combine(evidence,"05_六种食材加工.png")); yield return null; }
-            FinishSmoke(true,"v0.2.3 three-order sequence and settlement checks passed");
+            FinishSmoke(true,"v0.2.4 order card and review text follow the ledger");
         }
         void Teleport(Vector3 position) { controller.enabled=false; world.cat.position=position; controller.enabled=true; }
         void AimAt(Vector3 point)
