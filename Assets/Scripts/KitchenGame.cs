@@ -146,10 +146,11 @@ namespace MeowKitchen
         void Clear(Transform t) { foreach(Transform c in t) { c.gameObject.SetActive(false); Destroy(c.gameObject); } }
         public void RefreshVisuals(bool force=false)
         {
-            string key=ItemKey(model.held)+"|"+model.PanStage+"|"+model.moneyOnTable;
+            string key=ItemKey(model.held)+"|"+model.PanStage+"|"+model.moneyOnTable+"|order:"+model.book.index+":"+model.served+":"+model.settled;
             foreach(var s in model.slots) key+="|"+s.Key+":"+ItemKey(s.Value);
             foreach(var f in floorItems) key+="|floor:"+ItemKey(f.item);
             if(!force && key==visualKey) return; visualKey=key;
+            world.ShowOrder(model.book.Current);
             Clear(world.viewRoot); Clear(world.heldAnchor); Clear(world.foodRoot);
             foreach(var pair in model.slots) if(pair.Value!=null) world.ItemVisual(pair.Value,world.viewRoot,world.stations[pair.Key].position+Vector3.up*1.13f);
             foreach(var f in floorItems) { Clear(f.transform); world.ItemVisual(f.item,f.transform,Vector3.zero); f.name=f.item.Name; }
