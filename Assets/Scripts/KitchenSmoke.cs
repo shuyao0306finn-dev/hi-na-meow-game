@@ -10,7 +10,7 @@ namespace MeowKitchen
         string EvidenceDirectory {
             get {
                 string[] args=Environment.GetCommandLineArgs(); int i=Array.IndexOf(args,"-evidence-dir");
-                return i>=0 && i+1<args.Length?args[i+1]:Path.GetFullPath(Path.Combine(Application.dataPath,"../../outputs/第一单试玩_v0.1/验证记录"));
+                return i>=0 && i+1<args.Length?args[i+1]:Path.GetFullPath(Path.Combine(Application.dataPath,"../../outputs/第一单试玩_v0.2/验证记录"));
             }
         }
         IEnumerator RunSmoke()
@@ -27,53 +27,112 @@ namespace MeowKitchen
                 var checks=KitchenChecks.Run();
                 File.WriteAllText(Path.Combine(evidence,"规则检查.txt"),"PASS\n"+string.Join("\n",checks));
                 KitchenChecks.Require(controller!=null && world.stations.Count==16,"runtime kitchen and controller created");
+                KitchenChecks.Require(settings.processingSeconds==3 && settings.bakingStageSeconds==8,"scene uses updated three-second processing and unchanged eight-second baking");
                 model.Reset();
-                // Test an actual camera ray and the same world target component used by player input.
-                Teleport(new Vector3(-3,0,2));
-                AimAt(world.stations[Spot.BowlShelf].position+Vector3.up*1.25f);
-                FindFocus(); KitchenChecks.Require(focus!=null && focus.spot==Spot.BowlShelf,"camera can select the bowl station");
-                float z=world.cat.position.z;
-                for(int n=0;n<100;n++) controller.Move(Vector3.forward*.05f);
-                KitchenChecks.Require(world.cat.position.z < 3.3f && world.cat.position.z>z,"player collides with workstation instead of walking through it");
-                Teleport(new Vector3(-.2f,0,.1f)); yaw=0; pitch=30; MoveCamera(true);
-                world.cat.rotation=Quaternion.identity;
+                Spot[] route={Spot.Flour,Spot.BowlShelf,Spot.Water,Spot.Mixing,Spot.PotatoShelf,Spot.Board,Spot.Stove,Spot.Pan,Spot.PlateShelf,Spot.Delivery,Spot.ToolShelf,Spot.ExtinguisherShelf,Spot.Trash,Spot.Filling,Spot.Filling2};
+                foreach(Spot stop in route) {
+                    StationTarget station=world.stations[stop];
+                    Teleport(station.position-station.transform.forward*1.8f);
+                    AimAt(station.position+Vector3.up*1.25f); Physics.SyncTransforms(); FindFocus();
+                    KitchenChecks.Require(focus!=null && focus.spot==stop,"new layout camera can select "+stop);
+                }
+                StationTarget bowlStation=world.stations[Spot.BowlShelf];
+                Vector3 approach=bowlStation.position-bowlStation.transform.forward*1.8f;
+                Teleport(approach); AimAt(bowlStation.position+Vector3.up*1.25f); Physics.SyncTransforms();
+                FindFocus(); KitchenChecks.Require(focus!=null && focus.spot==Spot.BowlShelf,"camera can select bowl at its new map position");
+                float distance=FlatDistance(world.cat.position,bowlStation.position);
+                Vector3 toward=(bowlStation.position-world.cat.position).normalized;
+                for(int n=0;n<100;n++) controller.Move(toward*.05f);
+                float stopped=FlatDistance(world.cat.position,bowlStation.position);
+                KitchenChecks.Require(stopped>.7f && stopped<distance-.2f,"workstation blocks player movement");
+                Teleport(KitchenWorld.StartPosition); world.cat.rotation=Quaternion.identity;
                 model.held=new Item(Kind.Mixer); Item dropped=model.held;
-                DropToFloor(); KitchenChecks.Require(model.held==null && floorItems.Count==1,"floor placement preserves the item");
-                AimAt(floorItems[0].transform.position+Vector3.up*.3f); FindFocus();
-                KitchenChecks.Require(floorFocus!=null,"floor item can be selected by camera");
-                PickFloor(); KitchenChecks.Require(model.held==dropped && floorItems.Count==0,"floor pickup returns the same item");
-                model.Reset(); yaw=0; pitch=30; MoveCamera(true);
-                RefreshVisuals(true);
+                DropToFloor(); KitchenChecks.Require(model.held==null && floorItems.Count==1 && model.onFloor.Count==1,"floor placement keeps ownership");
+                AimAt(floorItems[0].transform.position+Vector3.up*.3f); Physics.SyncTransforms(); FindFocus();
+                KitchenChecks.Require(floorFocus!=null,"floor item is selectable");
+                PickFloor(); KitchenChecks.Require(model.held==dropped && floorItems.Count==0 && model.onFloor.Count==0,"same floor item can be recovered");
+                model.Reset(); Teleport(KitchenWorld.StartPosition); yaw=0; pitch=30; MoveCamera(true); RefreshVisuals(true);
+                if(!headless) CaptureLayout(Path.Combine(evidence,"00_按手绘调整后的厨房俯视.png"));
             } catch(Exception e) { failure=e.ToString(); }
             if(failure!=null) { FinishSmoke(false,failure); yield break; }
             if(!headless) { yield return new WaitForEndOfFrame(); ScreenCapture.CaptureScreenshot(Path.Combine(evidence,"01_厨房与第一单.png")); yield return null; }
             try {
                 KitchenChecks.Potato(model); KitchenChecks.Batter(model);
-                model.Press(Spot.Pan); model.Press(Spot.BowlShelf);
-                model.Tick(16.1f,false); model.Press(Spot.Pan); model.Press(Spot.Stove); model.Work(Spot.Filling,5); model.Press(Spot.Spare);
-                RefreshVisuals(true); Teleport(new Vector3(.1f,0,-1.1f)); AimAt(world.stations[Spot.Filling].position+Vector3.up*1.25f);
-                FindFocus(); KitchenChecks.Require(focus!=null && focus.spot==Spot.Filling,"camera can select filled pancake");
+                model.Press(Spot.Pan); model.Press(Spot.BowlShelf); model.Tick(16.1f,false);
+                Item cookedCake=model.pan; model.Press(Spot.Pan);
+                KitchenChecks.Require(model.held==cookedCake && model.pan==null && model.At(Spot.Filling)==null,"pan output is in player's hand");
+                Teleport(world.stations[Spot.Pan].position+Vector3.left*1.8f); AimAt(world.stations[Spot.Pan].position+Vector3.up*1.25f);
+                RefreshVisuals(true);
             } catch(Exception e) { failure=e.ToString(); }
             if(failure!=null) { FinishSmoke(false,failure); yield break; }
-            if(!headless) { yield return new WaitForSecondsRealtime(.3f); yield return new WaitForEndOfFrame(); ScreenCapture.CaptureScreenshot(Path.Combine(evidence,"02_实际制作与加料.png")); yield return null; }
+            if(!headless) { yield return new WaitForSecondsRealtime(.3f); yield return new WaitForEndOfFrame(); ScreenCapture.CaptureScreenshot(Path.Combine(evidence,"02_出锅后拿在手上.png")); yield return null; }
             try {
-                model.Fold(Spot.Filling); model.Press(Spot.Filling); model.Press(Spot.PlateShelf); model.Press(Spot.PlateShelf); model.Press(Spot.Delivery);
-                KitchenChecks.Require(model.served && model.moneyOnTable==100 && model.balance==200,"runtime order delivered with cash still on table");
-                model.Press(Spot.Delivery); model.Press(Spot.Delivery);
-                KitchenChecks.Require(model.Finished && model.balance==300 && model.stars==5,"runtime first order finished with no duplicate cash");
-                reviewOpen=true; model.reviewRead=true; RefreshVisuals(true);
-                File.WriteAllText(Path.Combine(evidence,"运行检查.txt"),"PASS\nUnity "+Application.unityVersion+"\nGraphics: "+SystemInfo.graphicsDeviceType+"\nCamera target selection: PASS\nCharacter collision: PASS\nFloor drop and pickup: PASS\nFirst potato pancake: PASS\nDelivered once, collected once: PASS\nBalance: "+model.balance+"\nReview stars: "+model.stars+"\n");
+                Item cake=model.held;
+                Teleport(KitchenWorld.StartPosition); world.cat.rotation=Quaternion.identity;
+                DropToFloor(); KitchenChecks.Require(floorItems.Count==1 && floorItems[0].item==cake,"loose pancake can be put on ground");
+                AimAt(floorItems[0].transform.position+Vector3.up*.3f); Physics.SyncTransforms(); FindFocus();
+                KitchenChecks.Require(floorFocus!=null,"loose floor pancake can be targeted");
+                model.Press(Spot.Stove); model.WorkPlate(floorFocus.item,3);
+                KitchenChecks.Require(cake.fillings==0 && !model.FoldPlate(floorFocus.item),"loose floor pancake rejects filling and folding");
+                model.Press(Spot.Stove); PickFloor();
+                KitchenChecks.Require(model.held==cake && model.onFloor.Count==0,"ground pancake can be picked up without being lost");
+                model.Press(Spot.Filling); model.Press(Spot.Stove); model.Work(Spot.Filling,3);
+                KitchenChecks.Require(cake.fillings==0 && !model.Fold(Spot.Filling),"loose table pancake rejects filling and folding");
+                model.Press(Spot.Stove); model.Press(Spot.Filling); model.Press(Spot.PlateShelf);
+                Item plate=model.At(Spot.PlateShelf);
+                KitchenChecks.Require(plate.cakes.Count==1 && plate.cakes[0]==cake && cake.kind==Kind.OpenCake,"same pancake moved from ground and table into plate");
+                model.Press(Spot.Stove); model.Work(Spot.PlateShelf,3); model.Press(Spot.Spare);
+                KitchenChecks.Require(cake.fillings==1,"plated pancake accepts filling after three seconds");
+                StationTarget plateStation=world.stations[Spot.PlateShelf];
+                Teleport(plateStation.position-plateStation.transform.forward*1.8f); AimAt(plateStation.position+Vector3.up*1.25f);
+                Physics.SyncTransforms(); FindFocus(); KitchenChecks.Require(focus!=null && focus.spot==Spot.PlateShelf,"plated pancake can be selected in the new layout");
+                RefreshVisuals(true);
             } catch(Exception e) { failure=e.ToString(); }
             if(failure!=null) { FinishSmoke(false,failure); yield break; }
-            if(!headless) { yield return new WaitForSecondsRealtime(.3f); yield return new WaitForEndOfFrame(); ScreenCapture.CaptureScreenshot(Path.Combine(evidence,"03_收款与真实评价.png")); yield return new WaitForSecondsRealtime(.3f); }
-            FinishSmoke(true,"Runtime first order smoke passed");
+            if(!headless) { yield return new WaitForSecondsRealtime(.3f); yield return new WaitForEndOfFrame(); ScreenCapture.CaptureScreenshot(Path.Combine(evidence,"03_装进方盘后加料.png")); yield return null; }
+            try {
+                model.Fold(Spot.PlateShelf); model.Press(Spot.PlateShelf); model.Press(Spot.Delivery);
+                KitchenChecks.Require(model.served && model.moneyOnTable==100 && model.balance==200,"plated folded cake delivered, cash stays on table");
+                model.Press(Spot.Delivery); model.Press(Spot.Delivery);
+                KitchenChecks.Require(model.Finished && model.balance==300 && model.stars==5,"first order still settles correctly without duplicate income");
+                reviewOpen=true; model.reviewRead=true; RefreshVisuals(true);
+                File.WriteAllText(Path.Combine(evidence,"运行检查.txt"),"PASS\nUnity "+Application.unityVersion+"\nGraphics: "+SystemInfo.graphicsDeviceType+"\nUpdated scene processing: 3 seconds\nBaking stage: 8 seconds (unchanged)\nNew layout: 15 workstation camera targets PASS\nPlayer collision: PASS\nPan output in hand: PASS\nLoose floor/table cake cannot fill or fold: PASS\nGround/table/plate transfers preserve cake: PASS\nOnly plated cake accepts filling and folding: PASS\nFirst order delivery and one-time collection: PASS\nBalance: "+model.balance+"\nReview stars: "+model.stars+"\n");
+            } catch(Exception e) { failure=e.ToString(); }
+            if(failure!=null) { FinishSmoke(false,failure); yield break; }
+            if(!headless) { yield return new WaitForSecondsRealtime(.3f); yield return new WaitForEndOfFrame(); ScreenCapture.CaptureScreenshot(Path.Combine(evidence,"04_收款与真实评价.png")); yield return new WaitForSecondsRealtime(.3f); }
+            FinishSmoke(true,"v0.2 plated-pancake runtime checks passed");
         }
         void Teleport(Vector3 position) { controller.enabled=false; world.cat.position=position; controller.enabled=true; }
         void AimAt(Vector3 point)
         {
-            Vector3 forward=point-(world.cat.position+Vector3.up*1.25f); forward.y=0;
-            yaw=Quaternion.LookRotation(forward).eulerAngles.y; pitch=12; world.cat.rotation=Quaternion.Euler(0,yaw,0); MoveCamera(true);
+            Vector3 forward=point-(world.cat.position+Vector3.up*1.3f); forward.y=0;
+            yaw=Quaternion.LookRotation(forward).eulerAngles.y; pitch=32; world.cat.rotation=Quaternion.Euler(0,yaw,0); MoveCamera(true);
             world.cameraView.transform.LookAt(point);
+        }
+        void CaptureLayout(string path)
+        {
+            var cameraObject=new GameObject("Layout evidence camera"); var overhead=cameraObject.AddComponent<Camera>();
+            overhead.orthographic=true; overhead.orthographicSize=6.5f; overhead.aspect=1.5f;
+            overhead.transform.position=new Vector3(.5f,20,0); overhead.transform.rotation=Quaternion.Euler(90,0,0);
+            overhead.clearFlags=CameraClearFlags.SolidColor; overhead.backgroundColor=world.cream; overhead.farClipPlane=50;
+            var labels=UnityEngine.Object.FindObjectsByType<TextMesh>(FindObjectsSortMode.None);
+            var rotations=new Quaternion[labels.Length]; var scales=new Vector3[labels.Length];
+            var visible=new bool[labels.Length];
+            RenderTexture previous=RenderTexture.active;
+            var target=new RenderTexture(1800,1200,24); var image=new Texture2D(1800,1200,TextureFormat.RGB24,false);
+            try {
+                for(int i=0;i<labels.Length;i++) {
+                    rotations[i]=labels[i].transform.rotation; scales[i]=labels[i].transform.localScale;
+                    visible[i]=labels[i].GetComponent<Renderer>().enabled;
+                    if(!labels[i].GetComponent<FaceCamera>()) labels[i].GetComponent<Renderer>().enabled=false;
+                    labels[i].transform.rotation=overhead.transform.rotation; labels[i].transform.localScale=Vector3.one*2;
+                }
+                overhead.targetTexture=target; overhead.Render(); RenderTexture.active=target;
+                image.ReadPixels(new Rect(0,0,1800,1200),0,0); image.Apply(); File.WriteAllBytes(path,image.EncodeToPNG());
+            } finally {
+                for(int i=0;i<labels.Length;i++) { labels[i].transform.rotation=rotations[i]; labels[i].transform.localScale=scales[i]; labels[i].GetComponent<Renderer>().enabled=visible[i]; }
+                RenderTexture.active=previous; overhead.targetTexture=null; target.Release(); Destroy(target); Destroy(image); Destroy(cameraObject);
+            }
         }
         void FinishSmoke(bool success,string message)
         {

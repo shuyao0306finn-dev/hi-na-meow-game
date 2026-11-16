@@ -33,7 +33,7 @@ namespace MeowKitchen
             GUI.matrix=Matrix4x4.TRS(new Vector3(offsetX,offsetY),Quaternion.identity,Vector3.one*scale);
             Card(new Rect(28,24,470,87));
             Text(new Rect(46,36,435,35),"喵不是蛋烘糕手吗！",titleStyle);
-            Text(new Rect(47,75,430,25),"第一单 · 厨房试作 01       临时模型 / 玩法体验",smallStyle);
+            Text(new Rect(47,75,430,25),"第一单 · 试作 02     盘内加料 / 3 秒加工",smallStyle);
             Card(new Rect(1100,24,312,132));
             Text(new Rect(1120,39,270,29),model.served?"周一困 · 已收到餐":"周一困的订单",titleStyle);
             Text(new Rect(1120,76,270,30),"1 份饼  /  土豆丝 × 1",bodyStyle);
@@ -57,12 +57,16 @@ namespace MeowKitchen
                 Fill(new Rect(716,446,8,8),new Color(1,1,1,.9f));
                 Card(new Rect(370,716,700,115));
                 string target=focus?focus.title:floorFocus?floorFocus.item.Name:"对准台面或物件";
-                string hint=focus?model.Hint(focus.spot):floorFocus?"空手 F · 拿回地上的物件":model.held!=null?"F · 放到脚前空地（也可以放到空台面）":"靠近物件，把画面中央的小点对准它";
+                string hint=focus?model.Hint(focus.spot):floorFocus?model.ItemHint(floorFocus.item):model.held!=null?"F · 放到脚前空地（也可以放到空台面）":"靠近物件，把画面中央的小点对准它";
                 Text(new Rect(392,728,656,30),target,titleStyle);
                 Text(new Rect(392,768,656,30),hint,bodyStyle);
                 if(focus && model.CanHold(focus.spot)) {
                     Fill(new Rect(392,813,656,6),new Color(.81f,.83f,.76f));
                     Fill(new Rect(392,813,656*model.Progress(focus.spot),6),green);
+                }
+                else if(floorFocus && model.CanWorkPlate(floorFocus.item)) {
+                    Fill(new Rect(392,813,656,6),new Color(.81f,.83f,.76f));
+                    Fill(new Rect(392,813,656*model.held.progress/settings.processingSeconds,6),green);
                 }
                 Card(new Rect(28,728,316,103));
                 Text(new Rect(46,741,280,23),"手里拿着",smallStyle);
@@ -86,7 +90,7 @@ namespace MeowKitchen
             Text(new Rect(430,307,580,55),"老板，开门啦！",bigStyle);
             Text(new Rect(430,378,580,86),"周一困想要一份土豆丝蛋烘糕。\n先熟悉厨房，照着左上角提示慢慢做。",bodyStyle);
             Text(new Rect(430,478,580,70),"WASD 走动，鼠标看四周。\n对准物件按 F 拿放；加工要按住 F，松开可以接着做。",bodyStyle);
-            Text(new Rect(430,561,580,30),"这版使用临时模型，先体验镜头、操作和制作节奏。",smallStyle);
+            Text(new Rect(430,552,580,48),"出锅先拿在手上，装进方盘后才能加料、对折。\n锅外加工已缩短到 3 秒；烘饼计时保持原样。",smallStyle);
             if(Button(new Rect(430,615,350,47),"开始第一单")) { started=true; SetCursor(true); }
             if(Button(new Rect(800,615,210,47),"退出",false)) Quit();
         }

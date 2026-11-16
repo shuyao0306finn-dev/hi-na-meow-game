@@ -8,67 +8,99 @@ namespace MeowKitchen
         public static void Require(bool condition,string message) { if(!condition) throw new Exception("Prototype check failed: "+message); }
         public static void Batter(KitchenModel m)
         {
-            m.Press(Spot.BowlShelf); m.Work(Spot.Flour,5); m.Work(Spot.Water,5); m.Press(Spot.Mixing);
-            m.Press(Spot.ToolShelf); m.Work(Spot.Mixing,5); m.Press(Spot.ToolShelf); m.Press(Spot.Mixing);
+            m.Press(Spot.BowlShelf); m.Work(Spot.Flour,3); m.Work(Spot.Water,3); m.Press(Spot.Mixing);
+            m.Press(Spot.ToolShelf); m.Work(Spot.Mixing,3); m.Press(Spot.ToolShelf); m.Press(Spot.Mixing);
         }
         public static void Potato(KitchenModel m)
         {
-            m.Press(Spot.PotatoShelf); m.Press(Spot.Board); m.Work(Spot.Board,5); m.Press(Spot.Board);
-            m.Press(Spot.Stove); m.Work(Spot.Stove,5);
+            m.Press(Spot.PotatoShelf); m.Press(Spot.Board); m.Work(Spot.Board,3); m.Press(Spot.Board);
+            m.Press(Spot.Stove); m.Work(Spot.Stove,3);
+        }
+        public static void BakeAndPlate(KitchenModel m,float seconds=16.1f)
+        {
+            m.Press(Spot.Pan); m.Press(Spot.BowlShelf); m.Tick(seconds,false); m.Press(Spot.Pan); m.Press(Spot.PlateShelf);
         }
         public static void Serve(KitchenModel m,bool fill=true)
         {
-            if(fill) { m.Press(Spot.Stove); m.Work(Spot.Filling,5); m.Press(Spot.Spare); }
-            m.Fold(Spot.Filling); m.Press(Spot.Filling); m.Press(Spot.PlateShelf); m.Press(Spot.PlateShelf); m.Press(Spot.Delivery);
+            if(fill) { m.Press(Spot.Stove); m.Work(Spot.PlateShelf,3); m.Press(Spot.Spare); }
+            m.Fold(Spot.PlateShelf); m.Press(Spot.PlateShelf); m.Press(Spot.Delivery);
         }
         public static string[] Run()
         {
             var passed=new List<string>();
-            var m=new KitchenModel(); m.Press(Spot.BowlShelf); m.Work(Spot.Flour,2);
-            Require(m.held.kind==Kind.Bowl && m.flourStock==8,"partial processing must not consume ingredients");
+            var m=new KitchenModel(); m.Press(Spot.BowlShelf); m.Work(Spot.Flour,2.99f);
+            Require(m.held.kind==Kind.Bowl && m.flourStock==8,"processing must not finish before three seconds");
             m.Tick(60,true); Require(m.waitingTime==0,"pause must freeze business time");
-            m.Work(Spot.Flour,3); Require(m.held.kind==Kind.FlourBowl && m.flourStock==7,"resume processing once");
-            m.Work(Spot.Flour,5); Require(m.flourStock==7,"completed material cannot consume twice");
-            passed.Add("加工中断保留进度、原料仅扣一次");
+            m.Work(Spot.Flour,.01f); Require(m.held.kind==Kind.FlourBowl && m.flourStock==7,"three seconds completes processing once");
+            m.Work(Spot.Flour,3); Require(m.flourStock==7,"finished processing cannot consume twice");
+            passed.Add("锅外加工3秒、中断保留、原料只扣一次");
 
-            m=new KitchenModel(); Potato(m); Batter(m); m.Press(Spot.Pan); m.Press(Spot.BowlShelf);
-            Require(m.pan!=null && m.At(Spot.BowlShelf).kind==Kind.Bowl,"pour resets bowl");
-            m.Press(Spot.Pan); Require(m.pan!=null && m.At(Spot.Filling)==null,"raw cake cannot leave pan");
-            m.Tick(16.1f,false); m.Press(Spot.Pan); Require(m.pan==null && !m.At(Spot.Filling).burnt,"ready cake transfers");
-            m.Tick(60,false); Require(!m.At(Spot.Filling).burnt,"cake stops burning after leaving pan");
-            passed.Add("未熟不能出锅、熟饼离锅停止变焦");
-            Serve(m); Require(m.served && m.moneyOnTable==100 && m.balance==200,"delivery and cash collection are separate");
-            Require(m.stars==5,"correct fresh order gets five stars");
-            m.Press(Spot.Delivery); m.Press(Spot.Delivery); Require(m.balance==300 && m.moneyOnTable==0,"cash collected exactly once");
-            passed.Add("第一单正常闭环、评价与一次性收款");
+            m=new KitchenModel(); Batter(m); m.Press(Spot.Pan); Item cake=m.pan; m.Press(Spot.BowlShelf);
+            m.Tick(15.99f,false); m.Press(Spot.Pan); Require(m.held==null && m.pan==cake,"pan stays uncooked before sixteen seconds");
+            m.Tick(.02f,false); m.Press(Spot.Pan);
+            Require(m.held==cake && m.pan==null && m.At(Spot.Filling)==null,"pan hands the same cake to player, never to a table");
+            m.Tick(60,false); Require(!cake.burnt,"cake stops burning after leaving pan");
+            passed.Add("烘饼时间不变、出锅先拿在手上、不自动放桌");
 
-            m=new KitchenModel(); Batter(m); m.Press(Spot.Pan); m.Press(Spot.BowlShelf); m.Tick(24.1f,false); m.Press(Spot.Pan); Serve(m,false);
-            Require(m.served && m.stars==2 && m.review.Contains("焦"),"burnt wrong food is allowed and judged honestly");
-            passed.Add("焦饼和错料允许交付、产生对应差评");
+            Require(!m.FoldPlate(m.held),"a hand-held loose cake cannot fold");
+            m.Press(Spot.Filling); Require(m.At(Spot.Filling)==cake && m.held==null,"loose cake may be placed on a table");
+            m.held=new Item(Kind.CookedPotato); m.Work(Spot.Filling,3);
+            Require(cake.fillings==0 && m.held.kind==Kind.CookedPotato && !m.Fold(Spot.Filling),"loose table cake cannot be filled or folded");
+            m.held=null; m.Press(Spot.Filling); m.onFloor.Add(m.held); m.held=null;
+            m.held=new Item(Kind.CookedPotato); m.WorkPlate(cake,3);
+            Require(!m.CanWorkPlate(cake) && !m.FoldPlate(cake) && cake.fillings==0,"loose floor cake cannot be filled or folded");
+            passed.Add("手上、桌上、地上散饼均不能加料或对折");
+
+            m=new KitchenModel(); Potato(m); Batter(m); BakeAndPlate(m);
+            Item plate=m.At(Spot.PlateShelf); cake=plate.cakes[0];
+            Require(cake.kind==Kind.OpenCake && m.held==null && m.pan==null,"unfolded cake can be put in plate");
+            m.Press(Spot.PlateShelf); m.Press(Spot.Delivery);
+            Require(!m.served && m.moneyOnTable==0 && m.held==plate,"unfolded plated cake cannot be delivered");
+            m.Press(Spot.PlateShelf);
+            m.Press(Spot.Stove); m.Work(Spot.PlateShelf,2.99f); Require(cake.fillings==0,"adding also takes three seconds");
+            m.Work(Spot.PlateShelf,.01f); Require(cake.fillings==1 && m.held.kind==Kind.SmallBowl,"only plated cake receives filling once");
+            m.Work(Spot.PlateShelf,3); Require(cake.fillings==1,"empty bowl cannot add twice");
+            m.Press(Spot.Spare); m.Fold(Spot.PlateShelf);
+            Require(plate.cakes[0]==cake && cake.kind==Kind.FoldedCake,"folding keeps same cake inside same plate");
+            m.held=new Item(Kind.CookedPotato); m.Work(Spot.PlateShelf,3); Require(cake.fillings==1,"folded cake locks ingredients");
+            m.held=null; m.Press(Spot.PlateShelf); m.Press(Spot.Delivery);
+            Require(m.served && m.moneyOnTable==100 && m.balance==200 && m.stars==5,"normal plated order has truthful five-star settlement");
+            m.Press(Spot.Delivery); m.Press(Spot.Delivery); Require(m.balance==300 && m.moneyOnTable==0,"collect cash once only");
+            passed.Add("先装盘再3秒加料与对折、未对折不可交付、正常收款一次");
+
+            m=new KitchenModel(); var portablePlate=new Item(Kind.Plate); cake=new Item(Kind.OpenCake); portablePlate.cakes.Add(cake);
+            m.slots[Spot.Board]=portablePlate; m.held=new Item(Kind.CookedPotato);
+            Require(m.CanHold(Spot.Board),"plate may be seasoned on any work surface, not a special filling table");
+            m.Work(Spot.Board,3); Require(cake.fillings==1,"plate on chopping counter accepts filling");
+            m.held=new Item(Kind.CookedPotato); m.slots[Spot.Board]=null; m.onFloor.Add(portablePlate); m.WorkPlate(portablePlate,3);
+            Require(cake.fillings==2 && m.FoldPlate(portablePlate),"plate remains the required container when moved to floor");
+            passed.Add("盘子可移动，是否盘内决定能否加工，跟台子无关");
+
+            m=new KitchenModel(); Batter(m); BakeAndPlate(m,24.1f); Serve(m,false);
+            Require(m.served && m.stars==2 && m.review.Contains("焦"),"burnt wrong cake is allowed after folding, with honest complaint");
+            passed.Add("焦饼错料仍可交付并得到对应评价");
 
             m=new KitchenModel(); Batter(m); m.Press(Spot.Pan); m.Press(Spot.BowlShelf); m.Tick(15.5f,false);
-            float before=m.bakeTime; m.Tick(60,true); Require(m.bakeTime==before,"pause freezes pan");
-            m.Tick(.7f,false); Require(m.PanStage.Contains("熟了"),"resume continues the same pan phase");
-            m.Tick(16,false); Require(m.IsFire,"pan catches fire at 32 seconds");
-            m.Press(Spot.ExtinguisherShelf); m.Work(Spot.Pan,2); m.Tick(60,true); m.Work(Spot.Pan,3);
-            Require(m.pan==null && !m.IsFire,"extinguishing restores reusable empty pan");
-            passed.Add("暂停冻结烘饼、起火与灭火恢复");
+            float before=m.bakeTime; m.Tick(60,true); Require(m.bakeTime==before,"pause freezes baking");
+            m.Tick(.7f,false); Require(m.PanStage.Contains("熟了"),"resume preserves baking stage");
+            m.Tick(7.9f,false); Require(m.pan.burnt && !m.IsFire,"cake burns at twenty-four seconds");
+            m.Tick(8,false); Require(m.IsFire,"fire starts at thirty-two seconds");
+            m.Press(Spot.ExtinguisherShelf); m.Work(Spot.Pan,2); m.Tick(60,true); m.Work(Spot.Pan,1);
+            Require(m.pan==null && !m.IsFire,"three second fire suppression recovers pan");
+            passed.Add("暂停冻结、24秒焦、32秒火、灭火3秒恢复");
 
-            m=new KitchenModel(); Batter(m); m.Press(Spot.Pan);
-            var emptyBowl=m.held; emptyBowl.kind=Kind.Batter; m.Press(Spot.Pan);
-            Require(m.held==emptyBowl && m.held.kind==Kind.Batter,"full pan must not consume second batter");
-            passed.Add("满锅不误扣第二盆面糊");
+            m=new KitchenModel(); Batter(m); m.Press(Spot.Pan); var bowl=m.held; bowl.kind=Kind.Batter; m.Press(Spot.Pan);
+            Require(m.held==bowl && bowl.kind==Kind.Batter,"full pan cannot consume extra batter");
+            portablePlate=m.At(Spot.PlateShelf); portablePlate.cakes.Add(new Item(Kind.OpenCake)); portablePlate.cakes.Add(new Item(Kind.OpenCake));
+            cake=new Item(Kind.OpenCake); m.held=cake; m.Press(Spot.PlateShelf);
+            Require(m.held==cake && portablePlate.cakes.Count==2,"full plate rejects third cake without losing it");
+            passed.Add("满锅和满盘不吞掉手持食物");
 
-            m=new KitchenModel(); Potato(m); Batter(m); m.Press(Spot.Pan); m.Press(Spot.BowlShelf); m.Tick(16.1f,false); m.Press(Spot.Pan);
-            m.Press(Spot.Stove); m.Work(Spot.Filling,5); Require(m.At(Spot.Filling).fillings==1 && m.held.kind==Kind.SmallBowl,"one cooked bowl adds once");
-            m.Work(Spot.Filling,5); Require(m.At(Spot.Filling).fillings==1,"empty bowl cannot add again");
-            m.Fold(Spot.Filling); m.held.kind=Kind.CookedPotato; m.Work(Spot.Filling,5); Require(m.At(Spot.Filling).fillings==1,"folding locks ingredients");
-            passed.Add("一次加料耗完、对折锁定配料");
-
-            m=new KitchenModel(); Potato(m); Batter(m); m.Press(Spot.Pan); m.Press(Spot.BowlShelf); m.Tick(16.1f,false); m.Press(Spot.Pan);
-            m.Tick(200,false); Serve(m); Require(m.stars==4 && m.review.Contains("等"),"long waiting is reflected without customer leaving");
-            m.Reset(); Require(m.balance==200 && m.flourStock==8 && m.potatoStock==4 && !m.served && m.pan==null && m.held==null && m.review=="","restart clears round state");
-            passed.Add("久等评价与完整重开");
+            m=new KitchenModel(); Potato(m); Batter(m); BakeAndPlate(m); m.Tick(200,false); Serve(m);
+            Require(m.stars==4 && m.review.Contains("等"),"waiting affects review but does not remove customer");
+            m.onFloor.Add(new Item(Kind.OpenCake)); m.Reset();
+            Require(m.onFloor.Count==0 && m.balance==200 && m.flourStock==8 && m.potatoStock==4 && !m.served && m.pan==null && m.held==null && m.review=="","restart clears plate, floor, cooking and settlement states");
+            passed.Add("久等反馈与重开清理桌面、盘内和地面状态");
             return passed.ToArray();
         }
     }

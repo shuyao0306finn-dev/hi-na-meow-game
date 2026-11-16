@@ -17,6 +17,7 @@ namespace MeowKitchen
 
     public class KitchenWorld : MonoBehaviour
     {
+        public static readonly Vector3 StartPosition=new Vector3(-1.7f,0,0);
         public readonly Dictionary<Spot, StationTarget> stations = new Dictionary<Spot, StationTarget>();
         readonly Dictionary<string, Material> materials = new Dictionary<string, Material>();
         public Transform cat, heldAnchor, viewRoot, foodRoot;
@@ -52,54 +53,67 @@ namespace MeowKitchen
             sun.color = new Color(1,.94f,.83f);
             Shape("Floor",PrimitiveType.Cube,new Vector3(0,-.15f,0),new Vector3(17,.3f,12),cream,null,true);
             for (int x=-7;x<8;x++) for (int z=-5;z<5;z++)
-                Shape("Tile",PrimitiveType.Cube,new Vector3(x+.5f,.004f,z+.5f),new Vector3(.976f,.014f,.976f), (x+z)%2==0 ? new Color(.82f,.85f,.75f) : new Color(.95f,.92f,.84f));
+                Shape("Tile",PrimitiveType.Cube,new Vector3(x+.5f,.004f,z+.5f),new Vector3(.976f,.014f,.976f), (x+z)%2==0 ? new Color(.86f,.72f,.53f) : new Color(.89f,.76f,.58f));
             Shape("Back wall",PrimitiveType.Cube,new Vector3(0,1.7f,5.3f),new Vector3(17,3.4f,.24f),cream,null,true);
             Shape("West wall",PrimitiveType.Cube,new Vector3(-7.3f,1.7f,0),new Vector3(.24f,3.4f,11),cream,null,true);
             Shape("Front wall",PrimitiveType.Cube,new Vector3(0,.3f,-5.3f),new Vector3(17,.6f,.24f),sage,null,true);
             Shape("East wall",PrimitiveType.Cube,new Vector3(8.3f,1.7f,0),new Vector3(.24f,3.4f,11),cream,null,true);
             Shape("Back skirting",PrimitiveType.Cube,new Vector3(0,.43f,5.13f),new Vector3(17,.13f,.08f),wood);
             Shape("Side skirting",PrimitiveType.Cube,new Vector3(-7.13f,.43f,0),new Vector3(.08f,.13f,11),wood);
-            Shape("Window",PrimitiveType.Cube,new Vector3(5,2,5.12f),new Vector3(4,1.5f,.08f),new Color(.68f,.82f,.83f));
-            for(int i=0;i<3;i++) Shape("Window mullion",PrimitiveType.Cube,new Vector3(3.1f+i*1.9f,2,5.02f),new Vector3(.08f,1.65f,.1f),Color.white);
-            Shape("Window sill",PrimitiveType.Cube,new Vector3(5,1.2f,4.98f),new Vector3(4.2f,.13f,.35f),wood);
+            Shape("East window",PrimitiveType.Cube,new Vector3(8.13f,2,.1f),new Vector3(.08f,1.5f,5.7f),new Color(.68f,.82f,.83f));
+            for(int i=0;i<4;i++) Shape("Window mullion",PrimitiveType.Cube,new Vector3(8.04f,2,-2.7f+i*1.85f),new Vector3(.1f,1.65f,.08f),Color.white);
+            Shape("Window sill",PrimitiveType.Cube,new Vector3(8.02f,1.2f,.1f),new Vector3(.35f,.13f,5.9f),wood);
             Label("喵不是蛋烘糕手吗！",new Vector3(-1.8f,2.95f,4.95f),.12f,new Color(.25f,.35f,.29f),false);
-            Label("FIRST ORDER / 厨房试作 01",new Vector3(-1.8f,2.55f,4.95f),.055f,wood,false);
-            Counter(Spot.Flour,"01  面粉架",new Vector3(-5,0,3.8f),new Color(.83f,.66f,.45f));
-            Counter(Spot.BowlShelf,"小铁盆",new Vector3(-3,0,3.8f),sage);
-            Counter(Spot.Water,"02  接水池",new Vector3(-1,0,3.8f),new Color(.52f,.68f,.72f));
-            Counter(Spot.Mixing,"03  面糊台",new Vector3(1,0,3.8f),sage);
-            Counter(Spot.PotatoShelf,"土豆架",new Vector3(-5.5f,0,1.2f),new Color(.83f,.66f,.45f));
-            Counter(Spot.Board,"04  切丝",new Vector3(-5.5f,0,-1.2f),sage);
-            Counter(Spot.Stove,"05  炒熟",new Vector3(-5.5f,0,-3.6f),sage);
-            Counter(Spot.ToolShelf,"搅拌器 / 放置台",new Vector3(-1.6f,0,1.1f),sage);
-            Counter(Spot.Spare,"放置台",new Vector3(-1.6f,0,-1.1f),sage);
-            Counter(Spot.PlateShelf,"白色方盘",new Vector3(-1.6f,0,-3.5f),sage);
-            Counter(Spot.Pan,"06  烘饼锅",new Vector3(2.1f,0,1.2f),new Color(.76f,.48f,.31f));
-            Counter(Spot.Filling,"07  加料位 A",new Vector3(2.1f,0,-1.1f),sage);
-            Counter(Spot.Filling2,"加料位 B",new Vector3(4.2f,0,1.2f),sage);
-            Counter(Spot.Delivery,"08  出餐 / 收钱",new Vector3(2.1f,0,-3.5f),new Color(.76f,.48f,.31f));
-            Counter(Spot.ExtinguisherShelf,"灭火器",new Vector3(-3.5f,0,-3.6f),new Color(.73f,.38f,.32f),.8f);
-            Counter(Spot.Trash,"垃圾桶",new Vector3(-3.8f,0,1.2f),new Color(.48f,.53f,.45f),.8f);
-            Shape("Ingredient flour sack",PrimitiveType.Capsule,new Vector3(-5,1.32f,3.8f),new Vector3(.6f,.38f,.5f),cream);
-            Label("面 粉",new Vector3(-5,1.7f,3.8f),.045f,wood);
-            for(int i=0;i<5;i++) Shape("Potatoes",PrimitiveType.Sphere,new Vector3(-5.9f+(i%3)*.3f,1.18f+(i/3)*.14f,1.05f+(i/3)*.24f),new Vector3(.29f,.22f,.24f),new Color(.72f,.52f,.25f));
-            Shape("Sink",PrimitiveType.Cube,new Vector3(-1,1.1f,3.8f),new Vector3(1.1f,.12f,.62f),new Color(.43f,.54f,.57f));
-            Shape("Water",PrimitiveType.Cube,new Vector3(-1,1.17f,3.8f),new Vector3(.83f,.025f,.43f),new Color(.44f,.75f,.8f));
-            Shape("Tap",PrimitiveType.Cylinder,new Vector3(-1,1.4f,4.15f),new Vector3(.08f,.3f,.08f),new Color(.73f,.76f,.76f));
-            Shape("Tap spout",PrimitiveType.Cube,new Vector3(-1,1.63f,4.02f),new Vector3(.1f,.09f,.36f),new Color(.73f,.76f,.76f));
-            Shape("Chopping board",PrimitiveType.Cube,new Vector3(-5.5f,1.12f,-1.2f),new Vector3(1.1f,.06f,.6f),new Color(.73f,.49f,.28f));
-            PanVisual(new Vector3(2.1f,1.12f,1.2f)); PanVisual(new Vector3(-5.5f,1.12f,-3.6f));
-            for(int i=0;i<2;i++) {
-                Vector3 p = new Vector3(6.2f,0,2.5f-i*5);
-                Shape("Dining table",PrimitiveType.Cylinder,p+Vector3.up*.82f,new Vector3(1.75f,.07f,1.75f),wood,null,true);
-                Shape("Table leg",PrimitiveType.Cylinder,p+Vector3.up*.4f,new Vector3(.18f,.4f,.18f),wood);
-                for(int j=-1;j<=1;j+=2) Shape("Stool",PrimitiveType.Cylinder,p+new Vector3(j*1.2f,.36f,0),new Vector3(.65f,.36f,.65f),sage,null,true);
+            Label("厨房试作 02 · 按手绘图调整布局",new Vector3(-1.8f,2.55f,4.95f),.055f,wood,false);
+            // Perimeter workflow follows the owner's sketch; the centre stays open.
+            Counter(Spot.Flour,"01  面粉架",new Vector3(-6.4f,0,2.7f),new Color(.83f,.66f,.45f),1.65f,-90);
+            Counter(Spot.PotatoShelf,"土豆 / 原料架",new Vector3(-6.4f,0,.9f),new Color(.83f,.66f,.45f),1.65f,-90);
+            Counter(Spot.ToolShelf,"搅拌器",new Vector3(-6.4f,0,-1),sage,1.65f,-90);
+            Counter(Spot.Mixing,"03  面糊 / 搅拌台",new Vector3(-6.4f,0,-3),sage,1.65f,-90);
+            Counter(Spot.BowlShelf,"小铁盆",new Vector3(-4.6f,0,-3.9f),sage,1.65f,180);
+            Counter(Spot.PlateShelf,"白色方盘 / 装盘台",new Vector3(-2.9f,0,-3.9f),sage,1.65f,180);
+            Counter(Spot.Board,"04  切菜台",new Vector3(-1.2f,0,-3.9f),sage,1.65f,180);
+            Counter(Spot.Stove,"05  配菜炒锅",new Vector3(.5f,0,-3.9f),sage,1.65f,180);
+            Counter(Spot.Spare,"准备 / 放置台",new Vector3(2.2f,0,-3.9f),sage,1.65f,180);
+            Counter(Spot.Filling,"装盘 / 放置台",new Vector3(2.2f,0,-2.2f),sage,1.65f,90);
+            Counter(Spot.Pan,"06  烘饼锅",new Vector3(2.2f,0,-.4f),new Color(.76f,.48f,.31f),1.65f,90);
+            Counter(Spot.Delivery,"08  取餐口 / 收钱",new Vector3(2.2f,0,1.4f),new Color(.76f,.48f,.31f),1.65f,90);
+            Counter(Spot.Trash,"垃圾桶",new Vector3(-3.6f,0,4.3f),new Color(.48f,.53f,.45f),.8f);
+            Counter(Spot.ExtinguisherShelf,"灭火器",new Vector3(-2.2f,0,4.3f),new Color(.73f,.38f,.32f),.8f);
+            Counter(Spot.Water,"02  接水池",new Vector3(-.2f,0,4.3f),new Color(.52f,.68f,.72f));
+            Counter(Spot.Filling2,"水池沥水台",new Vector3(1.5f,0,4.3f),sage);
+            Shape("Ingredient flour sack",PrimitiveType.Capsule,new Vector3(-6.4f,1.32f,2.7f),new Vector3(.6f,.38f,.5f),cream);
+            Shape("Pantry backing",PrimitiveType.Cube,new Vector3(-7.02f,1.75f,1.8f),new Vector3(.08f,1.3f,3.55f),wood);
+            for(int row=0;row<2;row++) {
+                Shape("Pantry shelf",PrimitiveType.Cube,new Vector3(-6.75f,1.55f+row*.6f,1.8f),new Vector3(.55f,.08f,3.55f),cream);
+                for(int jar=0;jar<5;jar++) Shape("Stored ingredient placeholder",PrimitiveType.Cylinder,new Vector3(-6.7f,1.73f+row*.6f,.45f+jar*.65f),new Vector3(.24f,.14f,.24f),row==0?sage:new Color(.77f,.46f,.3f));
             }
-            Transform customer = MakeCat("周一困 · 占位猫",new Vector3(4.1f,0,-3.4f),new Color(.57f,.6f,.62f)); customer.rotation=Quaternion.Euler(0,-90,0);
-            Label("周一困\n一份土豆丝的，谢谢！",new Vector3(4.1f,2.2f,-3.4f),.065f,new Color(.24f,.32f,.28f));
+            for(int i=0;i<5;i++) Shape("Potatoes",PrimitiveType.Sphere,new Vector3(-6.6f+(i%2)*.28f,1.18f+(i/3)*.14f,.55f+(i%3)*.24f),new Vector3(.29f,.22f,.24f),new Color(.72f,.52f,.25f));
+            Shape("Sink",PrimitiveType.Cube,new Vector3(-.2f,1.1f,4.3f),new Vector3(1.1f,.12f,.62f),new Color(.43f,.54f,.57f));
+            Shape("Water",PrimitiveType.Cube,new Vector3(-.2f,1.17f,4.3f),new Vector3(.83f,.025f,.43f),new Color(.44f,.75f,.8f));
+            Shape("Tap",PrimitiveType.Cylinder,new Vector3(-.2f,1.4f,4.65f),new Vector3(.08f,.3f,.08f),new Color(.73f,.76f,.76f));
+            Shape("Tap spout",PrimitiveType.Cube,new Vector3(-.2f,1.63f,4.52f),new Vector3(.1f,.09f,.36f),new Color(.73f,.76f,.76f));
+            Shape("Chopping board",PrimitiveType.Cube,new Vector3(-1.2f,1.12f,-3.9f),new Vector3(1.1f,.06f,.6f),new Color(.73f,.49f,.28f));
+            PanVisual(new Vector3(2.2f,1.12f,-.4f)); PanVisual(new Vector3(.5f,1.12f,-3.9f));
+            Shape("Kitchen partition",PrimitiveType.Cube,new Vector3(2.8f,1.45f,4.55f),new Vector3(.16f,2.9f,1.4f),cream,null,true);
+            Label("厨房门",new Vector3(2.8f,2.2f,3.05f),.055f,wood);
+            Shape("Supply hatch",PrimitiveType.Cube,new Vector3(-7.12f,1.7f,4.15f),new Vector3(.08f,1.0f,1.2f),sage);
+            Label("补货窗 · 占位",new Vector3(-6.95f,2.4f,4.15f),.04f,wood);
+            Shape("Takeaway marker",PrimitiveType.Cube,new Vector3(2.2f,.8f,-4.8f),new Vector3(1.2f,1.6f,.14f),wood);
+            Label("外卖窗 · 占位",new Vector3(2.2f,1.9f,-4.8f),.04f,wood);
+            Shape("Cashier desk placeholder",PrimitiveType.Cube,new Vector3(5.7f,.55f,4.2f),new Vector3(2.4f,1.1f,1.1f),wood,null,true);
+            Label("收银台 · 场景占位",new Vector3(5.7f,1.8f,4.2f),.055f,wood);
+            for(int i=0;i<4;i++) {
+                Vector3 p = new Vector3(4.65f+(i%2)*2.35f,0,1.7f-(i/2)*3.6f);
+                Shape("Dining table",PrimitiveType.Cube,p+Vector3.up*.82f,new Vector3(1.35f,.14f,1.3f),wood,null,true);
+                Shape("Table leg",PrimitiveType.Cylinder,p+Vector3.up*.4f,new Vector3(.18f,.4f,.18f),wood);
+                for(int j=-1;j<=1;j+=2) Shape("Stool",PrimitiveType.Cylinder,p+new Vector3(0,.3f,j*.95f),new Vector3(.55f,.3f,.55f),sage,null,true);
+            }
+            Transform customer = MakeCat("周一困 · 占位猫",new Vector3(3.4f,0,1.4f),new Color(.57f,.6f,.62f)); customer.rotation=Quaternion.Euler(0,-90,0);
+            Label("周一困\n一份土豆丝的，谢谢！",new Vector3(3.4f,2.2f,1.4f),.065f,new Color(.24f,.32f,.28f));
             Plant(new Vector3(7.6f,0,4.5f)); Plant(new Vector3(-6.5f,0,4.5f));
-            cat = MakeCat("Player · placeholder cat",new Vector3(-.2f,0,.1f),new Color(.95f,.67f,.32f));
-            heldAnchor = new GameObject("Hand anchor").transform; heldAnchor.SetParent(cat,false); heldAnchor.localPosition=new Vector3(0,.9f,.62f);
+            cat = MakeCat("Player · placeholder cat",StartPosition,new Color(.95f,.67f,.32f));
+            heldAnchor = new GameObject("Hand anchor").transform; heldAnchor.SetParent(cat,false); heldAnchor.localPosition=new Vector3(.48f,1f,.5f);
             var cc = cat.gameObject.AddComponent<CharacterController>(); cc.height=1.55f; cc.center=Vector3.up*.8f; cc.radius=.28f; cc.stepOffset=.22f;
             cat.gameObject.layer=2; foreach(Transform t in cat.GetComponentsInChildren<Transform>()) t.gameObject.layer=2;
             cameraView = new GameObject("Main Camera").AddComponent<Camera>(); cameraView.tag="MainCamera";
@@ -108,9 +122,9 @@ namespace MeowKitchen
             cameraView.gameObject.AddComponent<AudioListener>();
             viewRoot=new GameObject("Runtime item visuals").transform; foodRoot=new GameObject("Runtime pan content").transform;
         }
-        void Counter(Spot s,string title,Vector3 pos,Color color,float width=1.65f)
+        void Counter(Spot s,string title,Vector3 pos,Color color,float width=1.65f,float yaw=0)
         {
-            GameObject root=new GameObject(title); root.transform.position=pos;
+            GameObject root=new GameObject(title); root.transform.position=pos; root.transform.rotation=Quaternion.Euler(0,yaw,0);
             Shape("Cabinet",PrimitiveType.Cube,new Vector3(0,.51f,0),new Vector3(width,.98f,.95f),color,root.transform,true);
             Shape("Countertop",PrimitiveType.Cube,new Vector3(0,1.04f,0),new Vector3(width+.1f,.12f,1.05f),cream,root.transform,true);
             Shape("Handle",PrimitiveType.Cube,new Vector3(0,.7f,-.49f),new Vector3(.4f,.045f,.045f),wood,root.transform);
@@ -175,8 +189,12 @@ namespace MeowKitchen
                     Shape("Handle",PrimitiveType.Cylinder,Vector3.up*.28f,new Vector3(.1f,.22f,.1f),wood,root.transform);
                     Shape("Whisk",PrimitiveType.Sphere,Vector3.up*.09f,new Vector3(.22f,.25f,.22f),metal,root.transform); break;
                 case Kind.Plate:
-                    Shape("White square plate",PrimitiveType.Cube,new Vector3(0,.05f,0),new Vector3(.94f,.06f,.73f),Color.white,root.transform);
-                    for(int i=0;i<item.cakes.Count;i++) ItemVisual(item.cakes[i],root.transform,new Vector3(item.cakes.Count==1?0:(i-.5f)*.43f,.1f,0)); break;
+                    Shape("White square plate",PrimitiveType.Cube,new Vector3(0,.05f,0),new Vector3(1.12f,.06f,.86f),Color.white,root.transform);
+                    for(int i=0;i<item.cakes.Count;i++) {
+                        var cake=ItemVisual(item.cakes[i],root.transform,new Vector3(item.cakes.Count==1?0:(i-.5f)*.52f,.1f,0));
+                        if(item.cakes.Count>1) cake.transform.localScale=Vector3.one*.72f;
+                    }
+                    break;
                 case Kind.OpenCake: case Kind.FoldedCake:
                     Color c=item.burnt ? new Color(.25f,.16f,.1f) : new Color(.95f,.69f,.28f);
                     Shape("Pancake",PrimitiveType.Cylinder,new Vector3(0,.035f,0),new Vector3(item.kind==Kind.OpenCake?.7f:.38f,.035f,.66f),c,root.transform);
