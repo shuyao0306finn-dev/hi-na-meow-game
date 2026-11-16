@@ -4,7 +4,7 @@ using System.Collections.Generic;
 namespace MeowKitchen
 {
     public enum Kind { Bowl, FlourBowl, WetBowl, Batter, Mixer, Potato, CutPotato, CookedPotato, SmallBowl, OpenCake, FoldedCake, Plate, Extinguisher, Ham, ChoppedHam, FlossJar, StrawberryJar, Chocolate, ChoppedChocolate, CreamBottle, WhippedCream, CreamJar }
-    public enum Spot { Flour, BowlShelf, Water, Mixing, PotatoShelf, Board, Stove, Pan, Filling, Filling2, PlateShelf, Delivery, ToolShelf, Spare, ExtinguisherShelf, Trash }
+    public enum Spot { Flour, BowlShelf, Water, Mixing, PotatoShelf, HamShelf, ChocolateShelf, Board, Stove, Pan, Filling, Filling2, PlateShelf, Delivery, ToolShelf, Spare, ExtinguisherShelf, Trash }
 
     /// <summary>M1-D1a：食材是数据，不是分支。加一种料＝往 Ingredients.All 里加一行，不改任何 switch。</summary>
     public enum Ingredient { Potato, Ham, Floss, Strawberry, Chocolate, Cream }
@@ -101,9 +101,11 @@ namespace MeowKitchen
             def = null; step = -1; return false;
         }
 
-        // D1b：货架 → 食材。D2c 加火腿架／巧克力架时，只需在这张表里加两行，Press 不用改。
+        // D1b：货架 → 食材。加一个货架只要在这张表里加一行，Press／Hint 都不用改。
         static readonly Dictionary<Spot, Ingredient> shelf = new Dictionary<Spot, Ingredient> {
             { Spot.PotatoShelf, Ingredient.Potato },
+            { Spot.HamShelf, Ingredient.Ham },
+            { Spot.ChocolateShelf, Ingredient.Chocolate },
         };
 
         public static bool TryFromShelf(Spot spot, out IngredientDef def)
@@ -111,6 +113,14 @@ namespace MeowKitchen
             Ingredient id;
             if (shelf.TryGetValue(spot, out id)) { def = Of(id); return true; }
             def = null; return false;
+        }
+
+        /// <summary>反向查：这种食材摆在哪个货架上（D3 用例按表遍历，不再逐个写死 Spot）。</summary>
+        public static bool ShelfOf(Ingredient id, out Spot spot)
+        {
+            foreach (KeyValuePair<Spot, Ingredient> pair in shelf)
+                if (pair.Value == id) { spot = pair.Key; return true; }
+            spot = Spot.Spare; return false;
         }
 
         public static Spot[] ShelfSpots { get { var list = new List<Spot>(shelf.Keys); list.Sort(); return list.ToArray(); } }
@@ -373,9 +383,8 @@ namespace MeowKitchen
             if (s == Spot.Flour || s == Spot.Water) {
                 message = s == Spot.Flour ? "拿空铁盆来取面粉；没粉时按 Esc 可重开本轮。" : "拿装面粉的盆来接水。"; return false;
             }
-            if (s == Spot.PotatoShelf) {
-                IngredientDef shelfDef;
-                if (!Ingredients.TryFromShelf(s, out shelfDef)) { message = "这个货架还没有对应食材。"; return false; }
+            IngredientDef shelfDef;
+            if (Ingredients.TryFromShelf(s, out shelfDef)) {
                 if (held != null) { message = "一次只能拿一个物件，先放下手持物。"; return false; }
                 int left; shelfStock.TryGetValue(shelfDef.id, out left);
                 if (left <= 0) { message = "本次试作的" + Ingredients.RawName(shelfDef.id) + "已用完；按 Esc 重新体验。"; return false; }
@@ -549,10 +558,8 @@ namespace MeowKitchen
             if (s == Spot.Pan) return pan == null ? IsHeld(Kind.Batter) ? "F · 倒入面糊" : "拿搅拌好的面糊来烘饼" : IsFire ? "拿灭火器 · 按住 F 灭火" : bakeTime >= 2 * config.bakingStageSeconds ? "空手 F · 把饼拿在手上" : "正在自动烘饼，可先加工" + Ingredients.Of(Ingredient.Potato).name;
             if (s == Spot.Delivery) return served ? moneyOnTable > 0 ? "空手 F · 收起 " + moneyOnTable + " 小鱼干" : "订单已完成" : "F · 交付方盘内的一份成品";
             if (s == Spot.Trash) return "F · 丢弃手里的材料／食物";
-            if (s == Spot.PotatoShelf) {
-                IngredientDef shelfDef;
-                return Ingredients.TryFromShelf(s, out shelfDef) ? "空手 F · 拿" + Ingredients.RawName(shelfDef.id) : "这个货架还没有对应食材";
-            }
+            IngredientDef shelfHint;
+            if (Ingredients.TryFromShelf(s, out shelfHint)) return "空手 F · 拿" + Ingredients.RawName(shelfHint.id);
             Item slot = At(s);
             if (IsHeld(Kind.Plate) && IsCake(slot)) return "F · 把饼装上手持方盘";
             if (slot != null && (slot.kind == Kind.OpenCake || slot.kind == Kind.Plate)) return ItemHint(slot);

@@ -25,6 +25,73 @@ namespace MeowKitchen
             if(fill) { m.Press(Spot.Stove); m.Work(Spot.PlateShelf,m.config.processingSeconds); m.Press(Spot.Spare); }
             m.Fold(Spot.PlateShelf); m.Press(Spot.PlateShelf); m.Press(Spot.Delivery);
         }
+
+        /// <summary>D3：按食材表把一种料一路加工到「可以加料」的形态。表里没有的工序不会被走。</summary>
+        public static Item Prepared(KitchenModel m,Ingredient id)
+        {
+            IngredientDef def=Ingredients.Of(id);
+            m.held=null;
+            if (def.prepPath.Length==0)
+            {
+                // 肉松、草莓酱：没有工序，取来就是成品罐。
+                m.held=KitchenModel.NewJar(id);
+                Require(m.held.kind==def.readyKind && m.held.stock==def.jarStock,"jar comes full: "+def.name);
+                return m.held;
+            }
+            Spot shelf;
+            if (Ingredients.ShelfOf(id,out shelf)) Require(m.Press(shelf),"take raw material: "+def.name);
+            // 淡奶油没有货架（采购与冷藏归 M2）：试作期直接注入生料，只验加工与成品形态。
+            else m.held=new Item(def.rawKind);
+            for(int i=0;i<def.prepPath.Length;i++)
+            {
+                Spot step=def.prepPath[i];
+                if(step==Spot.Mixing)
+                {
+                    // 面糊台上做奶油，得先握着搅拌器；工位不互吞，所以搅拌器用完要放回去。
+                    Require(m.Press(step),"place raw material on step "+i+": "+def.name);
+                    Require(m.Press(Spot.ToolShelf),"take the mixer: "+def.name);
+                    Require(m.CanHold(step),"step accepts the material: "+def.name+"/"+step);
+                    m.Work(step,m.config.processingSeconds);
+                    Require(m.Press(Spot.ToolShelf),"put the mixer back: "+def.name);
+                    Require(m.Press(step),"take processed material: "+def.name);
+                    continue;
+                }
+                if(step==Spot.Filling2)
+                {
+                    // 装罐台是「手里拿着料按 F」的工位：料不落在台上，所以 CanHold 不适用。
+                    Require(m.Press(step),"jar the processed material: "+def.name);
+                    Require(m.held!=null && m.held.kind==def.stepKinds[i] && m.held.stock==def.jarStock,"jar comes full after step "+i+": "+def.name);
+                    continue;
+                }
+                Require(m.Press(step),"place raw material on step "+i+": "+def.name);
+                Require(m.CanHold(step),"step accepts the material: "+def.name+"/"+step);
+                m.Work(step,m.config.processingSeconds);
+                Require(m.Press(step),"take processed material: "+def.name);
+            }
+            Require(m.held!=null && m.held.kind==def.readyKind,"prepared ingredient has its ready kind: "+def.name);
+            return m.held;
+        }
+
+        /// <summary>造一块摆在装盘台上的方盘，内含 n 份展开饼。</summary>
+        public static Item Plated(KitchenModel m,int cakes=1)
+        {
+            var plate=new Item(Kind.Plate);
+            for(int i=0;i<cakes;i++) plate.cakes.Add(new Item(Kind.OpenCake));
+            m.slots[Spot.PlateShelf]=plate; m.held=null;
+            return plate;
+        }
+
+        /// <summary>D3 里要等订单数据化（M1-D2a）才能真跑的用例，先登记不冒充通过。</summary>
+        public static string[] Pending()
+        {
+            return new string[] {
+                "D-N01 三单串行金额 100/160/240，收钱后才进下一单 → 待 M1-D2a OrderDef/OrderBook",
+                "D-N03 同一份饼重复加同种料判错配 → 待 M1-D2a Matched 多重集比较",
+                "D-N04 ORDER-03 两饼同盘可交、一份或三份拒交 → 待 M1-D2a 盘内份数校验",
+                "D-G08 订单序列回 ORDER-01（余量部分已在此处通过） → 待 M1-D2a",
+                "D-G09 三单全部完成后 Finished 为真 → 待 M1-D2a",
+            };
+        }
         public static string[] Run()
         {
             var passed=new List<string>();
@@ -123,6 +190,77 @@ namespace MeowKitchen
             m.Work(Spot.PlateShelf,m.config.processingSeconds);
             Require(dupPlate.cakes[0].fillings==2,"duplicate filling still lands, frozen M0 assertions rely on it");
             passed.Add("加料锁第一份未对折饼、重复加料只提醒不拦");
+
+            // M1-D3：泛化等价性（D-G01…D-G07）与六食材完整路径（D-N02）、八次标准加料（D-N05）。
+            // 订单相关项（D-N01／N03／N04／G08 订单部分／G09）要等 M1-D2a 的 OrderDef，见 Pending()。
+            float ps=new KitchenModel().config.processingSeconds;
+
+            m=new KitchenModel(); Potato(m); Batter(m); BakeAndPlate(m); Serve(m); m.Press(Spot.Delivery);
+            Require(m.stars==5 && m.balance==300 && m.moneyOnTable==0 && m.Finished,"first order still settles exactly like v0.2.1");
+            passed.Add("D-G01 单订单等价：5星、200→300、不重复入账");
+
+            var slow=new PrototypeConfig(); slow.processingSeconds=5;
+            m=new KitchenModel(slow); m.Press(Spot.BowlShelf); m.Work(Spot.Flour,4.99f);
+            Require(m.held.kind==Kind.Bowl,"five-second config is not finished at 4.99s");
+            m.Work(Spot.Flour,.02f); Require(m.held.kind==Kind.FlourBowl && m.flourStock==7,"five-second config completes at 5s");
+            passed.Add("D-G02 秒数来自配置而非硬编码");
+
+            m=new KitchenModel(); Potato(m); Batter(m); BakeAndPlate(m); Serve(m); m.Press(Spot.Delivery);
+            Require(m.served && m.stars==5,"default single-potato order still five stars");
+            passed.Add("D-G03 单订单判定等价：一份土豆丝仍是正确答案");
+
+            m=new KitchenModel(); Batter(m); BakeAndPlate(m,24.1f); Serve(m,false);
+            Require(m.served && m.stars==2 && m.review.Contains("焦"),"burnt cake still capped at two stars");
+            passed.Add("D-G04 焦饼封顶2星（分档改造前不变）");
+
+            m=new KitchenModel(); Batter(m); m.Press(Spot.Pan); m.Press(Spot.BowlShelf);
+            m.Tick(12,false); float w0=m.waitingTime, b0=m.bakeTime;
+            m.Tick(30,true); Require(m.waitingTime==w0 && m.bakeTime==b0,"pause freezes waiting and baking together");
+            m.Tick(1,false); Require(m.waitingTime>w0 && m.bakeTime>b0,"resume advances both clocks");
+            passed.Add("D-G05 暂停同时冻结营业与烘饼计时");
+
+            m=new KitchenModel(); Batter(m); m.Press(Spot.Pan); cake=m.pan; m.Press(Spot.BowlShelf); m.Tick(16.1f,false); m.Press(Spot.Pan);
+            Require(m.held==cake && m.pan==null && m.At(Spot.Filling)==null,"pan hands the cake to hand, never a table");
+            passed.Add("D-G06 出锅仍进手、不落桌");
+
+            m=new KitchenModel(); var loose=new Item(Kind.OpenCake); m.onFloor.Add(loose);
+            m.held=new Item(Kind.ChoppedHam);
+            Require(!m.CanWorkPlate(loose) && !m.FoldPlate(loose) && loose.fillings==0,"loose cake refuses new fillings and folding");
+            passed.Add("D-G07 散饼（含新料在手）仍不可加料与对折");
+
+            m=new KitchenModel();
+            foreach(IngredientDef d in Ingredients.All) {
+                m.held=null;
+                Prepared(m,d.id);
+                Require(m.held!=null && m.held.kind==d.readyKind,"ready kind reached: "+d.name);
+                int left; m.shelfStock.TryGetValue(d.id,out left);
+                int expected=new PrototypeConfig().prototypeShelfStock;
+                Spot shelfSpot;
+                if (Ingredients.ShelfOf(d.id,out shelfSpot)) expected--;   // 淡奶油没有货架，余量不动（采购归 M2）
+                Require(left==expected,"shelf stock drops by exactly one: "+d.name);
+            }
+            passed.Add("D-N02 六种食材各有拿到→加工→成品形态的完整路径");
+
+            // 八次标准加料：ORDER-01 土豆×1、ORDER-02 火腿+土豆+肉松、ORDER-03 草莓酱+奶油 与 巧克力+奶油。
+            m=new KitchenModel();
+            Item oneCake=Plated(m,1); m.held=null; Prepared(m,Ingredient.Potato); m.Work(Spot.PlateShelf,ps);
+            Require(oneCake.cakes[0].fillings==1,"ORDER-01 one potato filling lands");
+            Item threeFillings=Plated(m,1); m.held=null;
+            Prepared(m,Ingredient.Ham); m.Work(Spot.PlateShelf,ps);
+            Prepared(m,Ingredient.Potato); m.Work(Spot.PlateShelf,ps);
+            Prepared(m,Ingredient.Floss); m.Work(Spot.PlateShelf,ps);
+            Require(threeFillings.cakes[0].fillings==3,"ORDER-02 three fillings land on its cake");
+            Item twoCakesOrder=Plated(m,2); m.held=null;
+            Prepared(m,Ingredient.Strawberry); m.Work(Spot.PlateShelf,ps);
+            Prepared(m,Ingredient.Cream); m.Work(Spot.PlateShelf,ps);
+            Require(twoCakesOrder.cakes[0].fillings==2 && twoCakesOrder.cakes[1].fillings==0,"ORDER-03 first cake takes strawberry and cream");
+            Require(m.Fold(Spot.PlateShelf),"first cake folds before the second is seasoned");
+            m.held=null; Prepared(m,Ingredient.Chocolate); m.Work(Spot.PlateShelf,ps);
+            Prepared(m,Ingredient.Cream); m.Work(Spot.PlateShelf,ps);
+            Require(twoCakesOrder.cakes[1].fillings==2 && twoCakesOrder.cakes[0].kind==Kind.FoldedCake,"ORDER-03 second cake takes chocolate and cream");
+            int total=oneCake.cakes[0].fillings+threeFillings.cakes[0].fillings+twoCakesOrder.cakes[0].fillings+twoCakesOrder.cakes[1].fillings;
+            Require(total==8,"all eight standard fillings completed in one session without stock shortage");
+            passed.Add("D-N05 八次标准加料一局内完成且不缺料");
             return passed.ToArray();
         }
     }
