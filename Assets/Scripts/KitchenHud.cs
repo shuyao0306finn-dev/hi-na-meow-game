@@ -57,6 +57,11 @@ namespace MeowKitchen
                 Fill(new Rect(716,446,8,8),new Color(1,1,1,.9f));
                 Card(new Rect(370,716,700,115));
                 string target=focus?focus.title:floorFocus?floorFocus.item.Name:"对准台面或物件";
+                // M1-D1c：两饼同盘时明示手里的料会落到第几份，免得玩家猜。
+                if(floorFocus && floorFocus.item.kind==Kind.Plate && floorFocus.item.cakes.Count>1) {
+                    int index=KitchenModel.TargetIndex(floorFocus.item);
+                    target+="　·　"+(index>0?"目标第 "+index+" / "+floorFocus.item.cakes.Count+" 份":"两份都已对折");
+                }
                 string hint=focus?model.Hint(focus.spot):floorFocus?model.ItemHint(floorFocus.item):model.held!=null?"F · 放到脚前空地（也可以放到空台面）":"靠近物件，把画面中央的小点对准它";
                 Text(new Rect(392,728,656,30),target,titleStyle);
                 Text(new Rect(392,768,656,30),hint,bodyStyle);

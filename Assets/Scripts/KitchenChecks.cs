@@ -101,6 +101,28 @@ namespace MeowKitchen
             m.onFloor.Add(new Item(Kind.OpenCake)); m.Reset();
             Require(m.onFloor.Count==0 && m.balance==200 && m.flourStock==8 && m.potatoStock==4 && !m.served && m.pan==null && m.held==null && m.review=="","restart clears plate, floor, cooking and settlement states");
             passed.Add("久等反馈与重开清理桌面、盘内和地面状态");
+
+            // M1-D1c：加料目标锁定与重复加料提醒（ORDER-03 两饼同盘可测的前提）。
+            m=new KitchenModel(); var twoCakes=new Item(Kind.Plate);
+            twoCakes.cakes.Add(new Item(Kind.OpenCake)); twoCakes.cakes.Add(new Item(Kind.OpenCake));
+            m.slots[Spot.PlateShelf]=twoCakes;
+            Require(KitchenModel.TargetIndex(twoCakes)==1 && KitchenModel.TargetIndex(new Item(Kind.Plate))==0,"filling target is the first unfolded cake");
+            m.held=new Item(Kind.CookedPotato); m.Work(Spot.PlateShelf,m.config.processingSeconds);
+            Require(twoCakes.cakes[0].fillings==1 && twoCakes.cakes[1].fillings==0,"filling lands on the first cake only");
+            m.held=new Item(Kind.SmallBowl); Require(m.Fold(Spot.PlateShelf),"first unfolded cake can fold");
+            Require(twoCakes.cakes[0].kind==Kind.FoldedCake && KitchenModel.TargetIndex(twoCakes)==2,"target advances to the second cake");
+            Require(m.Fold(Spot.PlateShelf) && KitchenModel.TargetIndex(twoCakes)==0,"second cake folds and no target remains");
+            m.held=new Item(Kind.CookedPotato);
+            Require(m.AddFillingReason(twoCakes)=="盘里的饼都折好了，不能再加料。","folded plate explains why filling is refused");
+            var dupPlate=new Item(Kind.Plate); dupPlate.cakes.Add(new Item(Kind.OpenCake));
+            m.slots[Spot.PlateShelf]=dupPlate; m.held=new Item(Kind.CookedPotato);
+            Require(m.DuplicateWarning(dupPlate)==null && m.CanWorkPlate(dupPlate),"first helping is neither blocked nor warned");
+            m.Work(Spot.PlateShelf,m.config.processingSeconds);
+            m.held=new Item(Kind.CookedPotato);
+            Require(m.DuplicateWarning(dupPlate)!=null && m.CanWorkPlate(dupPlate),"duplicate filling warns but is still allowed");
+            m.Work(Spot.PlateShelf,m.config.processingSeconds);
+            Require(dupPlate.cakes[0].fillings==2,"duplicate filling still lands, frozen M0 assertions rely on it");
+            passed.Add("加料锁第一份未对折饼、重复加料只提醒不拦");
             return passed.ToArray();
         }
     }
