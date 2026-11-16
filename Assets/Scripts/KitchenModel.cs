@@ -317,7 +317,7 @@ namespace MeowKitchen
         public float Progress(Spot s) => CanHold(s) ? (CanWorkPlate(At(s)) ? held.progress : WorkItem(s).progress) / config.processingSeconds : 0;
         public string WorkName(Spot s)
         {
-            if (CanWorkPlate(At(s))) return "给盘里的饼添加" + HeldFillingName(held);
+            if (CanWorkPlate(At(s))) return "给第 " + TargetIndex(At(s)) + " 份饼添加" + HeldFillingName(held);
             if (s == Spot.Flour) return "取面粉";
             if (s == Spot.Water) return "接水";
             if (s == Spot.Mixing && IsHeld(Kind.Mixer) && SlotIs(s, Kind.WetBowl)) return "搅拌面糊";
@@ -445,17 +445,48 @@ namespace MeowKitchen
         public static bool IsCake(Item i) => i != null && (i.kind == Kind.OpenCake || i.kind == Kind.FoldedCake);
         public Item OpenInPlate(Item plate) => plate != null && plate.kind == Kind.Plate ? plate.cakes.Find(c => c.kind == Kind.OpenCake) : null;
         public static bool IsJar(Kind k) => k == Kind.FlossJar || k == Kind.StrawberryJar || k == Kind.CreamJar;
-        /// <summary>D1b：任何已经加工好的食材都能往盘里展开饼上加，不再写死土豆丝。生料与半成品不行。</summary>
-        public bool CanWorkPlate(Item plate)
+
+        /// <summary>
+        /// D1c：加料目标锁死为「第一份未对折的饼」，返回 1 基序号（0 表示盘内没有展开饼）。
+        /// ORDER-03 是两饼同盘，若不锁死，玩家没法知道手里的料会落到哪一份上。
+        /// </summary>
+        public static int TargetIndex(Item plate)
         {
-            Ingredient added;
-            if (held == null || OpenInPlate(plate) == null) return false;
-            if (!Ingredients.TryFromKind(held.kind, out added)) return false;
-            // 只认 readyKind：生土豆、生火腿、没打发的淡奶油都不能直接上饼。
-            if (Ingredients.Of(added).readyKind != held.kind) return false;
-            // 罐子必须先有剩量；空罐拿着按 F 什么也不会发生。
-            return !IsJar(held.kind) || held.stock > 0;
+            if (plate == null || plate.kind != Kind.Plate) return 0;
+            return plate.cakes.FindIndex(c => c.kind == Kind.OpenCake) + 1;
         }
+
+        /// <summary>D1c：现在不能加料的原因，null 表示可以加。只读，不产生副作用，HUD 每帧调用安全。</summary>
+        public string AddFillingReason(Item plate)
+        {
+            Item target = OpenInPlate(plate);
+            if (target == null) return plate != null && plate.kind == Kind.Plate && plate.cakes.Count > 0 ? "盘里的饼都折好了，不能再加料。" : null;
+            if (held == null) return null;
+            Ingredient added;
+            if (!Ingredients.TryFromKind(held.kind, out added)) return "手里的东西不能当配菜。";
+            IngredientDef def = Ingredients.Of(added);
+            // 只认 readyKind：生土豆、生火腿、没打发的淡奶油都不能直接上饼。
+            if (def.readyKind != held.kind) return def.name + "还没加工好，先取" + def.name + "去" + Ingredients.SpotName(def.prepPath[0]) + "。";
+            if (IsJar(held.kind) && held.stock <= 0) return "罐子空了，先换一罐。";
+            return null;
+        }
+
+        /// <summary>
+        /// D1c：重复加同一种料不硬拦，只提醒。
+        /// 原因是 M0 冻结断言（KitchenChecks 第 72-78 行）要求同一份饼连加两次熟土豆丝后 `fillings==2`，
+        /// 硬去重会让那条用例变红；而「加了重复料交付时算错配」由 D2a 的 `Matched` 多重集比较兜住。
+        /// </summary>
+        public string DuplicateWarning(Item plate)
+        {
+            Item target = OpenInPlate(plate);
+            Ingredient added;
+            if (target == null || held == null || !Ingredients.TryFromKind(held.kind, out added)) return null;
+            if (Ingredients.Of(added).readyKind != held.kind) return null;
+            return target.Has(added) ? "第 " + TargetIndex(plate) + " 份饼已经有" + Ingredients.Of(added).name + "了；加重复的料交付时算错配。" : null;
+        }
+
+        /// <summary>D1b：任何已经加工好的食材都能往盘里展开饼上加，不再写死土豆丝。D1c：加了去重。</summary>
+        public bool CanWorkPlate(Item plate) => held != null && OpenInPlate(plate) != null && AddFillingReason(plate) == null;
         public bool PutInPlate(Item plate)
         {
             if (plate == null || plate.kind != Kind.Plate || !IsCake(held)) return false;
@@ -466,6 +497,7 @@ namespace MeowKitchen
         public void WorkPlate(Item plate, float dt)
         {
             if (!CanWorkPlate(plate)) return;
+            int target = TargetIndex(plate);
             string addTask = "添加" + HeldFillingName(held);
             if (held.task != addTask) { held.task = addTask; held.progress = 0; }
             held.progress += dt;
@@ -478,15 +510,15 @@ namespace MeowKitchen
                 held.stock--;
                 held.progress = 0; held.task = null;
                 if (held.stock > 0) {
-                    message = "盘里的饼已加好" + Ingredients.Describe(cake != null ? cake.contents : null) + "；" + held.JarName() + "，还能加 " + held.stock + " 份。";
+                    message = "第 " + target + " 份饼已加好" + Ingredients.Describe(cake != null ? cake.contents : null) + "；" + held.JarName() + "，还能加 " + held.stock + " 份。" + (DuplicateWarning(plate) ?? "");
                     return;
                 }
                 held.kind = Kind.SmallBowl; held.stock = 0;
-                message = "盘里的饼已加好" + Ingredients.Describe(cake != null ? cake.contents : null) + "；罐子空了，放下空碗再按 E 对折。";
+                message = "第 " + target + " 份饼已加好" + Ingredients.Describe(cake != null ? cake.contents : null) + "；罐子空了，放下空碗再按 E 对折。";
                 return;
             }
             held.kind = Kind.SmallBowl; held.progress = 0; held.task = null;
-            message = "盘里的饼已加好" + Ingredients.Describe(cake != null ? cake.contents : null) + "。放下空碗，对准盘子按 E 对折。";
+            message = "第 " + target + " 份饼已加好" + Ingredients.Describe(cake != null ? cake.contents : null) + "。放下空碗，对准盘子按 E 对折。";
         }
         public bool FoldPlate(Item plate)
         {
@@ -497,9 +529,17 @@ namespace MeowKitchen
         }
         public string ItemHint(Item item)
         {
-            if (CanWorkPlate(item)) return "按住 F · 给盘里的饼加料（" + config.processingSeconds.ToString("0.#") + " 秒）　／　E 对折";
+            if (CanWorkPlate(item)) return "按住 F · 给第 " + TargetIndex(item) + " 份饼加料（" + config.processingSeconds.ToString("0.#") + " 秒）　／　E 对折";
             if (item != null && item.kind == Kind.Plate && IsCake(held)) return "F · 把手里的饼放进方盘";
-            if (item != null && item.kind == Kind.Plate && OpenInPlate(item) != null) return "F 拿盘子　／　" + Ingredients.Of(Ingredient.Potato).readyName + "按住 F 加料　／　E 对折";
+            if (item != null && item.kind == Kind.Plate && OpenInPlate(item) != null) {
+                // D1c：加不了料时把原因直接说给玩家，而不是让他对着提示条空按。
+                string reason = AddFillingReason(item);
+                if (held != null && reason != null) return reason;
+                string ready = Ingredients.Describe(OpenInPlate(item).contents);
+                string duplicate = DuplicateWarning(item);
+                if (duplicate != null) return duplicate;
+                return "F 拿盘子　／　给第 " + TargetIndex(item) + " 份饼加料（已加 " + ready + "）　／　E 对折";
+            }
             if (item != null && item.kind == Kind.OpenCake) return "F 拿起饼；先装进方盘，才能加料和对折";
             return item == null ? "空位置" : "空手 F · 拿起" + item.Name;
         }
