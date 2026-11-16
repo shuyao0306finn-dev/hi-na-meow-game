@@ -221,13 +221,98 @@ namespace MeowKitchen
         }
     }
 
+    /// <summary>
+    /// M1-D2a：一张订单就是一条数据。售价、久等阈值、每份饼要的配菜、点单与收餐台词、四条评论文本
+    /// 全部在这里，按下单顺序排进 <see cref="Orders.All"/>；玩家不按顺序做都不影响，但交付哪一单只看
+    /// <see cref="OrderBook.Current"/>。配菜数组是多重集：顺序不重要，种类与数量才重要。
+    /// </summary>
+    [Serializable] public class OrderDef
+    {
+        public string id, customer, orderLine, takeLine, goodLine, waitLine, wrongLine, burntLine;
+        public int price;
+        public float waitSeconds;
+        public Ingredient[][] cakes;
+        public int CakeCount { get { return cakes == null ? 0 : cakes.Length; } }
+
+        /// <summary>M1-D2a：订单卡与场景订单牌共用这一句「N 份饼 / 料 ×N」，别再各自手写。</summary>
+        public string RequestLine()
+        {
+            if (CakeCount == 0) return "没有待做的饼";
+            var perCake = new List<string>();
+            for (int i = 0; i < CakeCount; i++) {
+                var counts = new List<Ingredient>();
+                foreach (Ingredient id in cakes[i]) if (!counts.Contains(id)) counts.Add(id);
+                var parts = new List<string>();
+                foreach (Ingredient id in counts) {
+                    int times = 0;
+                    foreach (Ingredient seen in cakes[i]) if (seen == id) times++;
+                    parts.Add(Ingredients.Of(id).name + " × " + times);
+                }
+                perCake.Add(string.Join(" + ", parts.ToArray()));
+            }
+            return CakeCount + " 份饼  /  " + string.Join("　·　", perCake.ToArray());
+        }
+    }
+
+    /// <summary>三张订单的台账，顺序即下单顺序（策划案 ORDER-01 → 02 → 03）。</summary>
+    public static class Orders
+    {
+        public static readonly OrderDef[] All = {
+            new OrderDef {
+                id = "ORDER-01", customer = "周一困", price = 100, waitSeconds = 180,
+                orderLine = "老板，来个土豆丝的。咦，这家终于又开门啦？那我可赶上第一锅了。",
+                takeLine = "好嘞，钱放这儿了。我先去上班，回头给你写个评价！",
+                goodLine = "这家终于又开门了！土豆丝香香的，上班路上又多了一个盼头。新老板，明天见。",
+                waitLine = "等得我从周一困变成周二困了，好在土豆丝没让我白等。新店慢慢来，下回见！",
+                wrongLine = "我点的是土豆丝，到手却和订单不太一样。第一天开店能理解，下次可要看清楚呀。",
+                burntLine = "早饭拿到一份焦的，吃起来发苦，上班的困劲儿都给我整没了。希望店家认真处理。",
+                cakes = new[] { new[] { Ingredient.Potato } },
+            },
+            new OrderDef {
+                id = "ORDER-02", customer = "甄会烙", price = 160, waitSeconds = 240,
+                orderLine = "我隔壁也是做吃的。来份火腿、土豆丝、肉松的，尝尝新老板的手艺。别紧张，我第一天也找不着锅铲。",
+                takeLine = "钱放桌上。小店重新开门不容易，有事招呼一声，街坊同行都在。",
+                goodLine = "同行来尝了尝，火腿、土豆丝、肉松都齐。这条街又亮起一家店的灯，往后有事招呼一声。",
+                waitLine = "味道和配料没问题，出餐还能再顺一点。我刚开店也常手忙脚乱，多做几回就熟了。",
+                wrongLine = "开店不容易，不过客人点的配菜还是得对上。把订单放在眼前慢慢核，咱同行一起进步。",
+                burntLine = "同是做吃的，更得说实话：这份烤焦了，不能因为忙就直接出餐。重做一份，客人愿意等。",
+                cakes = new[] { new[] { Ingredient.Ham, Ingredient.Potato, Ingredient.Floss } },
+            },
+            new OrderDef {
+                id = "ORDER-03", customer = "米吃饱", price = 240, waitSeconds = 300,
+                orderLine = "我要两个！一个草莓酱加奶油，一个巧克力碎加奶油。放一起哦，我要带去分享！",
+                takeLine = "两份都到齐啦！小鱼干在这里，我先带走咯！",
+                goodLine = "两种口味都收到啦！我喜欢草莓的，朋友喜欢巧克力的。下次我们一起过来，老板要记住我们哦！",
+                waitLine = "我们等到把门口的地砖都数了一遍！两份口味都对，下次可以快一点点嘛？",
+                wrongLine = "说好一份草莓奶油、一份巧克力奶油，拿到却对不上。老板下次帮我们分清楚好不好？",
+                burntLine = "打开有焦焦黑黑的，吃起来苦苦的。我们想分着吃甜的，这次有点难过。",
+                cakes = new[] {
+                    new[] { Ingredient.Strawberry, Ingredient.Cream },
+                    new[] { Ingredient.Chocolate, Ingredient.Cream },
+                },
+            },
+        };
+    }
+
+    /// <summary>当前走到第几单。Reset() 归零；交付并收完钱才前进一步。</summary>
+    public class OrderBook
+    {
+        public readonly OrderDef[] orders;
+        public int index;
+        public OrderBook(OrderDef[] all) { orders = all ?? Orders.All; }
+        public OrderDef Current { get { return orders.Length == 0 ? null : orders[Math.Min(index, orders.Length - 1)]; } }
+        public bool Done { get { return index >= orders.Length; } }
+        public bool Next() { if (Done) return false; index++; return !Done; }
+        public void Reset() { index = 0; }
+    }
+
     [Serializable] public class PrototypeConfig
     {
         public float processingSeconds = 2;
         public float bakingStageSeconds = 8;
-        public float waitPenaltySeconds = 180;
+        // M1-D2a：售价与久等阈值改成订单里的数据（OrderDef.price / waitSeconds），这里不再留副本，
+        // 否则三单共用 100 与 180 秒，第二单的 160／240 秒会被悄悄吃掉。
         public int initialBalance = 200;
-        public int orderPrice = 100;
         /// <summary>
         /// 试作期每种货架食材只放这么几份（策划案正式首批是各 20，见 IngredientDef.initialStock；
         /// 试作只够做一单，采购/补货归 M2）。M0 断言 potatoStock==4 依赖这个值。
@@ -238,6 +323,8 @@ namespace MeowKitchen
     public class KitchenModel
     {
         public readonly PrototypeConfig config;
+        /// <summary>M1-D2a：三单台账。Reset() 回到 ORDER-01，交付并收完钱才前进一单。</summary>
+        public readonly OrderBook book;
         public readonly Dictionary<Spot, Item> slots = new Dictionary<Spot, Item>();
         public readonly List<Item> onFloor = new List<Item>();
         public Item held;
@@ -251,10 +338,18 @@ namespace MeowKitchen
             get { int n; return shelfStock.TryGetValue(Ingredient.Potato, out n) ? n : 0; }
             set { shelfStock[Ingredient.Potato] = value; }
         }
-        public bool served, reviewRead;
-        public string message = "周一困来点单了：一份" + Ingredients.Of(Ingredient.Potato).name + "蛋烘糕。";
-        public string review = "";
-        public KitchenModel(PrototypeConfig settings = null) { config = settings ?? new PrototypeConfig(); Reset(); }
+        /// <summary>served＝本单已交付；settled＝本单的钱已收（之后按 F 才招呼下一位客人）。</summary>
+        public bool served, settled, reviewRead;
+        public string message, review = "";
+        public KitchenModel(PrototypeConfig settings = null, OrderDef[] orderList = null)
+        {
+            config = settings ?? new PrototypeConfig();
+            book = new OrderBook(orderList ?? Orders.All);
+            Reset();
+        }
+        /// <summary>当前该做的这一单；三单都交付收完钱后为最后一单（Done 为真）。</summary>
+        public OrderDef Order { get { return book.Current; } }
+        public string CustomerName { get { OrderDef o = Order; return o == null ? "客人" : o.customer; } }
 
         /// <summary>D1c 装罐时用：按表里的首批余量造一个料罐。</summary>
         public static Item NewJar(Ingredient id)
@@ -275,8 +370,58 @@ namespace MeowKitchen
             held = pan = null; bakeTime = waitingTime = 0; flourStock = 8;
             shelfStock.Clear();
             foreach (IngredientDef def in Ingredients.All) shelfStock[def.id] = config.prototypeShelfStock;
-            balance = config.initialBalance; moneyOnTable = stars = 0; served = reviewRead = false; review = "";
-            message = "周一困来点单了：一份" + Ingredients.Of(Ingredient.Potato).name + "蛋烘糕。";
+            balance = config.initialBalance; moneyOnTable = stars = 0; served = settled = reviewRead = false; review = "";
+            book.Reset();
+            message = OrderLine();
+        }
+        /// <summary>下一单的点单台词，前面带上谁在等。</summary>
+        public string OrderLine()
+        {
+            OrderDef o = book.Current;
+            return o == null ? "今天没有客人了。" : o.customer + "：" + o.orderLine;
+        }
+        /// <summary>
+        /// M1-D2a：订单匹配用多重集比较——饼数一致、每份都已对折、每份的配菜种类与数量一致。
+        /// 顺序不算错（策划案只要求「一份草莓奶油、一份巧克力奶油」，没说哪份先做）。
+        /// 重复加同一种料在这里自然变成错配：多重集里多了一个元素就配不上。
+        /// </summary>
+        public static bool Matched(OrderDef order, Item plate)
+        {
+            if (order == null || plate == null || plate.kind != Kind.Plate) return false;
+            if (plate.cakes.Count != order.CakeCount) return false;
+            for (int i = 0; i < plate.cakes.Count; i++) {
+                Item cake = plate.cakes[i];
+                if (cake.kind != Kind.FoldedCake) return false;
+                if (!SameIngredients(order.cakes[i], cake.contents)) return false;
+            }
+            return true;
+        }
+        static bool SameIngredients(Ingredient[] want, List<Ingredient> got)
+        {
+            int need = want == null ? 0 : want.Length;
+            if (got.Count != need) return false;
+            for (int i = 0; i < need; i++) {
+                int uses = 0;
+                for (int j = 0; j < need; j++) if (want[j] == want[i]) uses++;
+                int have = 0;
+                foreach (Ingredient g in got) if (g == want[i]) have++;
+                if (have != uses) return false;
+            }
+            return true;
+        }
+        /// <summary>
+        /// 星级：错配 3 星、焦饼封顶 2 星、久等 −1、最低 1 星；顺序与 v0.2.1 一致。
+        /// 分档（错什么扣几分、复合失误怎么叠）留给 M2-D1，这里只保住旧结论。
+        /// </summary>
+        public int Score(OrderDef order, Item plate) // M2-D1 接管分档
+        {
+            if (order == null || plate == null) return 1;
+            bool wrong = !Matched(order, plate);
+            bool burnt = plate.cakes.Exists(c => c.burnt);
+            int s = wrong ? 3 : 5;
+            if (burnt) s = Math.Min(s, 2);
+            if (waitingTime > order.waitSeconds) s--;
+            return Math.Max(1, s);
         }
         public string PanStage {
             get {
@@ -287,7 +432,10 @@ namespace MeowKitchen
         }
         public bool IsFire => pan != null && bakeTime >= config.bakingStageSeconds * 4;
         public bool Pouring => pan != null && bakeTime < config.bakingStageSeconds;
+        /// <summary>M1-D2a：当前这一单已交付并已收钱。保持旧义（「单订单跑完」），全三单看 AllOrdersDone。</summary>
         public bool Finished => served && moneyOnTable == 0;
+        /// <summary>三张订单都交付并收完钱。</summary>
+        public bool AllOrdersDone => book.Done && moneyOnTable == 0;
         public void Tick(float dt, bool paused)
         {
             if (paused) return;
@@ -401,24 +549,44 @@ namespace MeowKitchen
                 message = "奶油已装罐（" + held.stock + " 份）；对准盘里的饼按住 F 加料。"; return true;
             }
             if (s == Spot.Delivery) {
+                if (settled) {
+                    // 本单的款已收：按 F 接待下一位客人。
+                    if (book.Done) { message = "今天的客人都收到餐啦，按 Tab 看评价，或按 Esc 重新体验。"; return false; }
+                    if (held != null) { message = "先把手里的东西放下，再招呼客人。"; return false; }
+                    settled = false; served = false; waitingTime = 0;
+                    message = OrderLine();
+                    return true;
+                }
                 if (served) {
                     if (moneyOnTable == 0) { message = "这一单已经结算过啦。"; return false; }
                     if (held != null) { message = "空出手来收小鱼干。"; return false; }
-                    balance += moneyOnTable; moneyOnTable = 0; message = "第一单完成！按 Tab 看评价，或按 Esc 重新体验。"; return true;
+                    string paidBy = CustomerName;
+                    int paid = moneyOnTable;
+                    balance += paid; moneyOnTable = 0;
+                    settled = true; book.Next();
+                    message = "收下了" + paidBy + "的 " + paid + " 条小鱼干。" + (book.Done ? "今天的客人都收到餐啦，按 Tab 看评价。" : "按 F 招呼下一位客人。");
+                    return true;
                 }
-                if (!IsHeld(Kind.Plate) || held.cakes.Count != 1 || held.cakes[0].kind != Kind.FoldedCake) { message = "需要白色方盘，盘内装一份已对折的饼；展开饼还不能交付。"; return false; }
-                Item cake = held.cakes[0]; bool wrong = cake.fillings != 1;
-                stars = wrong ? 3 : 5; if (cake.burnt) stars = Math.Min(stars, 2);
-                bool late = waitingTime > config.waitPenaltySeconds;
-                if (late) stars--; stars = Math.Max(1, stars);
-                string potato = Ingredients.Of(Ingredient.Potato).name;
-                review = cake.burnt ? "早饭拿到一份焦的，吃起来发苦。希望店家认真处理。" : wrong ? "我点的是" + potato + "，到手却和订单不太一样。第一天开店能理解，下次可要看清楚呀。" : late ? "等得我从周一困变成周二困了，好在" + potato + "没让我白等。新店慢慢来！" : "这家终于又开门了！" + potato + "香香的，上班路上又多了一个盼头。新老板，明天见。";
-                if (cake.burnt && wrong) review += " 配菜也和订单没有对上。";
-                if (late && (cake.burnt || wrong)) review += " 另外，这次等候时间也比较长。";
-                served = true; moneyOnTable = config.orderPrice; held.cakes.Clear();
+                OrderDef order = book.Current;
+                if (order == null) { message = "今天没有客人了。"; return false; }
+                if (!IsHeld(Kind.Plate) || held.cakes.Count != order.CakeCount) {
+                    message = order.CakeCount > 1
+                        ? "这位客人要 " + order.CakeCount + " 份，装齐同一个盘子再交付。"
+                        : "需要白色方盘，盘内装一份已对折的饼；展开饼还不能交付。";
+                    return false;
+                }
+                if (held.cakes.Exists(c => c.kind != Kind.FoldedCake)) { message = "展开饼还不能交付，先按 E 对折。"; return false; }
+                bool wrong = !Matched(order, held);
+                bool burnt = held.cakes.Exists(c => c.burnt);
+                bool late = waitingTime > order.waitSeconds;
+                stars = Score(order, held);
+                review = burnt ? order.burntLine : wrong ? order.wrongLine : late ? order.waitLine : order.goodLine;
+                if (burnt && wrong) review += " 配菜也和订单没有对上。";
+                if (late && (burnt || wrong)) review += " 另外，这次等候时间也比较长。";
+                served = true; moneyOnTable = order.price; held.cakes.Clear();
                 Item emptyPlate = held; held = null;
                 if (!ReturnItem(emptyPlate, Spot.PlateShelf)) held = emptyPlate;
-                message = "周一困：钱放这儿了，我先去上班！空手按 F 收钱。"; return true;
+                message = order.customer + "：" + order.takeLine + "　空手按 F 收钱。"; return true;
             }
             if (s == Spot.Trash) {
                 if (held == null) { message = "手里没有要丢弃的东西。"; return false; }
@@ -556,7 +724,7 @@ namespace MeowKitchen
         {
             if (CanHold(s)) return "按住 F · " + WorkName(s) + "（松开保留进度）";
             if (s == Spot.Pan) return pan == null ? IsHeld(Kind.Batter) ? "F · 倒入面糊" : "拿搅拌好的面糊来烘饼" : IsFire ? "拿灭火器 · 按住 F 灭火" : bakeTime >= 2 * config.bakingStageSeconds ? "空手 F · 把饼拿在手上" : "正在自动烘饼，可先加工" + Ingredients.Of(Ingredient.Potato).name;
-            if (s == Spot.Delivery) return served ? moneyOnTable > 0 ? "空手 F · 收起 " + moneyOnTable + " 小鱼干" : "订单已完成" : "F · 交付方盘内的一份成品";
+            if (s == Spot.Delivery) return settled ? book.Done ? "订单已完成" : "空手 F · 招呼下一位客人" : served ? "空手 F · 收起 " + moneyOnTable + " 小鱼干" : "F · 交付方盘内的一份成品";
             if (s == Spot.Trash) return "F · 丢弃手里的材料／食物";
             IngredientDef shelfHint;
             if (Ingredients.TryFromShelf(s, out shelfHint)) return "空手 F · 拿" + Ingredients.RawName(shelfHint.id);
@@ -567,7 +735,8 @@ namespace MeowKitchen
         }
         public string NextStep()
         {
-            if (Finished) return "第一单完成！按 Tab 看周一困的评价；Esc 可重新体验。";
+            if (AllOrdersDone) return "今天的客人都收到餐啦。按 Tab 看评价，或按 Esc 重新体验。";
+            if (Finished && !book.Done) return "这一单结算完了；到出餐口按 F 招呼下一位客人（" + CustomerName + "）。";
             if (served) return "顾客已付款，空出手到出餐口按 F 收小鱼干。";
             if (IsFire) return "锅起火了！拿灭火器，对准饼锅按住 F。";
             if (pan != null && bakeTime >= 2 * config.bakingStageSeconds) return "饼熟啦！先放下手持物，到饼锅按 F 出锅。";
