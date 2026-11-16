@@ -38,7 +38,7 @@ namespace MeowKitchen
 
     [Serializable] public class PrototypeConfig
     {
-        public float processingSeconds = 3;
+        public float processingSeconds = 2;
         public float bakingStageSeconds = 8;
         public float waitPenaltySeconds = 180;
         public int initialBalance = 200;
@@ -233,7 +233,7 @@ namespace MeowKitchen
         }
         public string ItemHint(Item item)
         {
-            if (CanWorkPlate(item)) return "按住 F · 给盘里的饼加料（3 秒）　／　E 对折";
+            if (CanWorkPlate(item)) return "按住 F · 给盘里的饼加料（" + config.processingSeconds.ToString("0.#") + " 秒）　／　E 对折";
             if (item != null && item.kind == Kind.Plate && IsCake(held)) return "F · 把手里的饼放进方盘";
             if (item != null && item.kind == Kind.Plate && OpenInPlate(item) != null) return "F 拿盘子　／　熟土豆丝按住 F 加料　／　E 对折";
             if (item != null && item.kind == Kind.OpenCake) return "F 拿起饼；先装进方盘，才能加料和对折";

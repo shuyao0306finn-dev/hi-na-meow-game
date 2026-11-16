@@ -33,7 +33,7 @@ namespace MeowKitchen
             GUI.matrix=Matrix4x4.TRS(new Vector3(offsetX,offsetY),Quaternion.identity,Vector3.one*scale);
             Card(new Rect(28,24,470,87));
             Text(new Rect(46,36,435,35),"喵不是蛋烘糕手吗！",titleStyle);
-            Text(new Rect(47,75,430,25),"第一单 · 试作 02     盘内加料 / 3 秒加工",smallStyle);
+            Text(new Rect(47,75,430,25),"第一单 · 试作 02     盘内加料 / " + settings.processingSeconds.ToString("0.#") + " 秒加工",smallStyle);
             Card(new Rect(1100,24,312,132));
             Text(new Rect(1120,39,270,29),model.served?"周一困 · 已收到餐":"周一困的订单",titleStyle);
             Text(new Rect(1120,76,270,30),"1 份饼  /  土豆丝 × 1",bodyStyle);
@@ -90,7 +90,7 @@ namespace MeowKitchen
             Text(new Rect(430,307,580,55),"老板，开门啦！",bigStyle);
             Text(new Rect(430,378,580,86),"周一困想要一份土豆丝蛋烘糕。\n先熟悉厨房，照着左上角提示慢慢做。",bodyStyle);
             Text(new Rect(430,478,580,70),"WASD 走动，鼠标看四周。\n对准物件按 F 拿放；加工要按住 F，松开可以接着做。",bodyStyle);
-            Text(new Rect(430,552,580,48),"出锅先拿在手上，装进方盘后才能加料、对折。\n锅外加工已缩短到 3 秒；烘饼计时保持原样。",smallStyle);
+            Text(new Rect(430,552,580,48),"出锅先拿在手上，装进方盘后才能加料、对折。\n锅外加工 " + settings.processingSeconds.ToString("0.#") + " 秒；烘饼计时保持原样。",smallStyle);
             if(Button(new Rect(430,615,350,47),"开始第一单")) { started=true; SetCursor(true); }
             if(Button(new Rect(800,615,210,47),"退出",false)) Quit();
         }

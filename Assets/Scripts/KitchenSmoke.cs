@@ -10,7 +10,7 @@ namespace MeowKitchen
         string EvidenceDirectory {
             get {
                 string[] args=Environment.GetCommandLineArgs(); int i=Array.IndexOf(args,"-evidence-dir");
-                return i>=0 && i+1<args.Length?args[i+1]:Path.GetFullPath(Path.Combine(Application.dataPath,"../../outputs/第一单试玩_v0.2/验证记录"));
+                return i>=0 && i+1<args.Length?args[i+1]:Path.GetFullPath(Path.Combine(Application.dataPath,"../../outputs/第一单试玩_v0.2.1/验证记录"));
             }
         }
         IEnumerator RunSmoke()
@@ -27,7 +27,7 @@ namespace MeowKitchen
                 var checks=KitchenChecks.Run();
                 File.WriteAllText(Path.Combine(evidence,"规则检查.txt"),"PASS\n"+string.Join("\n",checks));
                 KitchenChecks.Require(controller!=null && world.stations.Count==16,"runtime kitchen and controller created");
-                KitchenChecks.Require(settings.processingSeconds==3 && settings.bakingStageSeconds==8,"scene uses updated three-second processing and unchanged eight-second baking");
+                KitchenChecks.Require(settings.processingSeconds==2 && settings.bakingStageSeconds==8,"scene uses updated two-second processing and unchanged eight-second baking");
                 model.Reset();
                 Spot[] route={Spot.Flour,Spot.BowlShelf,Spot.Water,Spot.Mixing,Spot.PotatoShelf,Spot.Board,Spot.Stove,Spot.Pan,Spot.PlateShelf,Spot.Delivery,Spot.ToolShelf,Spot.ExtinguisherShelf,Spot.Trash,Spot.Filling,Spot.Filling2};
                 foreach(Spot stop in route) {
@@ -72,17 +72,17 @@ namespace MeowKitchen
                 DropToFloor(); KitchenChecks.Require(floorItems.Count==1 && floorItems[0].item==cake,"loose pancake can be put on ground");
                 AimAt(floorItems[0].transform.position+Vector3.up*.3f); Physics.SyncTransforms(); FindFocus();
                 KitchenChecks.Require(floorFocus!=null,"loose floor pancake can be targeted");
-                model.Press(Spot.Stove); model.WorkPlate(floorFocus.item,3);
+                model.Press(Spot.Stove); model.WorkPlate(floorFocus.item,settings.processingSeconds);
                 KitchenChecks.Require(cake.fillings==0 && !model.FoldPlate(floorFocus.item),"loose floor pancake rejects filling and folding");
                 model.Press(Spot.Stove); PickFloor();
                 KitchenChecks.Require(model.held==cake && model.onFloor.Count==0,"ground pancake can be picked up without being lost");
-                model.Press(Spot.Filling); model.Press(Spot.Stove); model.Work(Spot.Filling,3);
+                model.Press(Spot.Filling); model.Press(Spot.Stove); model.Work(Spot.Filling,settings.processingSeconds);
                 KitchenChecks.Require(cake.fillings==0 && !model.Fold(Spot.Filling),"loose table pancake rejects filling and folding");
                 model.Press(Spot.Stove); model.Press(Spot.Filling); model.Press(Spot.PlateShelf);
                 Item plate=model.At(Spot.PlateShelf);
                 KitchenChecks.Require(plate.cakes.Count==1 && plate.cakes[0]==cake && cake.kind==Kind.OpenCake,"same pancake moved from ground and table into plate");
-                model.Press(Spot.Stove); model.Work(Spot.PlateShelf,3); model.Press(Spot.Spare);
-                KitchenChecks.Require(cake.fillings==1,"plated pancake accepts filling after three seconds");
+                model.Press(Spot.Stove); model.Work(Spot.PlateShelf,settings.processingSeconds); model.Press(Spot.Spare);
+                KitchenChecks.Require(cake.fillings==1,"plated pancake accepts filling after two seconds");
                 StationTarget plateStation=world.stations[Spot.PlateShelf];
                 Teleport(plateStation.position-plateStation.transform.forward*1.8f); AimAt(plateStation.position+Vector3.up*1.25f);
                 Physics.SyncTransforms(); FindFocus(); KitchenChecks.Require(focus!=null && focus.spot==Spot.PlateShelf,"plated pancake can be selected in the new layout");
@@ -96,11 +96,11 @@ namespace MeowKitchen
                 model.Press(Spot.Delivery); model.Press(Spot.Delivery);
                 KitchenChecks.Require(model.Finished && model.balance==300 && model.stars==5,"first order still settles correctly without duplicate income");
                 reviewOpen=true; model.reviewRead=true; RefreshVisuals(true);
-                File.WriteAllText(Path.Combine(evidence,"运行检查.txt"),"PASS\nUnity "+Application.unityVersion+"\nGraphics: "+SystemInfo.graphicsDeviceType+"\nUpdated scene processing: 3 seconds\nBaking stage: 8 seconds (unchanged)\nNew layout: 15 workstation camera targets PASS\nPlayer collision: PASS\nPan output in hand: PASS\nLoose floor/table cake cannot fill or fold: PASS\nGround/table/plate transfers preserve cake: PASS\nOnly plated cake accepts filling and folding: PASS\nFirst order delivery and one-time collection: PASS\nBalance: "+model.balance+"\nReview stars: "+model.stars+"\n");
+                File.WriteAllText(Path.Combine(evidence,"运行检查.txt"),"PASS\nUnity "+Application.unityVersion+"\nGraphics: "+SystemInfo.graphicsDeviceType+"\nUpdated scene processing: 2 seconds\nBaking stage: 8 seconds (unchanged)\nNew layout: 15 workstation camera targets PASS\nPlayer collision: PASS\nPan output in hand: PASS\nLoose floor/table cake cannot fill or fold: PASS\nGround/table/plate transfers preserve cake: PASS\nOnly plated cake accepts filling and folding: PASS\nFirst order delivery and one-time collection: PASS\nBalance: "+model.balance+"\nReview stars: "+model.stars+"\n");
             } catch(Exception e) { failure=e.ToString(); }
             if(failure!=null) { FinishSmoke(false,failure); yield break; }
             if(!headless) { yield return new WaitForSecondsRealtime(.3f); yield return new WaitForEndOfFrame(); ScreenCapture.CaptureScreenshot(Path.Combine(evidence,"04_收款与真实评价.png")); yield return new WaitForSecondsRealtime(.3f); }
-            FinishSmoke(true,"v0.2 plated-pancake runtime checks passed");
+            FinishSmoke(true,"v0.2.1 plated-pancake runtime checks passed");
         }
         void Teleport(Vector3 position) { controller.enabled=false; world.cat.position=position; controller.enabled=true; }
         void AimAt(Vector3 point)
