@@ -46,6 +46,8 @@ namespace MeowKitchen
         public void Build()
         {
             chineseFont = Font.CreateDynamicFontFromOSFont(new[] { "Microsoft YaHei", "SimHei", "Arial" }, 30);
+            // The generated scene has no skybox bake; use the same ambient fill in every editor version.
+            RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
             RenderSettings.ambientLight = new Color(.7f,.74f,.72f);
             RenderSettings.fog = true; RenderSettings.fogColor = new Color(.88f,.88f,.79f); RenderSettings.fogDensity = .013f;
             var sun = new GameObject("Warm morning light").AddComponent<Light>(); sun.type = LightType.Directional;

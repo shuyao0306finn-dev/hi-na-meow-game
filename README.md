@@ -1,8 +1,8 @@
 # 喵不是蛋烘糕手吗！
 
-Unity 游戏源工程，项目代称海纳百喵。编辑器固定 **6000.3.28f1**，Windows / Mono，内置渲染管线。
+Unity 游戏源工程，项目代称海纳百喵。编辑器固定 **2022.3.62f3c1（中国版）**，Windows / Mono，内置渲染管线。团队于 2026-11-17 确认统一此版本，完整后缀 `f3c1` 也须一致。
 
-## 当前版本：0.2.1 第一单厨房试作
+## 当前版本：0.2.2 第一单厨房试作（Unity 2022）
 
 依据拉拉 2026-11-16 完整策划 v1.3，先验证一份土豆丝蛋烘糕：第三人称移动、镜头、单手取放、地面放置、面糊制作、土豆切炒、自动烘饼、出锅、加料、对折、方盘交付、手收款、行为对应评价、暂停和重开。
 
@@ -12,7 +12,7 @@ Unity 游戏源工程，项目代称海纳百喵。编辑器固定 **6000.3.28f1
 
 ## 运行
 
-使用 Unity Hub 把仓库根目录添加为工程，用 6000.3.28f1 打开 `Assets/Scenes/FirstOrder.unity`，点击 Play。厨房在运行时由 `KitchenWorld.Build()` 生成；编辑状态下仅显示启动对象。
+使用 Unity Hub 把仓库根目录添加为工程，用 **2022.3.62f3c1** 打开 `Assets/Scenes/FirstOrder.unity`，点击 Play。厨房在运行时由 `KitchenWorld.Build()` 生成；编辑状态下仅显示启动对象。
 
 WASD 移动；鼠标转视角；F 短按拿放/交付/收钱；持续 F 加工；E 对折；Tab 看评价；Esc 暂停；按住鼠标右键显示指针。切出游戏窗口暂停营业。
 
@@ -23,7 +23,7 @@ WASD 移动；鼠标转视角；F 短按拿放/交付/收钱；持续 F 加工�
 - `KitchenModel`：制作状态、订单、钱与评价，与模型外观分开。
 - `KitchenWorld`：临时模型、布局、灯光；`KitchenGame`：移动、镜头、目标、按键与反馈；`KitchenHud`：临时界面。
 - `KitchenChecks`：九组关键行为检查；`KitchenSmoke`：Play Mode 与 Windows Player 自动检查及真实场景俯视图。自动检查不等于负责人真人试玩。
-- `PrototypeBuild`：准备场景、检查与 Windows 构建。菜单 `Meow Kitchen > Build Windows Preview` 输出到相邻 `outputs/第一单试玩_v0.2.1/Windows`。
+- `PrototypeBuild`：准备场景、检查与 Windows 构建。菜单 `Meow Kitchen > Build Windows Preview` 输出到相邻 `outputs/第一单试玩_v0.2.2_Unity2022/Windows`。
 
 Windows 包必须整体保留，不能只分享 exe。Library、缓存、机器账号信息和构建输出不入库。
 

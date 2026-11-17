@@ -10,7 +10,7 @@ namespace MeowKitchen
         string EvidenceDirectory {
             get {
                 string[] args=Environment.GetCommandLineArgs(); int i=Array.IndexOf(args,"-evidence-dir");
-                return i>=0 && i+1<args.Length?args[i+1]:Path.GetFullPath(Path.Combine(Application.dataPath,"../../outputs/第一单试玩_v0.2.1/验证记录"));
+                return i>=0 && i+1<args.Length?args[i+1]:Path.GetFullPath(Path.Combine(Application.dataPath,"../../outputs/第一单试玩_v0.2.2_Unity2022/验证记录"));
             }
         }
         IEnumerator RunSmoke()
@@ -100,7 +100,7 @@ namespace MeowKitchen
             } catch(Exception e) { failure=e.ToString(); }
             if(failure!=null) { FinishSmoke(false,failure); yield break; }
             if(!headless) { yield return new WaitForSecondsRealtime(.3f); yield return new WaitForEndOfFrame(); ScreenCapture.CaptureScreenshot(Path.Combine(evidence,"04_收款与真实评价.png")); yield return new WaitForSecondsRealtime(.3f); }
-            FinishSmoke(true,"v0.2.1 plated-pancake runtime checks passed");
+            FinishSmoke(true,"v0.2.2 Unity 2022 plated-pancake runtime checks passed");
         }
         void Teleport(Vector3 position) { controller.enabled=false; world.cat.position=position; controller.enabled=true; }
         void AimAt(Vector3 point)
