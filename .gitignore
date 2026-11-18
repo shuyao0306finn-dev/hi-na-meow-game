@@ -107,3 +107,12 @@ InitTestScene*.unity*
 
 # Auto-generated cache in Assets folder
 /[Aa]ssets/[Ss]ceneDependencyCache*
+
+# 本地大型模型：带骨骼版与爪子模型不进版本控制（2026-11-18 负责人决定）
+# 桌面端按需自行放入；非骨骼版 Biscuit.fbx 与贴图仍随仓库分发
+/Assets/Art/Biscuit/BiscuitRigged.fbx
+/Assets/Art/Biscuit/BiscuitRigged.fbx.meta
+/Assets/Art/Biscuit/Paw.fbx
+/Assets/Art/Biscuit/Paw.fbx.meta
+/Assets/Art/Biscuit/Biscuit_rig_extra.jpg
+/Assets/Art/Biscuit/Biscuit_rig_extra.jpg.meta
