@@ -25,8 +25,10 @@ namespace MeowKitchen
             Text(rect,value,primary?keyStyle:new GUIStyle(keyStyle){normal={textColor=ink}});
             return GUI.Button(rect,GUIContent.none,GUIStyle.none);
         }
-        /// <summary>M1-D2a：订单卡上那句「N 份饼 / 料 ×N」直接由 OrderDef 给，别再写死第一单。</summary>
-        string OrderRequest(OrderDef order) { return order == null ? "没有待做的饼" : order.RequestLine(); }
+        /// <summary>
+        /// S0.5（`I-46`）：`OrderRequest` 已搬到 <see cref="UiText"/>。
+        /// 它被常驻 HUD 与开场两页共用，不能跟着 IMGUI 一起删，这里只留一个方向注解。
+        /// </summary>
         void OnGUI()
         {
             if(model==null || world==null) return;
@@ -41,7 +43,7 @@ namespace MeowKitchen
             Text(new Rect(47,75,430,25),"第 "+(model.book.index+1)+" / "+model.book.orders.Length+" 单 · 盘内加料 / " + settings.processingSeconds.ToString("0.#") + " 秒加工",smallStyle);
             Card(new Rect(1100,24,312,132));
             Text(new Rect(1120,39,270,29),model.settled?"下一位客人":"("+(model.book.Current==null?"":model.book.Current.customer)+") "+(model.served?"已收到餐":"的订单"),titleStyle);
-            Text(new Rect(1120,76,270,30),OrderRequest(model.book.Current),bodyStyle);
+            Text(new Rect(1120,76,270,30),UiText.OrderRequest(model.book.Current),bodyStyle);
             // M1-D2c：售价也从单子里读，别只报余额——玩家得先知道这单值几条鱼。
             string price=model.book.Current==null?"":model.served?"本单 "+model.moneyOnTable+" 条待收":"售价 "+model.book.Current.price+" 条";
             Text(new Rect(1120,113,270,24),"金色小鱼干  "+model.balance+(price==""?"":"　·　"+price),smallStyle);
@@ -101,10 +103,10 @@ namespace MeowKitchen
             Fill(new Rect(0,0,1440,900),new Color(.1f,.16f,.13f,.52f)); Card(new Rect(390,236,660,456));
             Text(new Rect(430,268,580,28),"今天一共 "+model.book.orders.Length+" 位客人",smallStyle);
             Text(new Rect(430,307,580,55),"老板，开门啦！",bigStyle);
-            Text(new Rect(430,378,580,86),(model.book.Current==null?"今天的客人都走了。":model.book.Current.customer+"想要"+OrderRequest(model.book.Current)+"。")+"\n先熟悉厨房，照着左上角提示慢慢做。",bodyStyle);
+            Text(new Rect(430,378,580,86),(model.book.Current==null?"今天的客人都走了。":model.book.Current.customer+"想要"+UiText.OrderRequest(model.book.Current)+"。")+"\n先熟悉厨房，照着左上角提示慢慢做。",bodyStyle);
             Text(new Rect(430,478,580,70),"WASD 走动，鼠标看四周。\n对准物件按 F 拿放；加工要按住 F，松开可以接着做。",bodyStyle);
             Text(new Rect(430,552,580,48),"出锅先拿在手上，装进方盘后才能加料、对折。\n锅外加工 " + settings.processingSeconds.ToString("0.#") + " 秒；烘饼计时保持原样。",smallStyle);
-            if(Button(new Rect(430,615,350,47),"开始营业")) { started=true; SetCursor(true); }
+            if(Button(new Rect(430,615,350,47),"开始营业")) DispatchUiCommand(M3UiCommand.StartShift);
             if(Button(new Rect(800,615,210,47),"退出",false)) Quit();
         }
         void Menu()
@@ -113,13 +115,13 @@ namespace MeowKitchen
             if(confirmRestart) {
                 Text(new Rect(520,280,400,45),"重新开始今天的营业？",titleStyle);
                 Text(new Rect(520,350,400,85),"这次的材料、钱和评价会重置。\n厨房会恢复到开始营业时。",bodyStyle);
-                if(Button(new Rect(520,457,400,47),"确认清空并重开")) Restart();
+                if(Button(new Rect(520,457,400,47),"确认清空并重开")) DispatchUiCommand(M3UiCommand.ConfirmRestart);
                 if(Button(new Rect(520,527,400,47),"返回，继续这次营业",false)) confirmRestart=false;
                 return;
             }
             Text(new Rect(520,280,400,45),"先歇一会儿",bigStyle);
             Text(new Rect(520,342,400,54),"营业和烘饼已暂停。\n重新体验会清空这次的制作进度。",bodyStyle);
-            if(Button(new Rect(520,421,400,47),"继续营业")) { menuOpen=false; SetCursor(true); }
+            if(Button(new Rect(520,421,400,47),"继续营业")) DispatchUiCommand(M3UiCommand.ResumeShift);
             if(Button(new Rect(520,485,400,47),"清空本轮，重新体验",false)) confirmRestart=true;
             if(Button(new Rect(520,549,400,47),"退出试玩",false)) Quit();
         }
@@ -296,14 +298,10 @@ namespace MeowKitchen
             Text(new Rect(214,336,1034,60),model.ranking>0?("本次排名　第 "+model.ranking+" 名"):"还没上榜：交付第三单的瞬间会记下名次。",bigStyle);
             Text(new Rect(214,420,1034,220),"这是本机的固定展示：第三单交付的瞬间就记 999，不等末款到手，也不联网比对。\n重开本轮会清空订单、余额、解锁、评价与排行，但保留音量设置和你已经保存的照片。",bodyStyle);
         }
+        /// <summary>
+        /// S0.5（`I-29`）：IMGUI 层的评价入口，全工程零调用者，仅作旧截图脚本的兼容壳。
+        /// S5 删 IMGUI 时连同它一起删。
+        /// </summary>
         void Reviews() { TabletReviews(); }
-        void Quit()
-        {
-#if UNITY_EDITOR
-            UnityEditor.EditorApplication.isPlaying=false;
-#else
-            Application.Quit();
-#endif
-        }
     }
 }

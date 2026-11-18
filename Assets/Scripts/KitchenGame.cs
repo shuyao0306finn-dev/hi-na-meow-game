@@ -81,7 +81,7 @@ namespace MeowKitchen
 #endif
             if(m2Smoke) { automated=true; started=true; StartCoroutine(RunM2Smoke()); }
             else if(automated) { started=true; StartCoroutine(RunSmoke()); }
-            else SetCursor(false);
+            else RefreshCursor();
         }
         void Update()
         {
@@ -94,13 +94,13 @@ namespace MeowKitchen
                     if(confirmRestart) confirmRestart=false;
                     else if(started) menuOpen=!menuOpen;
                 }
-                SetCursor(started && !menuOpen && !tablet.IsOpen);
+                RefreshCursor();
             }
             // U1：Tab 只开关平板；未实现「实际显示才清未读」前不清任何已读状态（那归 U2）。
-            if(started && !menuOpen && Input.GetKeyDown(KeyCode.Tab)) { tablet.Toggle(); SetCursor(!tablet.IsOpen); }
+            if(started && !menuOpen && Input.GetKeyDown(KeyCode.Tab)) { tablet.Toggle(); RefreshCursor(); }
             if(Paused) { highlight.gameObject.SetActive(false); return; }
             bool pointer=Input.GetMouseButton(1);
-            SetCursor(!pointer);
+            RefreshCursor();
             if(!pointer && Cursor.lockState==CursorLockMode.Locked) { yaw+=Input.GetAxis("Mouse X")*2.1f; pitch=Mathf.Clamp(pitch-Input.GetAxis("Mouse Y")*1.6f,8,58); }
             float dt=Time.deltaTime;
             FindFocus();
@@ -246,7 +246,7 @@ namespace MeowKitchen
             yaw=0; pitch=30; verticalSpeed=0; lastPanStage=0; started=true; menuOpen=confirmRestart=false; tablet.Close(); blockHeldKey=true;
             // M2-U2：重开不清设置，但购物车属于本轮（未下单的数量必须一起清掉）。
             cart.Reset();
-            RefreshVisuals(true); MoveCamera(true); SetCursor(true);
+            RefreshVisuals(true); MoveCamera(true); RefreshCursor();
         }
         /// <summary>
         /// U1 / 冻结点③：店灯开关。只改主光强度与环境光，不改任何计时或规则；
@@ -277,7 +277,7 @@ namespace MeowKitchen
             ApplyBgm(pref.bgmOn,pref.musicVolume); return true;
         }
         void SetCursor(bool locked) { Cursor.lockState=locked?CursorLockMode.Locked:CursorLockMode.None; Cursor.visible=!locked; }
-        void OnApplicationFocus(bool focused) { if(!focused) SetCursor(false); }
+        void OnApplicationFocus(bool focused) { if(!focused) RefreshCursor(false); }
         void OnDestroy() { Cursor.lockState=CursorLockMode.None; Cursor.visible=true; }
         void Sound(AudioClip clip) { if(audioSource && clip) audioSource.PlayOneShot(clip); }
         AudioClip Tone(float frequency,float duration)

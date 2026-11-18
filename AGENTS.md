@@ -11,3 +11,4 @@
 - Validate relevant changes in Unity runtime and standalone player. Report automated checks separately from human playtesting.
 - Never commit Library, Temp, Logs, UserSettings, builds, credentials, or machine account data.
 - Build output goes to the sibling outputs folder. Do not change the production website.
+- **Criteria screenshots stay local (owner decision 2026-11-18).** Screenshots used as evidence for a criterion — UI captures, layout comparisons, before/after shots — must not go into git. Write them to the sibling `outputs/` folder, judge them locally, then let the owner confirm the result by eye. Git records only the textual verdict: which criterion, pass or fail, which local file was inspected, and the date. Never add a judging screenshot to a commit, to a `docs/milestones/**/evidence/` folder, or to a release artifact; the repository keeps the conclusion, not the image.
