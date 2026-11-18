@@ -1145,12 +1145,74 @@ namespace MeowKitchen
             Case("V7", "B-reset-clears", "重开后箱子与解锁", "false|1",
                 (rs.commerce.BoxWaiting ? "true" : "false") + "|" + rs.commerce.UnlockedCount);
 
+            // ─── E2：正式 active shelf 表、零工序直接就绪、空架提示、奶油 5 份工厂 ───
+            // 场景侧落点（三新架 / 补货窗 / 水槽的实体工位与外观）归 E2 取证录像与截图，
+            // 本组只判「模型层有没有给这六种原料一条真实取货路径」。
+
+            // 六架逐一实取：每架空手按 F 都要拿到 rawKind，库存各减 1。
+            KitchenModel sh = M2Fixture.Formal();
+            Spot[] formal = Ingredients.FormalShelfSpots;
+            int reachable = 0, kindsOk = 0;
+            foreach (Spot spot in formal)
+            {
+                IngredientDef def;
+                Ingredients.TryFromFormalShelf(spot, out def);
+                // 正式模式开局只有土豆 4 份、其余五种是 0（V8 要求），
+                // 这里补一份库存，测的是「这六架各自是不是真的取货路径」，不掺经济初始值。
+                sh.shelfStock[def.id] = 1;
+                int before; sh.shelfStock.TryGetValue(def.id, out before);
+                bool took = sh.Press(spot);
+                bool kindOk = took && sh.held != null && sh.held.kind == def.rawKind;
+                int after; sh.shelfStock.TryGetValue(def.id, out after);
+                if (took && after == before - 1) reachable++;
+                if (kindOk) kindsOk++;
+                sh.held = null;
+            }
+            Case("V7", "S-formal-six", "正式六架各自能否空手取货并扣 1 份", "6|6",
+                reachable + "|" + kindsOk);
+            Case("V7", "S-legacy-three", "旧静态三架不受影响（E2 边界①）", "3",
+                Ingredients.ShelfSpots.Length.ToString());
+
+            // 零工序原料：拿起来就是可直接加料的成品形态，不能读 stepVerbs[0]（E2 边界③）。
+            // 同上，正式开局库存是 0，先各补一份再按 F。
+            KitchenModel zp = M2Fixture.Formal();
+            zp.shelfStock[Ingredient.Floss] = 1;
+            zp.Press(Spot.FlossShelf);
+            string flossKind = zp.held == null ? "null" : zp.held.kind.ToString();
+            zp.held = null;
+            zp.shelfStock[Ingredient.Strawberry] = 1;
+            zp.Press(Spot.StrawberryShelf);
+            string berryKind = zp.held == null ? "null" : zp.held.kind.ToString();
+            Case("V7", "S-zero-prep-ready", "肉松 / 草莓酱拿起来即是成品形态", "FlossJar|StrawberryJar",
+                flossKind + "|" + berryKind);
+
+            // 奶油按 5 份工厂：取瓶 → 放面糊台 → 拿搅拌器打发 2 秒 → 放回搅拌器 → 取回 → 装罐台 → 罐内 5 份（E2 边界④）。
+            KitchenModel cr = M2Fixture.Formal();
+            cr.shelfStock[Ingredient.Cream] = 1;
+            bool creamSteps = cr.Press(Spot.CreamShelf);
+            creamSteps &= cr.Press(Spot.Mixing);
+            creamSteps &= cr.Press(Spot.ToolShelf);
+            cr.Work(Spot.Mixing, cr.config.processingSeconds + .01f);
+            creamSteps &= cr.Press(Spot.ToolShelf);
+            creamSteps &= cr.Press(Spot.Mixing);
+            bool jarred = cr.Press(Spot.Filling2);
+            Case("V7", "S-cream-jar-five", "奶油打发装罐后的可加料次数", "5",
+                (creamSteps && jarred && cr.held != null) ? cr.held.stock.ToString() : "miss");
+
+            // 空架提示：库存为 0 时拒绝取货，且提示要说出「已用完」而不是静默失败。
+            KitchenModel em = M2Fixture.Formal();
+            em.shelfStock[Ingredient.Floss] = 0;
+            bool emptyTake = em.Press(Spot.FlossShelf);
+            Case("V7", "S-empty-shelf", "空架按 F 的返回与提示", "false|true",
+                (emptyTake ? "true" : "false") + "|" + (em.message != null && em.message.Contains("已用完") ? "true" : "false"));
+
             PushArtifact("BOX-EVENTS", string.Join(" / ", r.commerce.events.ToArray()));
             PushArtifact("STOCK-LEDGER", BuildStockLedger(m));
+            PushArtifact("SHELF-LEDGER", ShelfText(sh));
 
             int fail = CountFailures();
             Require(fail == 0, "V7 有 " + fail + " 条用例不符");
-            Require(Rows.Count == 19, "V7 用例数应为 19，实际 " + Rows.Count);
+            Require(Rows.Count == 24, "V7 用例数应为 24（19 + E2 五条），实际 " + Rows.Count);
         }
 
         // ─── V8：禁止负余额与标准账（E1）─────────────────────────────────────

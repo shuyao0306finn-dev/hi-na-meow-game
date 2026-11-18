@@ -246,6 +246,14 @@ public static class Milestone2Build
         ledger.AppendLine();
         ledger.AppendLine("sku=stock," + Artifact("STOCK-LEDGER"));
         File.WriteAllText(Path.Combine(dir, "stock-ledger.csv"), ledger.ToString(), new UTF8Encoding(false));
+
+        // E2：正式六架逐一取货后的余量（每架各造 1 份，所以取完应为 0）。
+        var shelves = new StringBuilder();
+        shelves.AppendLine("# E2 正式 active shelf 表实取（六架各空手按 F 一次）");
+        shelves.AppendLine("legacy 静态三架表不动（E2 边界①）；Spot 只追加到末尾（边界②）；零工序料不读 stepVerbs[0]（边界③）；奶油 5 份（边界④）。");
+        shelves.AppendLine();
+        shelves.AppendLine("after-take," + Artifact("SHELF-LEDGER"));
+        File.WriteAllText(Path.Combine(dir, "shelf-ledger.csv"), shelves.ToString(), new UTF8Encoding(false));
     }
 
     /// <summary>

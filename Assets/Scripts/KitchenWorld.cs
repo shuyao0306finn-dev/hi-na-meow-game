@@ -100,6 +100,24 @@ namespace MeowKitchen
             Counter(Spot.ExtinguisherShelf,"灭火器",new Vector3(-2.2f,0,4.3f),new Color(.73f,.38f,.32f),.8f);
             Counter(Spot.Water,"02  接水池",new Vector3(-.2f,0,4.3f),new Color(.52f,.68f,.72f));
             Counter(Spot.Filling2,"07  装罐台",new Vector3(1.5f,0,4.3f),sage);
+            // M2-E2：正式模式的三张 active shelf。位置取自灰盒墙面实测空档 ——
+            // 背墙西段（肉松 / 草莓酱）与南排最西（淡奶油），都不与既有 18 个工位重叠。
+            Counter(Spot.FlossShelf,"09  菜架 · "+Ingredients.RawName(Ingredient.Floss),new Vector3(-6.85f,0,4.3f),new Color(.78f,.68f,.5f),.6f);
+            Counter(Spot.StrawberryShelf,"10  冰箱 · "+Ingredients.RawName(Ingredient.Strawberry),new Vector3(-6.15f,0,4.3f),new Color(.8f,.55f,.6f),.6f);
+            Shape("Floss sack",PrimitiveType.Cube,new Vector3(-6.85f,1.2f,4.3f),new Vector3(.42f,.2f,.34f),new Color(.66f,.55f,.38f));
+            Shape("Strawberry bowl",PrimitiveType.Cylinder,new Vector3(-6.15f,1.18f,4.3f),new Vector3(.34f,.1f,.34f),new Color(.85f,.42f,.48f));
+            // 奶油原先放在西南角，接近位正好被「面糊 / 搅拌台」的碰撞挡在射线上（独立播放器冒烟实测选不中），
+            // 改到后墙装罐台与补货窗之间的空档：x 2.35–3.175 是灰盒实测空位，射线上没有别的台面。
+            Counter(Spot.CreamShelf,"11  冰箱 · "+Ingredients.RawName(Ingredient.Cream),new Vector3(2.76f,0,4.3f),new Color(.8f,.84f,.86f),.6f);
+            Shape("Cream bottle",PrimitiveType.Cylinder,new Vector3(2.76f,1.26f,4.3f),new Vector3(.26f,.22f,.26f),new Color(.95f,.93f,.88f));
+            // M2-E2：补货窗（订货箱落点）。放在厨房门旁，箱子就出现在这张台面上。
+            Counter(Spot.SupplyWindow,"12  补货窗 / 订货箱",new Vector3(3.6f,0,4.3f),new Color(.62f,.7f,.62f),.8f);
+            // M2-E2：洗碗水槽。接水池左边一格，短按 F 洗碗（演出逻辑归 M2-W1）。
+            // 洗碗池放在灭火器与接水池之间的空档（x -1.775–-1.05），避免与两个既有工位的碰撞盒重叠。
+            Counter(Spot.DishSink,"13  洗碗池",new Vector3(-1.41f,0,4.3f),new Color(.5f,.62f,.66f),.55f);
+            Shape("Dish sink basin",PrimitiveType.Cube,new Vector3(-1.41f,1.11f,4.3f),new Vector3(.42f,.1f,.4f),new Color(.4f,.5f,.53f));
+            // 水槽里 4 个脏盘是固定摆设（V14 要求 20 次洗碗后数量 / 外观 / 位置都不变）。
+            for(int i=0;i<4;i++) Shape("Dirty plate "+(i+1),PrimitiveType.Cylinder,new Vector3(-1.56f+(i%2)*.26f,1.16f+(i/2)*.03f,4.2f+(i/2)*.16f),new Vector3(.2f,.02f,.2f),new Color(.72f,.7f,.63f));
             Shape("Ingredient flour sack",PrimitiveType.Capsule,new Vector3(-6.4f,1.32f,2.7f),new Vector3(.6f,.38f,.5f),cream);
             Shape("Pantry backing",PrimitiveType.Cube,new Vector3(-7.02f,1.75f,1.8f),new Vector3(.08f,1.3f,3.55f),wood);
             for(int row=0;row<2;row++) {

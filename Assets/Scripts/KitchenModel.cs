@@ -4,7 +4,12 @@ using System.Collections.Generic;
 namespace MeowKitchen
 {
     public enum Kind { Bowl, FlourBowl, WetBowl, Batter, Mixer, Potato, CutPotato, CookedPotato, SmallBowl, OpenCake, FoldedCake, Plate, Extinguisher, Ham, ChoppedHam, FlossJar, StrawberryJar, Chocolate, ChoppedChocolate, CreamBottle, WhippedCream, CreamJar }
-    public enum Spot { Flour, BowlShelf, Water, Mixing, PotatoShelf, HamShelf, ChocolateShelf, Board, Stove, Pan, Filling, Filling2, PlateShelf, Delivery, ToolShelf, Spare, ExtinguisherShelf, Trash }
+    /// <summary>
+    /// 工位。M2-E2 只在末尾追加：<c>Trash</c> 必须继续是第 18 个，M0 的
+    /// <c>(int)Spot.Trash + 1 == 18</c> 冻结断言才不会被动到。
+    /// </summary>
+    public enum Spot { Flour, BowlShelf, Water, Mixing, PotatoShelf, HamShelf, ChocolateShelf, Board, Stove, Pan, Filling, Filling2, PlateShelf, Delivery, ToolShelf, Spare, ExtinguisherShelf, Trash,
+        FlossShelf, StrawberryShelf, CreamShelf, SupplyWindow, DishSink }
 
     /// <summary>M1-D1a：食材是数据，不是分支。加一种料＝往 Ingredients.All 里加一行，不改任何 switch。</summary>
     public enum Ingredient { Potato, Ham, Floss, Strawberry, Chocolate, Cream }
@@ -108,11 +113,45 @@ namespace MeowKitchen
             { Spot.ChocolateShelf, Ingredient.Chocolate },
         };
 
+        /// <summary>
+        /// M2-E2：正式模式的 active shelf 表。legacy 那张三架表保持不动 —— M0/M1 的
+        /// <c>ShelfSpots.Length == 3</c> 断言与「淡奶油没有货架，余量不动」都读的是它。
+        /// 这张表只在 <c>enableEconomy = true</c> 时生效，六种需要真实取货的原料各有一架。
+        /// </summary>
+        static readonly Dictionary<Spot, Ingredient> formalShelf = new Dictionary<Spot, Ingredient> {
+            { Spot.PotatoShelf, Ingredient.Potato },
+            { Spot.HamShelf, Ingredient.Ham },
+            { Spot.ChocolateShelf, Ingredient.Chocolate },
+            { Spot.FlossShelf, Ingredient.Floss },
+            { Spot.StrawberryShelf, Ingredient.Strawberry },
+            { Spot.CreamShelf, Ingredient.Cream },
+        };
+
         public static bool TryFromShelf(Spot spot, out IngredientDef def)
         {
             Ingredient id;
             if (shelf.TryGetValue(spot, out id)) { def = Of(id); return true; }
             def = null; return false;
+        }
+
+        /// <summary>正式模式的取货入口；新加的三架只在这张表里。</summary>
+        public static bool TryFromFormalShelf(Spot spot, out IngredientDef def)
+        {
+            Ingredient id;
+            if (formalShelf.TryGetValue(spot, out id)) { def = Of(id); return true; }
+            def = null; return false;
+        }
+
+        public static bool FormalShelfOf(Ingredient id, out Spot spot)
+        {
+            foreach (KeyValuePair<Spot, Ingredient> pair in formalShelf)
+                if (pair.Value == id) { spot = pair.Key; return true; }
+            spot = Spot.Spare; return false;
+        }
+
+        public static Spot[] FormalShelfSpots
+        {
+            get { var list = new List<Spot>(formalShelf.Keys); list.Sort(); return list.ToArray(); }
         }
 
         /// <summary>反向查：这种食材摆在哪个货架上（D3 用例按表遍历，不再逐个写死 Spot）。</summary>
@@ -661,12 +700,16 @@ namespace MeowKitchen
                 message = s == Spot.Flour ? "拿空铁盆来取面粉；没粉时按 Esc 可重开本轮。" : "拿装面粉的盆来接水。"; return false;
             }
             IngredientDef shelfDef;
-            if (Ingredients.TryFromShelf(s, out shelfDef)) {
+            // M2-E2：正式模式走六架 active shelf 表，旧模式仍走原三架表。
+            if ((economy ? Ingredients.TryFromFormalShelf(s, out shelfDef) : Ingredients.TryFromShelf(s, out shelfDef))) {
                 if (held != null) { message = "一次只能拿一个物件，先放下手持物。"; return false; }
                 int left; shelfStock.TryGetValue(shelfDef.id, out left);
                 if (left <= 0) { message = "本次试作的" + Ingredients.RawName(shelfDef.id) + "已用完；按 Esc 重新体验。"; return false; }
                 held = new Item(shelfDef.rawKind); shelfStock[shelfDef.id] = left - 1;
-                message = "把" + Ingredients.RawName(shelfDef.id) + "放到" + Ingredients.SpotName(shelfDef.prepPath.Length > 0 ? shelfDef.prepPath[0] : s) + "，再按住 F " + shelfDef.stepVerbs[0] + "。";
+                // E2 边界③：零工序原料（肉松、草莓酱）的 prepPath 为空，不能写下标 0 的动作词。
+                message = shelfDef.NeedsPrep
+                    ? "把" + Ingredients.RawName(shelfDef.id) + "放到" + Ingredients.SpotName(shelfDef.prepPath[0]) + "，再按住 F " + shelfDef.stepVerbs[0] + "。"
+                    : "把" + Ingredients.RawName(shelfDef.id) + "对准盘里的饼按住 F 加料。";
                 return true;
             }
             if (s == Spot.Filling2) {

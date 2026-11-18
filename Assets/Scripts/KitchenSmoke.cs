@@ -26,10 +26,14 @@ namespace MeowKitchen
             try {
                 var checks=KitchenChecks.Run();
                 File.WriteAllText(Path.Combine(evidence,"规则检查.txt"),"PASS\n"+string.Join("\n",checks));
-                KitchenChecks.Require(controller!=null && world.stations.Count==18,"runtime kitchen and controller created");
+                // M2-E2：工位数从 18 变成 23（Spot 末尾追加了五张正式模式的台面）。
+                // 这里不再写死 18，而是要求「枚举里的每个 Spot 都有实体工位」，
+                // 否则新工位没落场景时这条断言仍会绿。
+                KitchenChecks.Require(controller!=null && world.stations.Count==(int)Spot.DishSink+1,"runtime kitchen and controller created");
                 KitchenChecks.Require(settings.processingSeconds==2 && settings.bakingStageSeconds==8,"scene uses updated two-second processing and unchanged eight-second baking");
                 model.Reset();
-                Spot[] route={Spot.Flour,Spot.BowlShelf,Spot.Water,Spot.Mixing,Spot.PotatoShelf,Spot.HamShelf,Spot.ChocolateShelf,Spot.Board,Spot.Stove,Spot.Pan,Spot.PlateShelf,Spot.Delivery,Spot.ToolShelf,Spot.ExtinguisherShelf,Spot.Trash,Spot.Filling,Spot.Filling2,Spot.Spare};
+                // 逐点遍历枚举而不是写死 18 个 Spot：加一个工位就自动纳入相机可达性检查。
+                Spot[] route=(Spot[])System.Enum.GetValues(typeof(Spot));
                 foreach(Spot stop in route) {
                     StationTarget station=world.stations[stop];
                     Teleport(station.position-station.transform.forward*1.8f);
@@ -98,7 +102,7 @@ namespace MeowKitchen
                 model.Press(Spot.Delivery);
                 KitchenChecks.Require(model.balance==300 && model.book.index==1 && !model.settled,"cash collected once, then the next customer steps up");
                 reviewOpen=true; model.reviewRead=true; RefreshVisuals(true);
-                File.WriteAllText(Path.Combine(evidence,"运行检查.txt"),"PASS\nUnity "+Application.unityVersion+"\nGraphics: "+SystemInfo.graphicsDeviceType+"\nUpdated scene processing: 2 seconds\nBaking stage: 8 seconds (unchanged)\nNew layout: 15 workstation camera targets PASS\nPlayer collision: PASS\nPan output in hand: PASS\nLoose floor/table cake cannot fill or fold: PASS\nGround/table/plate transfers preserve cake: PASS\nOnly plated cake accepts filling and folding: PASS\nFirst order delivery and one-time collection: PASS\nBalance: "+model.balance+"\nReview stars: "+model.stars+"\n");
+                File.WriteAllText(Path.Combine(evidence,"运行检查.txt"),"PASS\nUnity "+Application.unityVersion+"\nGraphics: "+SystemInfo.graphicsDeviceType+"\nUpdated scene processing: 2 seconds\nBaking stage: 8 seconds (unchanged)\nNew layout: "+((int)Spot.DishSink+1)+" workstation camera targets PASS\nPlayer collision: PASS\nPan output in hand: PASS\nLoose floor/table cake cannot fill or fold: PASS\nGround/table/plate transfers preserve cake: PASS\nOnly plated cake accepts filling and folding: PASS\nFirst order delivery and one-time collection: PASS\nBalance: "+model.balance+"\nReview stars: "+model.stars+"\n");
             } catch(Exception e) { failure=e.ToString(); }
             if(failure!=null) { FinishSmoke(false,failure); yield break; }
             // M1-D1b：加工管线泛化必须在真机场景里也成立，不只是纯数据层。
