@@ -21,8 +21,16 @@ namespace MeowKitchen
         public readonly Dictionary<Spot, StationTarget> stations = new Dictionary<Spot, StationTarget>();
         readonly Dictionary<string, Material> materials = new Dictionary<string, Material>();
         public Transform cat, heldAnchor, viewRoot, foodRoot, customerRoot;
+        /// <summary>玩家猫用的模型预制体（由 BiscuitCatBuilder 烘焙到 Resources 下）。缺失时退回占位猫。</summary>
+        public const string CatPrefabPath = "Cat/BiscuitCat";
+        public GameObject catVisual;
         public TextMesh orderSignText;
         public Camera cameraView;
+        /// <summary>U1：店灯开关要能改这盏主光的强度，所以从局部变量提成字段。</summary>
+        public Light sunLight;
+        public const float SunIntensityOn = 1.15f;
+        public const float SunIntensityOff = .18f;
+        public const float AmbientOn = .7f, AmbientOff = .16f;
         public Font chineseFont;
         public Color cream = new Color(.94f,.89f,.79f), wood = new Color(.57f,.36f,.23f), sage = new Color(.48f,.64f,.54f);
         public Material Mat(Color color)
@@ -47,11 +55,14 @@ namespace MeowKitchen
         public void Build()
         {
             chineseFont = Font.CreateDynamicFontFromOSFont(new[] { "Microsoft YaHei", "SimHei", "Arial" }, 30);
+            // The generated scene has no skybox bake; use the same ambient fill in every editor version.
+            RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
             RenderSettings.ambientLight = new Color(.7f,.74f,.72f);
             RenderSettings.fog = true; RenderSettings.fogColor = new Color(.88f,.88f,.79f); RenderSettings.fogDensity = .013f;
             var sun = new GameObject("Warm morning light").AddComponent<Light>(); sun.type = LightType.Directional;
-            sun.transform.rotation = Quaternion.Euler(48,-30,0); sun.intensity = 1.15f; sun.shadows = LightShadows.Soft;
+            sun.transform.rotation = Quaternion.Euler(48,-30,0); sun.intensity = SunIntensityOn; sun.shadows = LightShadows.Soft;
             sun.color = new Color(1,.94f,.83f);
+            sunLight = sun;
             Shape("Floor",PrimitiveType.Cube,new Vector3(0,-.15f,0),new Vector3(17,.3f,12),cream,null,true);
             for (int x=-7;x<8;x++) for (int z=-5;z<5;z++)
                 Shape("Tile",PrimitiveType.Cube,new Vector3(x+.5f,.004f,z+.5f),new Vector3(.976f,.014f,.976f), (x+z)%2==0 ? new Color(.86f,.72f,.53f) : new Color(.89f,.76f,.58f));
@@ -121,6 +132,7 @@ namespace MeowKitchen
             Label(Orders.All[0].customer+"\n"+Orders.All[0].RequestLine(),new Vector3(3.4f,2.2f,1.4f),.065f,new Color(.24f,.32f,.28f),true,true);
             Plant(new Vector3(7.6f,0,4.5f)); Plant(new Vector3(-6.5f,0,4.5f));
             cat = MakeCat("Player · placeholder cat",StartPosition,new Color(.95f,.67f,.32f));
+            ReplacePlayerCatVisual(cat);
             heldAnchor = new GameObject("Hand anchor").transform; heldAnchor.SetParent(cat,false); heldAnchor.localPosition=new Vector3(.48f,1f,.5f);
             var cc = cat.gameObject.AddComponent<CharacterController>(); cc.height=1.55f; cc.center=Vector3.up*.8f; cc.radius=.28f; cc.stepOffset=.22f;
             cat.gameObject.layer=2; foreach(Transform t in cat.GetComponentsInChildren<Transform>()) t.gameObject.layer=2;
@@ -162,6 +174,25 @@ namespace MeowKitchen
             Shape("Nose",PrimitiveType.Sphere,new Vector3(0,1.16f,.325f),new Vector3(.08f,.05f,.025f),new Color(.52f,.32f,.28f),root);
             var tail=Shape("Tail",PrimitiveType.Capsule,new Vector3(.31f,.52f,-.35f),new Vector3(.15f,.31f,.15f),fur,root); tail.transform.localRotation=Quaternion.Euler(30,0,-22);
             return root;
+        }
+        /// <summary>
+        /// 把玩家猫换成烘焙好的饼干模型。根节点 cat 保持不变 —— 位置、朝向、CharacterController、
+        /// layer=2 与 HandAnchor 都挂在它上面，换的只是它下面的可见几何。
+        /// 预制体缺失时保留占位猫，游戏照常能跑。
+        /// </summary>
+        void ReplacePlayerCatVisual(Transform root)
+        {
+            GameObject prefab = Resources.Load<GameObject>(CatPrefabPath);
+            if (prefab == null) return;
+            for (int i = root.childCount - 1; i >= 0; i--) root.GetChild(i).gameObject.SetActive(false);
+            catVisual = Instantiate(prefab, root, false);
+            catVisual.name = "Biscuit cat model";
+            catVisual.transform.localPosition = Vector3.zero;
+            catVisual.transform.localRotation = Quaternion.identity;
+            catVisual.transform.localScale = Vector3.one;
+            // 模型挂在 layer=2（IgnoreRaycast），否则相机 SphereCast 会撞到自己。
+            foreach (Transform t in catVisual.GetComponentsInChildren<Transform>())
+                t.gameObject.layer = 2;
         }
         void Ear(Transform parent,Vector3 p,Color fur)
         {

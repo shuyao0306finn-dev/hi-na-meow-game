@@ -254,6 +254,21 @@ namespace MeowKitchen
         }
     }
 
+    /// <summary>
+    /// M2-B1：一次交付的评分事实。星级、主句、追加句全部由这几个布尔 + 等待时间决定，
+    /// 因此"谁算星""谁写评论""谁存快照"都必须读同一份 facts，不许各算一套。
+    /// </summary>
+    [Serializable] public class RatingFacts
+    {
+        /// <summary>合法交付（白方盘 / 饼数对 / 全对折）。false 表示这条盘根本不该被收，也不该产生评价。</summary>
+        public bool legal;
+        public bool wrong;   // 两侧配料多重集不存在一一匹配
+        public bool burnt;   // 任一饼焦
+        public bool late;    // waitingSeconds > order.waitSeconds
+        public float waitingSeconds;
+        public int stars;
+    }
+
     /// <summary>三张订单的台账，顺序即下单顺序（策划案 ORDER-01 → 02 → 03）。</summary>
     public static class Orders
     {
@@ -322,7 +337,12 @@ namespace MeowKitchen
 
     public class KitchenModel
     {
+        /// <summary>M2-E1：正式模式开局货架（v1.7 §12.2）——土豆 4 份，其余五种 0，面粉 8。</summary>
+        public const int EconomyPotatoStock = 4;
+
         public readonly PrototypeConfig config;
+        /// <summary>M2-E1：本模型是否走正式经济模式；旧模式恒 false，所有采购命令都不生效。</summary>
+        readonly bool economy;
         /// <summary>M1-D2a：三单台账。Reset() 回到 ORDER-01，交付并收完钱才前进一单。</summary>
         public readonly OrderBook book;
         public readonly Dictionary<Spot, Item> slots = new Dictionary<Spot, Item>();
@@ -339,16 +359,54 @@ namespace MeowKitchen
             set { shelfStock[Ingredient.Potato] = value; }
         }
         /// <summary>served＝本单已交付；settled＝本单的钱已收（之后按 F 才招呼下一位客人）。</summary>
-        public bool served, settled, reviewRead;
+        public bool served, settled;
+
+        /// <summary>
+        /// M2-B2：本回合的评价账本。每次有效交付追加一条不可变快照，重开清空并换回合 ID。
+        /// 只放数据与事件，可见性判断归 U2。
+        /// </summary>
+        public readonly ReviewStore reviews = new ReviewStore();
+        /// <summary>M2-B2：店名与封面。命名输入流程归 M3，本期只给默认值并允许注入。</summary>
+        public ShopProfile shop = new ShopProfile();
+        int roundCount;
+
+        /// <summary>
+        /// M1 兼容：旧 HUD / 旧烟测读写的「最新一条评价已读」。
+        /// 写入 true 等价于把最新一条标已读；写入 false 不清任何东西（清空只走 Reset）。
+        /// </summary>
+        public bool reviewRead
+        {
+            get { ReviewEntry latest = reviews.Latest; return latest != null && latest.isRead; }
+            set { if (value) reviews.MarkLatestRead(); }
+        }
+        /// <summary>二级红点共用条件：任一条未读。</summary>
+        public bool HasUnreadReviews { get { return reviews.HasUnread; } }
+        public string AverageStarsText { get { return reviews.AverageStarsText; } }
+        /// <summary>M2-B2：唯一写已读入口；不存在或已读返回 false 且不动其他条目。</summary>
+        public bool MarkReviewRead(string reviewId) { return reviews.MarkRead(reviewId); }
         /// <summary>D2c：刚交付那单的订单。收钱后 book 会前进到下一单，评价页必须读它而不是 book.Current。</summary>
         public OrderDef rated;
         public string message, review = "";
-        public KitchenModel(PrototypeConfig settings = null, OrderDef[] orderList = null)
+        /// <summary>
+        /// M2-E1（冻结点④）：正式经济模式的唯一命令入口。默认构造下 Enabled 为 false，
+        /// 所有 Try* 一律返回 false 且不改任何字段，旧 25 组与 -prototype-smoke 走这条。
+        /// </summary>
+        public readonly CommerceState commerce;
+        /// <summary>
+        /// 单一构造：第三个参数默认 false，因此 <c>new KitchenModel()</c>、
+        /// <c>new KitchenModel(settings)</c>、<c>new KitchenModel(settings, orders)</c> 全部照旧走旧模式。
+        /// 不能再另加一个 (settings, orderList) 重载——两个全可选签名会让所有既有调用点 CS0121 二义。
+        /// </summary>
+        public KitchenModel(PrototypeConfig settings = null, OrderDef[] orderList = null, bool enableEconomy = false)
         {
             config = settings ?? new PrototypeConfig();
             book = new OrderBook(orderList ?? Orders.All);
+            economy = enableEconomy;
+            commerce = new CommerceState(this, enableEconomy);
             Reset();
         }
+        /// <summary>正式模式（enableEconomy=true）与旧试作模式的分叉点；旧模式恒 false。</summary>
+        public bool EconomyEnabled { get { return commerce != null && commerce.Enabled; } }
         /// <summary>当前该做的这一单；三单都交付收完钱后为最后一单（Done 为真）。</summary>
         public OrderDef Order { get { return book.Current; } }
         public string CustomerName { get { OrderDef o = Order; return o == null ? "客人" : o.customer; } }
@@ -371,8 +429,21 @@ namespace MeowKitchen
             slots[Spot.ExtinguisherShelf] = new Item(Kind.Extinguisher);
             held = pan = null; bakeTime = waitingTime = 0; flourStock = 8;
             shelfStock.Clear();
-            foreach (IngredientDef def in Ingredients.All) shelfStock[def.id] = config.prototypeShelfStock;
-            balance = config.initialBalance; moneyOnTable = stars = 0; served = settled = reviewRead = false; review = "";
+            if (economy) {
+                // M2-E1（冻结点④）：正式模式初始 粉8 / 土豆4 / 其余0（v1.7 §12.2）。
+                // 其余五种原料必须靠教学解锁后订货才拿得到，所以开局就是 0，不给"试作余量"。
+                foreach (IngredientDef def in Ingredients.All)
+                    shelfStock[def.id] = def.id == Ingredient.Potato ? EconomyPotatoStock : 0;
+            } else {
+                foreach (IngredientDef def in Ingredients.All) shelfStock[def.id] = config.prototypeShelfStock;
+            }
+            balance = config.initialBalance; moneyOnTable = stars = 0; served = settled = false; review = "";
+            // M2-B2：重开清空本回合评价并换回合 ID（reviewId = 回合ID + orderId），
+            // 这样即使复用同三单，也不会把上一轮的评价误认成同一份交付。
+            roundCount++;
+            reviews.Reset("R" + roundCount);
+            // M2-E1：箱子 / 解锁 / 事件计数一起回初始；回合 ID 与评价共用，便于对账。
+            commerce.Reset("R" + roundCount);
             rated = null;
             book.Reset();
             message = OrderLine();
@@ -392,12 +463,26 @@ namespace MeowKitchen
         {
             if (order == null || plate == null || plate.kind != Kind.Plate) return false;
             if (plate.cakes.Count != order.CakeCount) return false;
-            for (int i = 0; i < plate.cakes.Count; i++) {
-                Item cake = plate.cakes[i];
-                if (cake.kind != Kind.FoldedCake) return false;
-                if (!SameIngredients(order.cakes[i], cake.contents)) return false;
+            for (int i = 0; i < plate.cakes.Count; i++)
+                if (plate.cakes[i] == null || plate.cakes[i].kind != Kind.FoldedCake) return false;
+            // M2-B1：一一对应，而不是"第 i 份订单饼必须配第 i 份实际饼"。
+            // 旧写法按 order.cakes[i] 逐下标绑定，ORDER-03 的两饼互换口味就被判错配，
+            // 与上面注释写的"顺序不算错"自相矛盾。这里退回回溯匹配：每份实际饼只能被用一次。
+            bool[] used = new bool[plate.cakes.Count];
+            return MatchCakes(order, plate, 0, used);
+        }
+        static bool MatchCakes(OrderDef order, Item plate, int index, bool[] used)
+        {
+            if (index >= order.CakeCount) return true;
+            for (int j = 0; j < plate.cakes.Count; j++)
+            {
+                if (used[j]) continue;
+                if (!SameIngredients(order.cakes[index], plate.cakes[j].contents)) continue;
+                used[j] = true;
+                if (MatchCakes(order, plate, index + 1, used)) return true;
+                used[j] = false;
             }
-            return true;
+            return false;
         }
         static bool SameIngredients(Ingredient[] want, List<Ingredient> got)
         {
@@ -413,18 +498,59 @@ namespace MeowKitchen
             return true;
         }
         /// <summary>
-        /// 星级：错配 3 星、焦饼封顶 2 星、久等 −1、最低 1 星；顺序与 v0.2.1 一致。
-        /// 分档（错什么扣几分、复合失误怎么叠）留给 M2-D1，这里只保住旧结论。
+        /// 星级：错配 −2、焦饼封顶 2、久等 −1、最低 1；顺序与 v0.2.1 一致。
+        /// M2-B1：把事实与算术收进 <see cref="Evaluate"/>，本方法只做"用当前等待时间求值"。
         /// </summary>
-        public int Score(OrderDef order, Item plate) // M2-D1 接管分档
+        public int Score(OrderDef order, Item plate)
         {
-            if (order == null || plate == null) return 1;
-            bool wrong = !Matched(order, plate);
-            bool burnt = plate.cakes.Exists(c => c.burnt);
-            int s = wrong ? 3 : 5;
-            if (burnt) s = Math.Min(s, 2);
-            if (waitingTime > order.waitSeconds) s--;
-            return Math.Max(1, s);
+            return Evaluate(order, plate, waitingTime).stars;
+        }
+
+        /// <summary>
+        /// M2-B1：一次交付的全部评分事实。纯函数——不看 held、不看 book，只看入参与盘子。
+        /// 交付路径与 <see cref="Score"/> 共用这一处，避免"卡片算一套、评价算另一套"。
+        /// 非法盘（空盘 / 未折 / 数量不符 / 空引用）不抛异常，返回 legal=false 与 1 星，
+        /// 由交付路径先拒收，绝不因此生成评价或款项。
+        /// </summary>
+        public RatingFacts Evaluate(OrderDef order, Item plate, float waitingSeconds)
+        {
+            var facts = new RatingFacts();
+            facts.waitingSeconds = waitingSeconds;
+            facts.legal = IsLegalDelivery(order, plate);
+            if (!facts.legal) { facts.wrong = true; facts.stars = 1; return facts; }
+            if (float.IsNaN(waitingSeconds) || float.IsInfinity(waitingSeconds) || waitingSeconds < 0f)
+                throw new ArgumentOutOfRangeException("waitingSeconds", waitingSeconds, "等待时间必须是有限非负数");
+
+            facts.wrong = !Matched(order, plate);
+            facts.burnt = plate.cakes.Exists(c => c.burnt);
+            facts.late = waitingSeconds > order.waitSeconds;
+            int s0 = 5 - (facts.wrong ? 2 : 0);
+            int s1 = facts.burnt ? Math.Min(s0, 2) : s0;
+            facts.stars = Math.Max(1, s1 - (facts.late ? 1 : 0));
+            return facts;
+        }
+
+        /// <summary>合法交付 = 白方盘、饼数等于订单、每份都已对折。数量与折叠不合法的不算"错配"，是直接不收。</summary>
+        public static bool IsLegalDelivery(OrderDef order, Item plate)
+        {
+            if (order == null || plate == null || plate.kind != Kind.Plate) return false;
+            if (plate.cakes.Count != order.CakeCount) return false;
+            for (int i = 0; i < plate.cakes.Count; i++)
+                if (plate.cakes[i] == null || plate.cakes[i].kind != Kind.FoldedCake) return false;
+            return true;
+        }
+
+        /// <summary>
+        /// M2-B1：由既定事实拼评论。主句优先级 焦 &gt; 错 &gt; 等 &gt; 好；
+        /// 复合失误只在主句后面追加事实句，不改主句。非法盘没有评论。
+        /// </summary>
+        public string BuildReview(OrderDef order, RatingFacts facts)
+        {
+            if (facts == null || !facts.legal || order == null) return "";
+            string review = facts.burnt ? order.burntLine : facts.wrong ? order.wrongLine : facts.late ? order.waitLine : order.goodLine;
+            if (facts.burnt && facts.wrong) review += " 配菜也和订单没有对上。";
+            if (facts.late && (facts.burnt || facts.wrong)) review += " 另外，这次等候时间也比较长。";
+            return review;
         }
         public string PanStage {
             get {
@@ -579,13 +705,14 @@ namespace MeowKitchen
                     return false;
                 }
                 if (held.cakes.Exists(c => c.kind != Kind.FoldedCake)) { message = "展开饼还不能交付，先按 E 对折。"; return false; }
-                bool wrong = !Matched(order, held);
-                bool burnt = held.cakes.Exists(c => c.burnt);
-                bool late = waitingTime > order.waitSeconds;
-                stars = Score(order, held);
-                review = burnt ? order.burntLine : wrong ? order.wrongLine : late ? order.waitLine : order.goodLine;
-                if (burnt && wrong) review += " 配菜也和订单没有对上。";
-                if (late && (burnt || wrong)) review += " 另外，这次等候时间也比较长。";
+                // M2-B1：交付只算一次事实，星级与评论都从同一份 facts 出来。
+                RatingFacts facts = Evaluate(order, held, waitingTime);
+                stars = facts.stars;
+                review = BuildReview(order, facts);
+                // M2-B2：必须在清盘之前把这块盘的食品事实深拷贝进评价快照，
+                // 否则 held.cakes.Clear() 之后历史评价里的配料会跟着变空。
+                ReviewEntry entry = reviews.Build(order, facts, held, reviews.Count + 1, review);
+                reviews.Add(entry);
                 // D2c：评价留在「刚交付的这单」上。收钱后 book 会前进到下一单，
                 // 评价页若读 book.Current 就会把下一位顾客的名字挂到这一单的评语上。
                 rated = order;

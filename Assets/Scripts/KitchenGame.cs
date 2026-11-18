@@ -11,8 +11,12 @@ namespace MeowKitchen
         public PrototypeConfig settings = new PrototypeConfig();
         public KitchenModel model;
         public KitchenWorld world;
-        public bool started, menuOpen, reviewOpen, automated;
-        bool confirmRestart;
+        public bool started, menuOpen, automated;
+        /// <summary>U1：平板桌面与五软件（冻结点③）。</summary>
+        public readonly TabletState tablet = new TabletState();
+        /// <summary>U1：本机设置。挂在游戏上而不是 KitchenModel 上 —— 重开回合不清设置。</summary>
+        public LocalSettings pref;
+        public bool confirmRestart;
         CharacterController controller;
         StationTarget focus;
         FloorTarget floorFocus;
@@ -21,10 +25,25 @@ namespace MeowKitchen
         bool blockHeldKey;
         string visualKey="";
         Transform highlight;
-        AudioSource audioSource;
-        AudioClip clickClip, finishClip, warningClip;
+        AudioSource audioSource, bgmSource;
+        AudioClip clickClip, finishClip, warningClip, bgmLoop;
         int lastPanStage;
-        public bool Paused => !started || menuOpen || reviewOpen || (!Application.isFocused && !automated);
+        /// <summary>
+        /// U1：整局唯一的暂停判定。四条营业时钟（待客 / 烘饼 / 加工 / 洗碗）都靠这一个值停，
+        /// 不许在别处再写第二份 `timeScale` 或 `if(paused)`。公式见冻结点③ / PauseGate。
+        /// </summary>
+        public PauseInputs Inputs { get { return new PauseInputs { started = started, menuOpen = menuOpen, tabletOpen = tablet.IsOpen, focused = Application.isFocused, automated = automated }; } }
+        public bool Paused => PauseGate.IsPaused(Inputs);
+        /// <summary>旧 UI / 冒烟脚本用的兼容开关：读写的是平板的「评价」软件。</summary>
+        public bool reviewOpen
+        {
+            get { return tablet.IsOpen && tablet.Current == TabletApp.Reviews; }
+            set
+            {
+                if (value) tablet.OpenApp(TabletApp.Reviews);
+                else if (tablet.IsOpen) tablet.Back();
+            }
+        }
         void Awake()
         {
             Application.targetFrameRate=60; Application.runInBackground=true;
@@ -33,6 +52,11 @@ namespace MeowKitchen
             controller=world.cat.GetComponent<CharacterController>();
             audioSource=gameObject.AddComponent<AudioSource>(); audioSource.volume=.25f;
             clickClip=Tone(620,.07f); finishClip=Tone(860,.17f); warningClip=Tone(340,.24f);
+            bgmLoop=Tone(196,.5f);
+            bgmSource=gameObject.AddComponent<AudioSource>(); bgmSource.clip=bgmLoop; bgmSource.loop=true; bgmSource.playOnAwake=false;
+            pref=new LocalSettings();
+            ApplyLights(pref.lightsOn);
+            ApplyBgm(pref.bgmOn,pref.musicVolume);
             highlight=new GameObject("Selected workstation outline").transform;
             for(int i=0;i<4;i++) world.Shape("Edge",PrimitiveType.Cube,new Vector3(i<2?0:(i==2?-.88f:.88f),0,i<2?(i==0?-.57f:.57f):0),new Vector3(i<2?1.8f:.035f,.024f,i<2?.035f:1.16f),new Color(.92f,.7f,.25f),highlight);
             RefreshVisuals(); MoveCamera(true);
@@ -46,13 +70,18 @@ namespace MeowKitchen
         void Update()
         {
             if(automated) return;
+            // U1：Esc 的优先级固定 —— 重开确认 → 平板（软件内先回桌面，桌面再关）→ 暂停菜单。
+            // 平板吃掉的那一次 Esc 不得再传给厨房，避免"关平板同时弹菜单"。
             if(Input.GetKeyDown(KeyCode.Escape)) {
-                if(confirmRestart) confirmRestart=false;
-                else if(reviewOpen) reviewOpen=false;
-                else if(started) menuOpen=!menuOpen;
-                SetCursor(started && !menuOpen && !reviewOpen);
+                bool consumed=tablet.Back();
+                if(!consumed) {
+                    if(confirmRestart) confirmRestart=false;
+                    else if(started) menuOpen=!menuOpen;
+                }
+                SetCursor(started && !menuOpen && !tablet.IsOpen);
             }
-            if(started && !menuOpen && Input.GetKeyDown(KeyCode.Tab)) { reviewOpen=!reviewOpen; if(reviewOpen && model.rated!=null) model.reviewRead=true; SetCursor(!reviewOpen); }
+            // U1：Tab 只开关平板；未实现「实际显示才清未读」前不清任何已读状态（那归 U2）。
+            if(started && !menuOpen && Input.GetKeyDown(KeyCode.Tab)) { tablet.Toggle(); SetCursor(!tablet.IsOpen); }
             if(Paused) { highlight.gameObject.SetActive(false); return; }
             bool pointer=Input.GetMouseButton(1);
             SetCursor(!pointer);
@@ -90,7 +119,7 @@ namespace MeowKitchen
                 }
                 if(!working) MovePlayer(dt);
             }
-            model.Tick(dt,false);
+            model.Tick(PauseGate.BusinessDelta(dt,Paused),false);
             int panStage=model.pan==null?0:Math.Min(4,(int)(model.bakeTime/settings.bakingStageSeconds));
             if(panStage>=2 && panStage!=lastPanStage) Sound(panStage>=3?warningClip:finishClip);
             lastPanStage=panStage;
@@ -178,8 +207,36 @@ namespace MeowKitchen
         {
             model.Reset(); foreach(var f in floorItems) if(f) Destroy(f.gameObject); floorItems.Clear();
             controller.enabled=false; world.cat.position=KitchenWorld.StartPosition; world.cat.rotation=Quaternion.identity; controller.enabled=true;
-            yaw=0; pitch=30; verticalSpeed=0; lastPanStage=0; started=true; menuOpen=reviewOpen=confirmRestart=false; blockHeldKey=true;
+            yaw=0; pitch=30; verticalSpeed=0; lastPanStage=0; started=true; menuOpen=confirmRestart=false; tablet.Close(); blockHeldKey=true;
             RefreshVisuals(true); MoveCamera(true); SetCursor(true);
+        }
+        /// <summary>
+        /// U1 / 冻结点③：店灯开关。只改主光强度与环境光，不改任何计时或规则；
+        /// 关灯后仍要能靠熟 / 焦的颜色与提示音辨认（`V12` 判，不在这里保证）。
+        /// </summary>
+        public void ApplyLights(bool on)
+        {
+            if(world!=null && world.sunLight!=null) world.sunLight.intensity=on?KitchenWorld.SunIntensityOn:KitchenWorld.SunIntensityOff;
+            var ambient=on?KitchenWorld.AmbientOn:KitchenWorld.AmbientOff;
+            RenderSettings.ambientLight=new Color(ambient,ambient*1.057f,ambient*1.028f);
+        }
+        /// <summary>
+        /// U1 / 冻结点③：环境音乐总线。开关只控制 bgmSource，关键 SFX（audioSource: 点击 / 完成 / 火情）不受影响。
+        /// 音量换算唯一口径 = percent / 100（误差 ≤0.0001）。
+        /// </summary>
+        public void ApplyBgm(bool on,int percent)
+        {
+            if(bgmSource==null) return;
+            bgmSource.volume=LocalSettings.VolumeFromPercent(percent);
+            if(on) { if(!bgmSource.isPlaying) bgmSource.Play(); }
+            else bgmSource.Stop();
+        }
+        public void SetLights(bool on) { pref.lightsOn=on; pref.Save(); ApplyLights(on); }
+        public void SetBgm(bool on) { pref.bgmOn=on; pref.Save(); ApplyBgm(on,pref.musicVolume); }
+        public bool SetMusicVolume(int percent)
+        {
+            if(!pref.SetMusicVolume(percent)) return false;
+            ApplyBgm(pref.bgmOn,pref.musicVolume); return true;
         }
         void SetCursor(bool locked) { Cursor.lockState=locked?CursorLockMode.Locked:CursorLockMode.None; Cursor.visible=!locked; }
         void OnApplicationFocus(bool focused) { if(!focused) SetCursor(false); }
