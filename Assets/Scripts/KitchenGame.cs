@@ -93,7 +93,12 @@ namespace MeowKitchen
             bool working=false;
             if(!pointer && !model.Pouring) {
                 if(down && !blockHeldKey) {
-                    if(focus!=null) {
+                    // M2-W1：水槽走独立的短按入口。StartWash 自己判断手里有没有东西、
+                    // 是否正在洗，所以这里只需要把这一次按键消费掉。
+                    if(focus!=null && focus.spot==Spot.DishSink) {
+                        if(model.StartWash()) Sound(clickClip);
+                        blockHeldKey=true;
+                    } else if(focus!=null) {
                         if(!model.CanHold(focus.spot)) { if(model.Press(focus.spot)) Sound(clickClip); blockHeldKey=true; }
                     } else if(floorFocus!=null) {
                         if(!model.CanWorkPlate(floorFocus.item)) {
@@ -176,11 +181,13 @@ namespace MeowKitchen
         public void RefreshVisuals(bool force=false)
         {
             string key=ItemKey(model.held)+"|"+model.PanStage+"|"+model.moneyOnTable+"|order:"+model.book.index+":"+model.served+":"+model.settled;
+            // M2-W1：洗碗演出也要进缓存键，否则烟雾在 2 秒里只画第一帧、散不去。
+            key+="|wash:"+(model.wash.Running?model.wash.Elapsed.ToString("0.00"):"-");
             foreach(var s in model.slots) key+="|"+s.Key+":"+ItemKey(s.Value);
             foreach(var f in floorItems) key+="|floor:"+ItemKey(f.item);
             if(!force && key==visualKey) return; visualKey=key;
             world.ShowOrder(model.book.Current);
-            Clear(world.viewRoot); Clear(world.heldAnchor); Clear(world.foodRoot);
+            Clear(world.viewRoot); Clear(world.heldAnchor); Clear(world.foodRoot); Clear(world.washRoot);
             foreach(var pair in model.slots) if(pair.Value!=null) world.ItemVisual(pair.Value,world.viewRoot,world.stations[pair.Key].position+Vector3.up*1.13f);
             foreach(var f in floorItems) { Clear(f.transform); world.ItemVisual(f.item,f.transform,Vector3.zero); f.name=f.item.Name; }
             if(model.held!=null) { var obj=world.ItemVisual(model.held,world.heldAnchor,Vector3.zero); obj.transform.localScale=Vector3.one*.8f; }
@@ -188,6 +195,19 @@ namespace MeowKitchen
                 Vector3 p=world.stations[Spot.Pan].position+Vector3.up*1.35f;
                 world.ItemVisual(model.pan,world.foodRoot,p);
                 if(model.IsFire) for(int i=0;i<7;i++) world.Shape("Fire placeholder",PrimitiveType.Sphere,p+new Vector3(Mathf.Sin(i*2)*.2f,.2f+i*.05f,Mathf.Cos(i*2)*.2f),new Vector3(.2f,.4f,.2f),i%2==0?new Color(1,.43f,.09f):new Color(1,.77f,.2f),world.foodRoot);
+            }
+            // M2-W1：洗碗的 2 秒烟雾。用一串逐渐升高的半透明球体表示，纯占位表现，
+            // 不给它碰撞体（Shape 默认 solid=false），所以永远不会挡住选中射线。
+            if(model.wash.Running) {
+                Vector3 sink=world.stations[Spot.DishSink].position+Vector3.up*1.2f;
+                int puffs=6;
+                for(int i=0;i<puffs;i++) {
+                    float rise=model.wash.Progress*(.55f+i*.06f);
+                    float sway=Mathf.Sin((model.wash.Elapsed*3.2f)+i*1.7f)*.06f;
+                    float fade=Mathf.Clamp01(model.wash.Progress*1.6f);
+                    world.Shape("Dish soap steam",PrimitiveType.Sphere,sink+new Vector3(sway,rise,.02f*i),
+                        Vector3.one*(.16f+fade*.12f),new Color(.92f,.95f,.96f,.55f),world.washRoot);
+                }
             }
             if(model.moneyOnTable>0) {
                 Vector3 p=world.stations[Spot.Delivery].position+Vector3.up*1.18f;

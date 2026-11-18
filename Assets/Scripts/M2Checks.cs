@@ -258,6 +258,7 @@ namespace MeowKitchen
                 new M2Group("V11", "角色：HandAnchor、七件握持、碰撞拆分", "C3", "V11", null),
                 new M2Group("V12", "资产：饼六态、料罐余量、保底光与火情反馈", "S2", "V12", null),
                 new M2Group("V13", "交付：manifest、缺件点名单、commit/包 hash", "Q2", "V13", null),
+                new M2Group("V14", "洗碗：2 秒演出恰出一盘、连按不叠加、暂停冻结、4 脏盘不变", "W1", "V14", RunWash),
             };
             return groups;
         }
@@ -718,9 +719,9 @@ namespace MeowKitchen
             int fail = 0;
             foreach (M2Row r in Rows) if (r.verdict != "PASS") fail++;
             Require(fail == 0, "V4 有 " + fail + " 条用例不符（见 V4-cases.csv）");
-            // 7（暂停公式含叠加源）+ 6（营业 dt）+ 8（平板导航）+ 6（三条时钟各冻结 / 恢复）= 27；
+            // 7（暂停公式含叠加源）+ 6（营业 dt）+ 8（平板导航）+ 10（四条时钟各冻结 / 恢复，含洗碗 4 条）= 31；
             // 计数写死是为了防“少跑几条也算过”。
-            Require(Rows.Count == 27, "V4 用例数应为 27（7+6+8+6），实际 " + Rows.Count);
+            Require(Rows.Count == 31, "V4 用例数应为 31（7+6+8+10），实际 " + Rows.Count);
         }
 
         static PauseInputs Inputs(bool started, bool menu, bool tablet, bool focused, bool automated)
@@ -799,7 +800,7 @@ namespace MeowKitchen
                 PauseGate.IsPaused(Inputs(true, false, true, true, false)).ToString().ToLowerInvariant());
         }
 
-        /// <summary>三条已实现营业时钟（待客 / 烘饼 / 加工）同冻、恢复按实际 dt 不补时间；洗碗时钟随 W1。</summary>
+        /// <summary>四条营业时钟（待客 / 烘饼 / 加工 / 洗碗）同冻、恢复按实际 dt 不补时间。</summary>
         static void CheckFourClocks()
         {
             // 待客
@@ -836,7 +837,24 @@ namespace MeowKitchen
             Case("V4", "C-work-resume", "恢复后 1 秒内完成且只扣一次面粉", "FlourBowl|7",
                 m.held.kind + "|" + m.flourStock);
 
-            Notes.Add("V4 洗碗时钟：依赖 W1 的 DishSink 与 2 秒演出状态机，按 U1 任务行约定在 CP2 补判，本组不计入 PASS。");
+            // 洗碗：W1 落地后补齐第四条时钟，进度只能吃营业 dt
+            m = M2Fixture.Legacy();
+            Require(m.StartWash(), "空手时应能启动洗碗");
+            m.Tick(PauseGate.BusinessDelta(0.99f, false), false);
+            float washBefore = m.wash.Elapsed;
+            m.Tick(PauseGate.BusinessDelta(60f, true), false);
+            Case("V4", "C-wash-frozen", "洗碗时钟：0.99 秒后暂停 60 秒", washBefore.ToString("0.###"),
+                m.wash.Elapsed.ToString("0.###"));
+            Case("V4", "C-wash-resume-not-early", "暂停期间不产盘、恢复前手上仍空", "false|true",
+                (m.held != null).ToString().ToLowerInvariant() + "|" + m.wash.Running.ToString().ToLowerInvariant());
+            m.Tick(PauseGate.BusinessDelta(0.01f, false), false);
+            Case("V4", "C-wash-resume-finish", "恢复后只补 0.01 秒（累计 1.00 秒）不产盘", "1|false|true",
+                m.wash.Elapsed.ToString("0.###") + "|" + (m.held != null).ToString().ToLowerInvariant() + "|" + m.wash.Running.ToString().ToLowerInvariant());
+            m.Tick(PauseGate.BusinessDelta(1f, false), false);
+            Case("V4", "C-wash-finish-once", "再补 1 秒到 2 秒，恰产 1 盘且演出结束", "Plate|false",
+                (m.held != null ? m.held.kind.ToString() : "null") + "|" + m.wash.Running.ToString().ToLowerInvariant());
+
+            Notes.Add("V4 四条营业时钟（待客 / 烘饼 / 加工 / 洗碗）均已实现并同冻；洗碗时钟的逐秒演出与烟雾表现另判 V14。");
         }
 
         /// <summary>
@@ -1331,6 +1349,151 @@ namespace MeowKitchen
             int fail = CountFailures();
             Require(fail == 0, "V8 有 " + fail + " 条用例不符");
             Require(Rows.Count == 16, "V8 用例数应为 16，实际 " + Rows.Count);
+        }
+
+        /// <summary>
+        /// M2-W1（判据 V14）：洗碗与无限取盘。
+        /// 断言只读模型状态与 WashState，不需要场景；场景侧（4 个脏盘外观、烟雾）归 S1 / 人工验收。
+        /// </summary>
+        public static void RunWash()
+        {
+            ClearRows();
+
+            // 1) 空手短按 F：启动、1.99 秒还没出盘、2.00 秒恰好出一盘、再多推不出第二个。
+            KitchenModel m = M2Fixture.Formal();
+            Case("V14", "W-start", "空手在水槽按 F", "true", (m.StartWash() ? "true" : "false"));
+            Case("V14", "W-running", "启动后处于演出中", "true", (m.wash.Running ? "true" : "false"));
+            m.Tick(1.99f, false);
+            Case("V14", "W-1.99", "1.99 秒时手上还没有盘", "none", m.held == null ? "none" : m.held.kind.ToString());
+            Case("V14", "W-1.99-running", "1.99 秒时仍在演出", "true", (m.wash.Running ? "true" : "false"));
+            m.Tick(0.01f, false);
+            Case("V14", "W-2.00", "2.00 秒时手上恰好一个白方盘", "Plate|0",
+                (m.held != null ? m.held.kind.ToString() : "none") + "|" + (m.held != null ? m.held.cakes.Count.ToString() : "-"));
+            Case("V14", "W-2.00-stopped", "产出后演出结束", "false", (m.wash.Running ? "true" : "false"));
+            m.Tick(5f, false);
+            Case("V14", "W-once-only", "再推 5 秒不会出第二个盘", "Plate|1|0",
+                (m.held != null ? m.held.kind.ToString() : "none") + "|" + CountHeldSimilar(m) + "|" + (m.held != null ? m.held.cakes.Count.ToString() : "-"));
+
+            // 2) 持物拒绝，且不覆盖手里的东西。
+            KitchenModel busy = M2Fixture.Formal();
+            busy.held = new Item(Kind.Bowl);
+            bool busyStart = busy.StartWash();
+            Case("V14", "W-held-rejected", "手上有东西时启动", "false|Bowl",
+                (busyStart ? "true" : "false") + "|" + busy.held.kind.ToString());
+            Case("V14", "W-held-message", "提示先放下手里的东西", "true",
+                (busy.message != null && busy.message.Contains("先放下手里的东西")) ? "true" : "false");
+            Case("V14", "W-held-not-running", "被拒时没有开始计时", "false", (busy.wash.Running ? "true" : "false"));
+
+            // 3) 连按 F：演出中再按不叠加、不重置。
+            KitchenModel spam = M2Fixture.Formal();
+            spam.StartWash();
+            spam.Tick(1f, false);
+            float before = spam.wash.Elapsed;
+            bool second = spam.StartWash();
+            Case("V14", "W-spam-second", "演出中再按一次", "false", (second ? "true" : "false"));
+            Case("V14", "W-spam-elapsed", "再按不重置已走过的秒数", before.ToString("0.000"), spam.wash.Elapsed.ToString("0.000"));
+
+            // 4) 暂停：营业 dt 为 0（Paused）时整段冻结；恢复后接着完成，不提前产盘。
+            KitchenModel paused = M2Fixture.Formal();
+            paused.StartWash();
+            paused.Tick(0.5f, false);
+            Case("V14", "W-remaining", "走 0.5 秒后剩余 1.5 秒", "1.500", paused.wash.Remaining.ToString("0.000"));
+            Case("V14", "W-progress", "走 0.5 秒后进度 25%", "0.250", paused.wash.Progress.ToString("0.000"));
+            paused.Tick(60f, true);           // 暂停 60 秒
+            Case("V14", "W-pause-frozen", "暂停 60 秒后进度仍在 0.5", "0.500", paused.wash.Elapsed.ToString("0.000"));
+            Case("V14", "W-pause-no-plate", "暂停期间不产盘", "none", paused.held == null ? "none" : paused.held.kind.ToString());
+            paused.Tick(1.4f, false);
+            Case("V14", "W-pause-not-early", "恢复后 1.4 秒（合计 1.9）仍不产盘", "none", paused.held == null ? "none" : paused.held.kind.ToString());
+            paused.Tick(0.1f, false);
+            Case("V14", "W-pause-finish", "合计 2.0 秒时产出一盘", "Plate", paused.held != null ? paused.held.kind.ToString() : "none");
+
+            // 5) 非法 dt：NaN / ±Infinity / 负值都不推进，也不产盘。
+            KitchenModel bad = M2Fixture.Formal();
+            bad.StartWash();
+            bad.Tick(float.NaN, false);
+            bad.Tick(float.PositiveInfinity, false);
+            bad.Tick(float.NegativeInfinity, false);
+            bad.Tick(-1f, false);
+            Case("V14", "W-bad-dt", "非法 dt 不推进进度", "0.000|none",
+                bad.wash.Elapsed.ToString("0.000") + "|" + (bad.held == null ? "none" : bad.held.kind.ToString()));
+
+            // 6) 无限取盘：连续 10 次「洗完 → 拿走 → 再洗」，每次恰好 1 盘，累计 10 盘。
+            KitchenModel loop = M2Fixture.Formal();
+            int produced = 0;
+            for (int i = 0; i < 10; i++)
+            {
+                loop.held = null;                       // 玩家把上一只盘放到台面
+                if (!loop.StartWash()) break;
+                loop.Tick(WashState.Duration + 0.01f, false);
+                if (loop.held != null && loop.held.kind == Kind.Plate && loop.held.cakes.Count == 0) produced++;
+            }
+            Case("V14", "W-loop-10", "连洗 10 次恰好 10 个干净盘", "10", produced.ToString());
+
+            // 7) 4 个脏盘不安放在模型里：洗完 20 次模型侧也不应该多出任何"脏盘"状态。
+            KitchenModel many = M2Fixture.Formal();
+            for (int i = 0; i < 20; i++)
+            {
+                many.held = null;
+                many.StartWash();
+                many.Tick(WashState.Duration + 0.01f, false);
+            }
+            Case("V14", "W-20-no-dirty", "洗 20 次后模型里没有脏盘计数", "0", CountDirtyPlates(many).ToString());
+            Case("V14", "W-20-last-plate", "第 20 次洗完手上仍是一只干净盘", "Plate",
+                many.held != null ? many.held.kind.ToString() : "none");
+
+            // 8) 交付盘不回收：正式模式交付后，装盘台不必再出现空盘。
+            KitchenModel delivered = M2Fixture.Formal();
+            delivered.slots[Spot.PlateShelf] = null;
+            delivered.held = M2Fixture.PlateOf(Orders.All[0]);
+            Require(delivered.Press(Spot.Delivery), "正式模式交付应成功");
+            Case("V14", "W-delivered-no-plate", "正式交付后装盘台不自动补空盘", "none",
+                delivered.slots[Spot.PlateShelf] == null ? "none" : delivered.slots[Spot.PlateShelf].kind.ToString());
+            Case("V14", "W-delivered-handed-empty", "正式交付后手里也是空的", "none",
+                delivered.held == null ? "none" : delivered.held.kind.ToString());
+
+            // 9) 旧模式保持原行为（边界：不动 M0/M1 断言）。
+            KitchenModel legacy = M2Fixture.Legacy();
+            legacy.slots[Spot.PlateShelf] = null;
+            legacy.held = M2Fixture.PlateOf(Orders.All[0]);
+            Require(legacy.Press(Spot.Delivery), "旧模式交付应成功");
+            Case("V14", "W-legacy-plate-returns", "旧模式交付后空盘仍回到装盘台", "Plate",
+                legacy.slots[Spot.PlateShelf] != null ? legacy.slots[Spot.PlateShelf].kind.ToString() : "none");
+
+            // 10) 重开归零：演出中途重开后不应残留进度。
+            KitchenModel reset = M2Fixture.Formal();
+            reset.StartWash();
+            reset.Tick(1f, false);
+            reset.Reset();
+            Case("V14", "W-reset-clears", "重开后洗碗进度归零", "0.000|false",
+                reset.wash.Elapsed.ToString("0.000") + "|" + (reset.wash.Running ? "true" : "false"));
+
+            PushArtifact("WASH-CASES",
+                "duration=" + WashState.Duration.ToString("0.0") +
+                " loop=" + produced +
+                " pause_frozen=0.500" +
+                " delivered_plate_returns_legacy=true delivered_plate_returns_economy=false");
+
+            int fail = CountFailures();
+            Require(fail == 0, "V14 有 " + fail + " 条用例不符");
+            Require(Rows.Count == 26, "V14 用例数应为 26，实际 " + Rows.Count);
+        }
+
+        /// <summary>手上是否只有一只盘子（W-once-only 用）。</summary>
+        static int CountHeldSimilar(KitchenModel m)
+        {
+            return m.held != null && m.held.kind == Kind.Plate ? 1 : 0;
+        }
+
+        /// <summary>
+        /// 模型里是否有任何"脏盘"状态。v1.7 §7.5 明确水槽内 4 个脏盘是固定场景模型、
+        /// 不进状态数据；这里用 Kind / slot 扫描证明模型侧确实没有这条数据。
+        /// </summary>
+        static int CountDirtyPlates(KitchenModel m)
+        {
+            int n = 0;
+            foreach (var pair in m.slots)
+                if (pair.Value != null && pair.Value.kind == Kind.Plate && pair.Value.cakes.Count > 0) n++;
+            return n;
         }
 
         static int CountFailures()

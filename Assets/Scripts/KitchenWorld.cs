@@ -21,6 +21,8 @@ namespace MeowKitchen
         public readonly Dictionary<Spot, StationTarget> stations = new Dictionary<Spot, StationTarget>();
         readonly Dictionary<string, Material> materials = new Dictionary<string, Material>();
         public Transform cat, heldAnchor, viewRoot, foodRoot, customerRoot;
+        /// <summary>M2-W1：洗碗烟雾的父节点；演出结束整段清掉，不留在场景里。</summary>
+        public Transform washRoot;
         /// <summary>玩家猫用的模型预制体（由 BiscuitCatBuilder 烘焙到 Resources 下）。缺失时退回占位猫。</summary>
         public const string CatPrefabPath = "Cat/BiscuitCat";
         public GameObject catVisual;
@@ -159,6 +161,8 @@ namespace MeowKitchen
             cameraView.backgroundColor=new Color(.79f,.84f,.79f); cameraView.clearFlags=CameraClearFlags.SolidColor;
             cameraView.gameObject.AddComponent<AudioListener>();
             viewRoot=new GameObject("Runtime item visuals").transform; foodRoot=new GameObject("Runtime pan content").transform;
+            // M2-W1：洗碗烟雾单独挂一个 root，整段演出结束后只需清这一个节点。
+            washRoot=new GameObject("Runtime wash effect").transform;
         }
         void Counter(Spot s,string title,Vector3 pos,Color color,float width=1.65f,float yaw=0)
         {

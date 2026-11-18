@@ -410,6 +410,12 @@ namespace MeowKitchen
         int roundCount;
 
         /// <summary>
+        /// M2-W1：洗碗演出状态（进行中 + 剩余营业秒）。水槽内的 4 个脏盘是固定场景摆设，
+        /// 不进这里，所以洗多少次都不会改变它们。产出白盘仍由本模型负责，保持单一真源。
+        /// </summary>
+        public readonly WashState wash = new WashState();
+
+        /// <summary>
         /// M1 兼容：旧 HUD / 旧烟测读写的「最新一条评价已读」。
         /// 写入 true 等价于把最新一条标已读；写入 false 不清任何东西（清空只走 Reset）。
         /// </summary>
@@ -483,6 +489,8 @@ namespace MeowKitchen
             reviews.Reset("R" + roundCount);
             // M2-E1：箱子 / 解锁 / 事件计数一起回初始；回合 ID 与评价共用，便于对账。
             commerce.Reset("R" + roundCount);
+            // M2-W1：洗碗演出也必须归零，否则重开后残留的 2 秒会计进新一局。
+            wash.Reset();
             rated = null;
             book.Reset();
             message = OrderLine();
@@ -609,6 +617,26 @@ namespace MeowKitchen
             if (paused) return;
             if (!served) waitingTime += dt;
             if (pan != null) { bakeTime += dt; pan.burnt = bakeTime >= config.bakingStageSeconds * 3; }
+            // M2-W1（边界③）：洗碗演出同样吃「营业 dt」——暂停时 dt 已经是 0，整段演出跟着冻结，
+            // 恢复后从原处接着走，既不会提前产盘，也不会重复产盘。
+            if (wash.Tick(dt)) {
+                held = new Item(Kind.Plate);
+                message = "盘子在手里了；再按一次 F 还能洗一个。";
+            }
+        }
+
+        /// <summary>
+        /// M2-W1：水槽短按 F 的入口。写成独立方法而不是塞进 CanHold / Press，
+        /// 因为 Water 已经占了长按、Filling2 已经占了短按，混进去会把两套语义搅在一起。
+        /// 返回 true 表示这一次按键被水槽消费（成功启动或给出提示）。
+        /// </summary>
+        public bool StartWash()
+        {
+            if (held != null) { message = "先放下手里的东西再洗碗。"; return false; }
+            if (wash.Running) { message = "水还在响，等盘洗完再按。"; return false; }
+            if (!wash.Start()) return false;
+            message = "洗碗中；两秒后盘子会出现在手里。";
+            return true;
         }
         public Item At(Spot s) => slots[s];
         bool IsHeld(Kind k) => held != null && held.kind == k;
@@ -761,7 +789,11 @@ namespace MeowKitchen
                 rated = order;
                 served = true; moneyOnTable = order.price; held.cakes.Clear();
                 Item emptyPlate = held; held = null;
-                if (!ReturnItem(emptyPlate, Spot.PlateShelf)) held = emptyPlate;
+                // M2-W1（边界④）：正式模式交付后空盘不自动回出餐口，盘随餐走掉；
+                // 想再要盘子必须到水槽洗（2 秒演出）。旧模式保持原行为，不动 M0/M1 断言。
+                if (!economy) {
+                    if (!ReturnItem(emptyPlate, Spot.PlateShelf)) held = emptyPlate;
+                }
                 message = order.customer + "：" + order.takeLine + "　空手按 F 收钱。"; return true;
             }
             if (s == Spot.Trash) {
@@ -902,8 +934,14 @@ namespace MeowKitchen
             if (s == Spot.Pan) return pan == null ? IsHeld(Kind.Batter) ? "F · 倒入面糊" : "拿搅拌好的面糊来烘饼" : IsFire ? "拿灭火器 · 按住 F 灭火" : bakeTime >= 2 * config.bakingStageSeconds ? "空手 F · 把饼拿在手上" : "正在自动烘饼，可先加工" + Ingredients.Of(Ingredient.Potato).name;
             if (s == Spot.Delivery) return settled ? book.Done ? "订单已完成" : "空手 F · 招呼下一位客人" : served ? "空手 F · 收起 " + moneyOnTable + " 小鱼干" : "F · 交付方盘内的一份成品";
             if (s == Spot.Trash) return "F · 丢弃手里的材料／食物";
+            // M2-W1：水槽提示要能反映三种状态，玩家才知道「按了没反应」是为什么。
+            if (s == Spot.DishSink) {
+                if (wash.Running) return "洗碗中 · 还剩 " + wash.Remaining.ToString("0.0") + " 秒";
+                if (held != null) return "先放下手里的东西再洗碗";
+                return "空手 F · 洗一个干净方盘（2 秒）";
+            }
             IngredientDef shelfHint;
-            if (Ingredients.TryFromShelf(s, out shelfHint)) return "空手 F · 拿" + Ingredients.RawName(shelfHint.id);
+            if (economy ? Ingredients.TryFromFormalShelf(s, out shelfHint) : Ingredients.TryFromShelf(s, out shelfHint)) return "空手 F · 拿" + Ingredients.RawName(shelfHint.id);
             Item slot = At(s);
             if (IsHeld(Kind.Plate) && IsCake(slot)) return "F · 把饼装上手持方盘";
             if (slot != null && (slot.kind == Kind.OpenCake || slot.kind == Kind.Plate)) return ItemHint(slot);

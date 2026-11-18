@@ -110,6 +110,7 @@ public static class Milestone2Build
         if (group == "V6") { WriteUnlockArtifacts(dir); return; }
         if (group == "V7") { WriteSupplyArtifacts(dir); return; }
         if (group == "V8") { WriteEconomyArtifacts(dir); return; }
+        if (group == "V14") { WriteWashArtifacts(dir); return; }
         if (group != "V1") return;
         File.WriteAllText(Path.Combine(dir, "comments.txt"),
             "V1 评论拼装（主句 焦 > 错 > 等 > 好；复合失误只追加事实句）\n" + string.Join("\n", M2Checks.Notes.ToArray()),
@@ -275,6 +276,43 @@ public static class Milestone2Build
         bad.AppendLine();
         bad.AppendLine("case-detail," + Artifact("INSUFFICIENT-BALANCE"));
         File.WriteAllText(Path.Combine(dir, "insufficient-balance.csv"), bad.ToString(), new UTF8Encoding(false));
+    }
+
+    /// <summary>
+    /// W1 / V14：洗碗演出的取证。
+    /// wash.mp4 必须由真人操作录制，脚本不得合成，所以这里只落可判的数据与待录说明。
+    /// </summary>
+    static void WriteWashArtifacts(string dir)
+    {
+        var wash = new StringBuilder();
+        wash.AppendLine("# V14 洗碗与无限取盘（W1）");
+        wash.AppendLine("冻结口径：2 秒（WashState.Duration）整段演出；演出中再按 F 不叠加、不重置；结束瞬间恰好产出 1 个干净白方盘。");
+        wash.AppendLine("暂停：洗碗吃营业 dt，平板 / 菜单 / 失焦期间 dt = 0，故倒计时与烟雾一起冻结，恢复后接着走完。");
+        wash.AppendLine("脏盘：水槽内 4 个脏盘是固定场景摆设，不进入模型状态，洗多少次都不变（外观由 S1 的 dirty-plates.png 取证）。");
+        wash.AppendLine("交付盘：正式模式交付后空盘不自动回出餐口；旧模式保持原行为（M0/M1 断言不动）。");
+        wash.AppendLine();
+        wash.AppendLine("summary," + Artifact("WASH-CASES"));
+        File.WriteAllText(Path.Combine(dir, "wash-cases.csv"), wash.ToString(), new UTF8Encoding(false));
+
+        var pause = new StringBuilder();
+        pause.AppendLine("# V14 暂停口径（与 V4 的洗碗时钟同源）");
+        pause.AppendLine("case,expect,note");
+        pause.AppendLine("W-pause-frozen,0.500,演出 0.5 秒后暂停 60 秒，进度不动");
+        pause.AppendLine("W-pause-no-plate,none,暂停期间不产盘");
+        pause.AppendLine("W-pause-not-early,none,恢复后 1.4 秒（合计 1.9）仍不产盘");
+        pause.AppendLine("W-pause-finish,Plate,合计 2.0 秒恰好产出一盘");
+        pause.AppendLine("W-bad-dt,0.000 / none,NaN、±Infinity、负值都不推进");
+        File.WriteAllText(Path.Combine(dir, "wash-pause.csv"), pause.ToString(), new UTF8Encoding(false));
+
+        var todo = new StringBuilder();
+        todo.AppendLine("# 待录：wash.mp4");
+        todo.AppendLine("必须由真人键鼠录制，禁止脚本合成。录制内容：");
+        todo.AppendLine("1. 空手走到洗碗池，短按 F，看到 2 秒烟雾遮挡，散开时手上出现一个干净白方盘；");
+        todo.AppendLine("2. 手里拿着碗再按 F，出现提示「先放下手里的东西再洗碗」，碗没被覆盖；");
+        todo.AppendLine("3. 连续按 F 10 次（间隔小于 2 秒），确认没有任何一次叠加出第二个盘；");
+        todo.AppendLine("4. 洗 20 次后对水槽拍一张特写，确认 4 个脏盘数量 / 外观 / 位置完全没变；");
+        todo.AppendLine("5. 演出进行中按 Tab 打开平板、停留 60 秒再关掉，确认烟雾与倒计时都冻住、关掉后接着洗完。");
+        File.WriteAllText(Path.Combine(dir, "wash-todo.txt"), todo.ToString(), new UTF8Encoding(false));
     }
 
     /// <summary>取 M2Checks.Artifacts 里某个 tag 的内容；缺失时回一句可判的说明，不伪造数值。</summary>
