@@ -429,6 +429,12 @@ namespace MeowKitchen
         public string AverageStarsText { get { return reviews.AverageStarsText; } }
         /// <summary>M2-B2：唯一写已读入口；不存在或已读返回 false 且不动其他条目。</summary>
         public bool MarkReviewRead(string reviewId) { return reviews.MarkRead(reviewId); }
+        /// <summary>
+        /// M2-U2（V3）：平板评价页「真正画出来才算已读」的唯一入口。
+        /// <paramref name="visibleCount"/> 是这一帧实际绘制出来的条数，从最新往前数。
+        /// 打开桌面、打开别的软件、反复绘制都不应该调用它来清未读。
+        /// </summary>
+        public int MarkReadUpTo(int visibleCount) { return reviews.MarkReadUpTo(visibleCount); }
         /// <summary>D2c：刚交付那单的订单。收钱后 book 会前进到下一单，评价页必须读它而不是 book.Current。</summary>
         public OrderDef rated;
         public string message, review = "";
@@ -492,6 +498,7 @@ namespace MeowKitchen
             // M2-W1：洗碗演出也必须归零，否则重开后残留的 2 秒会计进新一局。
             wash.Reset();
             rated = null;
+            ranking = 0;
             book.Reset();
             message = OrderLine();
         }
@@ -612,6 +619,12 @@ namespace MeowKitchen
         public bool Finished => served && moneyOnTable == 0;
         /// <summary>三张订单都交付并收完钱。</summary>
         public bool AllOrdersDone => book.Done && moneyOnTable == 0;
+        /// <summary>
+        /// M2-U2（V9 / 冻结点⑤）：本机固定排行名次。第三单<b>交付的瞬间</b>就记 999，
+        /// 不等末款收齐；0 表示还没上榜。重开清零。不联网、不比价。
+        /// </summary>
+        public const int TopRankingPosition = 999;
+        public int ranking;
         public void Tick(float dt, bool paused)
         {
             if (paused) return;
@@ -787,6 +800,8 @@ namespace MeowKitchen
                 // D2c：评价留在「刚交付的这单」上。收钱后 book 会前进到下一单，
                 // 评价页若读 book.Current 就会把下一位顾客的名字挂到这一单的评语上。
                 rated = order;
+                // M2-U2（V9）：第三单交付的瞬间就上榜，不等末款到手；重开由 Reset 清零。
+                if (book.index == book.orders.Length - 1) ranking = TopRankingPosition;
                 served = true; moneyOnTable = order.price; held.cakes.Clear();
                 Item emptyPlate = held; held = null;
                 // M2-W1（边界④）：正式模式交付后空盘不自动回出餐口，盘随餐走掉；
@@ -803,6 +818,14 @@ namespace MeowKitchen
                 if (IsHeld(Kind.FlourBowl) || IsHeld(Kind.WetBowl) || IsHeld(Kind.Batter)) { held.kind = Kind.Bowl; held.progress = 0; held.task = null; }
                 else held = null;
                 message = "已经丢弃；消耗的原料不会退回。"; return true;
+            }
+            if (s == Spot.SupplyWindow) {
+                // M2-U2：补货窗只做「对箱按 F 收货」这一个动作，不承担下单（下单在平板）。
+                if (!economy) { message = "旧试作模式没有订货箱。"; return false; }
+                if (!commerce.BoxWaiting) { message = "现在没有待收的箱子；订货要先在平板的「订货」里下单。"; return false; }
+                string why;
+                if (!commerce.TryReceiveBox(out why)) { message = why; return false; }
+                message = "这一车原料已经上架了，箱子收走。"; return true;
             }
             Item slot = At(s);
             if (slot != null && slot.kind == Kind.Plate && IsCake(held)) return PutInPlate(slot);
@@ -934,6 +957,8 @@ namespace MeowKitchen
             if (s == Spot.Pan) return pan == null ? IsHeld(Kind.Batter) ? "F · 倒入面糊" : "拿搅拌好的面糊来烘饼" : IsFire ? "拿灭火器 · 按住 F 灭火" : bakeTime >= 2 * config.bakingStageSeconds ? "空手 F · 把饼拿在手上" : "正在自动烘饼，可先加工" + Ingredients.Of(Ingredient.Potato).name;
             if (s == Spot.Delivery) return settled ? book.Done ? "订单已完成" : "空手 F · 招呼下一位客人" : served ? "空手 F · 收起 " + moneyOnTable + " 小鱼干" : "F · 交付方盘内的一份成品";
             if (s == Spot.Trash) return "F · 丢弃手里的材料／食物";
+            // M2-U2：补货窗的提示分「有箱 / 没箱」两态，没箱时直接指向平板下单。
+            if (s == Spot.SupplyWindow) return commerce.BoxWaiting ? "空手 F · 收取订货箱（" + commerce.Box.TotalLines + " 种原料）" : "现在没有待收的箱子；在平板「订货」里下单";
             // M2-W1：水槽提示要能反映三种状态，玩家才知道「按了没反应」是为什么。
             if (s == Spot.DishSink) {
                 if (wash.Running) return "洗碗中 · 还剩 " + wash.Remaining.ToString("0.0") + " 秒";

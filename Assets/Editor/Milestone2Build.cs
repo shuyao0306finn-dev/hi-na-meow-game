@@ -105,11 +105,14 @@ public static class Milestone2Build
     static void WriteGroupArtifacts(string dir, string group)
     {
         if (group == "V2") { WriteReviewArtifacts(dir); return; }
+        if (group == "V3") { WriteUnreadArtifacts(dir); return; }
         if (group == "V4") { WritePauseArtifacts(dir); return; }
         if (group == "V5") { WriteSettingsArtifacts(dir); return; }
         if (group == "V6") { WriteUnlockArtifacts(dir); return; }
         if (group == "V7") { WriteSupplyArtifacts(dir); return; }
         if (group == "V8") { WriteEconomyArtifacts(dir); return; }
+        if (group == "V9") { WriteRankingArtifacts(dir); return; }
+        if (group == "V10") { WriteLayoutArtifacts(dir); return; }
         if (group == "V14") { WriteWashArtifacts(dir); return; }
         if (group != "V1") return;
         File.WriteAllText(Path.Combine(dir, "comments.txt"),
@@ -313,6 +316,86 @@ public static class Milestone2Build
         todo.AppendLine("4. 洗 20 次后对水槽拍一张特写，确认 4 个脏盘数量 / 外观 / 位置完全没变；");
         todo.AppendLine("5. 演出进行中按 Tab 打开平板、停留 60 秒再关掉，确认烟雾与倒计时都冻住、关掉后接着洗完。");
         File.WriteAllText(Path.Combine(dir, "wash-todo.txt"), todo.ToString(), new UTF8Encoding(false));
+    }
+
+    /// <summary>
+    /// U2 / V3：未读清除的取证。口径是「画出来几条清几条」，不是「打开评价页就全清」。
+    /// unread.mp4 必须真人录制，这里只落可判的数据与待录说明。
+    /// </summary>
+    static void WriteUnreadArtifacts(string dir)
+    {
+        var events = new StringBuilder();
+        events.AppendLine("# V3 未读事件（U2，可见性收口）");
+        events.AppendLine("入口：KitchenModel.MarkReadUpTo(visibleCount) —— drawn 就是这一帧真正画出来的条数。");
+        events.AppendLine("打开平板桌面 / 切到设置或订货 / 反复绘制已读条目，都不得清任何未读。");
+        events.AppendLine("两层红点共用条件 HasUnreadReviews（任一未读即亮），新交付默认未读所以红点会重新亮。");
+        events.AppendLine();
+        events.AppendLine("summary," + Artifact("UNREAD-EVENTS"));
+        File.WriteAllText(Path.Combine(dir, "unread-events.csv"), events.ToString(), new UTF8Encoding(false));
+
+        var todo = new StringBuilder();
+        todo.AppendLine("# 待录：unread.mp4");
+        todo.AppendLine("必须由真人键鼠录制，禁止脚本合成。录制内容：");
+        todo.AppendLine("1. 交付第一单后右上出现「Tab · 新评价」红点，打开平板但停在桌面，确认红点仍在；");
+        todo.AppendLine("2. 切到「上新」「订货」再回来，确认红点仍在（其他软件不清未读）；");
+        todo.AppendLine("3. 进「评价」页，看到第一条时红点消失；再交付第二单，红点重新亮；");
+        todo.AppendLine("4. 进评价页看到第二条，红点再次消失，未读数归 0。");
+        File.WriteAllText(Path.Combine(dir, "unread-todo.txt"), todo.ToString(), new UTF8Encoding(false));
+    }
+
+    /// <summary>
+    /// U2 / V9：排名与终局两态。reset-and-ranking.csv 与 Q2 的 end-state.png 同源，
+    /// 这里先落数据层（交付瞬间 999、两态重开、无下一天）。
+    /// </summary>
+    static void WriteRankingArtifacts(string dir)
+    {
+        var sb = new StringBuilder();
+        sb.AppendLine("# V9 排名与终局两态（U2）");
+        sb.AppendLine("规则：第三单交付的瞬间就记第 999 名，不等末款；排名只存本机，不联网比对。");
+        sb.AppendLine("AllOrdersDone 只在末款收进钱箱后为真；两态（交付未收 / 已收）各重开一次都回到初始。");
+        sb.AppendLine("重开保留音量设置与已保存照片，清空订单 / 余额 / 解锁 / 评价 / 排名。");
+        sb.AppendLine();
+        sb.AppendLine("summary," + Artifact("RANKING"));
+        File.WriteAllText(Path.Combine(dir, "reset-and-ranking.csv"), sb.ToString(), new UTF8Encoding(false));
+
+        var todo = new StringBuilder();
+        todo.AppendLine("# 待截：end-state.png");
+        todo.AppendLine("1. 第三单交付后（手里空、桌上有待收款）截一张平板「排行」页，显示「本次排名 第 999 名」；");
+        todo.AppendLine("2. 收完末款后再截一张，确认排名仍是 999、没有下一天入口。");
+        File.WriteAllText(Path.Combine(dir, "end-state-todo.txt"), todo.ToString(), new UTF8Encoding(false));
+    }
+
+    /// <summary>
+    /// U2 / V10：平板布局的两分辨率与空态 / 灰态。截图必须真人按 F12 或系统截图，
+    /// 这里落的是布局表算出的可判数值。
+    /// </summary>
+    static void WriteLayoutArtifacts(string dir)
+    {
+        var layout = new StringBuilder();
+        layout.AppendLine("# V10 平板布局（U2 / A1b）");
+        layout.AppendLine("设计基准 1440×900；缩放取 min(w/1440, h/900)，余量居中。");
+        layout.AppendLine("Shell=" + TabletLayout.Shell + "  AppCard=" + TabletLayout.AppCard + "  Back=" + TabletLayout.BackButton);
+        layout.AppendLine();
+        layout.AppendLine("resolution,scale,offsetX,offsetY,shellFits");
+        float[] widths = { 1280f, 1920f, 1440f };
+        float[] heights = { 720f, 1080f, 900f };
+        for (int i = 0; i < widths.Length; i++)
+        {
+            layout.AppendLine(Join(widths[i].ToString("0") + "x" + heights[i].ToString("0"),
+                TabletLayout.Scale(widths[i], heights[i]).ToString("0.0000"),
+                TabletLayout.OffsetX(widths[i], heights[i]).ToString("0.0"),
+                TabletLayout.OffsetY(widths[i], heights[i]).ToString("0.0"),
+                TabletLayout.FitsOnScreen(TabletLayout.Shell, widths[i], heights[i]).ToString().ToLowerInvariant()));
+        }
+        File.WriteAllText(Path.Combine(dir, "layout.csv"), layout.ToString(), new UTF8Encoding(false));
+
+        var todo = new StringBuilder();
+        todo.AppendLine("# 待截：平板四态（V10）");
+        todo.AppendLine("1. 1280×720 与 1920×1080 各截桌面 + 五个软件，确认没有裁切或遮挡；");
+        todo.AppendLine("2. 空态：无评价 / 空购物车 / 无待收箱各一张；");
+        todo.AppendLine("3. 已购灰态：五项全部学会后截「上新」页，确认勾 +「已购买」+ 按钮置灰（unlock-states.png）；");
+        todo.AppendLine("4. 未读态：有 1 条未读时截桌面与评价页各一张。");
+        File.WriteAllText(Path.Combine(dir, "layout-todo.txt"), todo.ToString(), new UTF8Encoding(false));
     }
 
     /// <summary>取 M2Checks.Artifacts 里某个 tag 的内容；缺失时回一句可判的说明，不伪造数值。</summary>

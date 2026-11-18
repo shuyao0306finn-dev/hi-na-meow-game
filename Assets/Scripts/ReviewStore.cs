@@ -221,6 +221,24 @@ namespace MeowKitchen
             return true;
         }
 
+        /// <summary>
+        /// M2-U2（V3）：可见即已读。界面画出了几条，就把最新的那几条标为已读——
+        /// 「可见」由调用方按实际绘制行数决定（平板评价页只画得下 N 行就传 N），
+        /// 这样「打开桌面 / 打开别的软件」都不会误清未读。返回本次新标为已读的条数。
+        /// </summary>
+        public int MarkReadUpTo(int visibleCount)
+        {
+            if (visibleCount <= 0) return 0;
+            int marked = 0;
+            int seen = 0;
+            for (int i = entries.Count - 1; i >= 0 && seen < visibleCount; i--, seen++) {
+                if (entries[i].isRead) continue;
+                entries[i].isRead = true;
+                marked++;
+            }
+            return marked;
+        }
+
         public double AverageStars
         {
             get

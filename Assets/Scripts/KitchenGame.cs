@@ -9,11 +9,20 @@ namespace MeowKitchen
     public partial class KitchenGame : MonoBehaviour
     {
         public PrototypeConfig settings = new PrototypeConfig();
+        /// <summary>
+        /// M2-U2：是否以正式经济模式开局（五项教学解锁、订货箱、禁止负余额、交付盘不回收）。
+        /// 默认 false —— 旧 25 组与 -prototype-smoke 必须继续走旧试作模式，
+        /// 否则 200/8/4 与"三单 700"这些 M0/M1 冻结断言会被经济模式打乱。
+        /// 场景里勾上它、或带 -economy 参数启动，就进正式模式。
+        /// </summary>
+        public bool economyMode;
         public KitchenModel model;
         public KitchenWorld world;
         public bool started, menuOpen, automated;
         /// <summary>U1：平板桌面与五软件（冻结点③）。</summary>
         public readonly TabletState tablet = new TabletState();
+        /// <summary>U2：平板订货页的购物车。只存界面数量，不改钱和库存。</summary>
+        public readonly TabletCart cart = new TabletCart();
         /// <summary>U1：本机设置。挂在游戏上而不是 KitchenModel 上 —— 重开回合不清设置。</summary>
         public LocalSettings pref;
         public bool confirmRestart;
@@ -47,7 +56,9 @@ namespace MeowKitchen
         void Awake()
         {
             Application.targetFrameRate=60; Application.runInBackground=true;
-            model=new KitchenModel(settings);
+            // M2-U2：-economy 启动参数可覆盖场景里的开关，方便独立播放器验正式模式。
+            bool wantEconomy = economyMode || Array.IndexOf(Environment.GetCommandLineArgs(),"-economy")>=0;
+            model=new KitchenModel(settings, null, wantEconomy);
             world=gameObject.AddComponent<KitchenWorld>(); world.Build();
             controller=world.cat.GetComponent<CharacterController>();
             audioSource=gameObject.AddComponent<AudioSource>(); audioSource.volume=.25f;
@@ -228,6 +239,8 @@ namespace MeowKitchen
             model.Reset(); foreach(var f in floorItems) if(f) Destroy(f.gameObject); floorItems.Clear();
             controller.enabled=false; world.cat.position=KitchenWorld.StartPosition; world.cat.rotation=Quaternion.identity; controller.enabled=true;
             yaw=0; pitch=30; verticalSpeed=0; lastPanStage=0; started=true; menuOpen=confirmRestart=false; tablet.Close(); blockHeldKey=true;
+            // M2-U2：重开不清设置，但购物车属于本轮（未下单的数量必须一起清掉）。
+            cart.Reset();
             RefreshVisuals(true); MoveCamera(true); SetCursor(true);
         }
         /// <summary>

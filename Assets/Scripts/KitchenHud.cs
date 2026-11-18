@@ -1,3 +1,4 @@
+using System;
 using UnityEngine;
 
 namespace MeowKitchen
@@ -30,9 +31,11 @@ namespace MeowKitchen
         {
             if(model==null || world==null) return;
             Styles();
-            float scale=Mathf.Min(Screen.width/1440f,Screen.height/900f);
-            float offsetX=(Screen.width-1440*scale)/2, offsetY=(Screen.height-900*scale)/2;
-            GUI.matrix=Matrix4x4.TRS(new Vector3(offsetX,offsetY),Quaternion.identity,Vector3.one*scale);
+            // M2-U2（V10）：缩放与居中来自 TabletLayout，和检查入口用的是同一套算式。
+            float scale=TabletLayout.Scale(Screen.width,Screen.height);
+            float offsetX=TabletLayout.OffsetX(Screen.width,Screen.height);
+            float offsetY=TabletLayout.OffsetY(Screen.width,Screen.height);
+            GUI.matrix=Matrix4x4.TRS(new Vector3(offsetX,offsetY),Quaternion.identity,Vector3.one*(scale<=0f?1f:scale));
             Card(new Rect(28,24,470,87));
             Text(new Rect(46,36,435,35),"喵不是蛋烘糕手吗！",titleStyle);
             Text(new Rect(47,75,430,25),"第 "+(model.book.index+1)+" / "+model.book.orders.Length+" 单 · 盘内加料 / " + settings.processingSeconds.ToString("0.#") + " 秒加工",smallStyle);
@@ -127,7 +130,7 @@ namespace MeowKitchen
         void Tablet()
         {
             Fill(new Rect(0,0,1440,900),new Color(.1f,.16f,.13f,.72f));
-            Card(new Rect(150,96,1140,708));
+            Card(TabletLayout.Shell);
             Text(new Rect(186,118,600,40),"平板",bigStyle);
             Text(new Rect(186,162,900,26),"Tab 关平板　·　Esc 返回桌面",smallStyle);
             if(tablet.Current==TabletApp.Desktop) TabletDesktop();
@@ -139,7 +142,7 @@ namespace MeowKitchen
             float x=186, y=252;
             for(int i=0;i<TabletState.Apps.Length;i++) {
                 TabletApp app=TabletState.Apps[i];
-                Rect r=new Rect(x+(i%5)*216,y,196,148);
+                Rect r=TabletLayout.Tile(i);
                 Fill(r,new Color(.9f,.88f,.79f));
                 Text(new Rect(r.x+16,r.y+18,164,36),TabletState.Label(app),titleStyle);
                 Text(new Rect(r.x+16,r.y+64,164,66),TabletBadge(app),smallStyle);
@@ -160,24 +163,18 @@ namespace MeowKitchen
         void TabletAppView()
         {
             Text(new Rect(186,208,900,34),TabletState.Label(tablet.Current),bigStyle);
-            if(Button(new Rect(1044,206,232,44),"返回桌面  /  Esc",false)) tablet.Back();
+            if(Button(TabletLayout.BackButton,"返回桌面  /  Esc",false)) tablet.Back();
             switch(tablet.Current) {
                 case TabletApp.Settings: TabletSettings(); break;
                 case TabletApp.Reviews: TabletReviews(); break;
-                case TabletApp.Unlocks: TabletInfo("上新与配方",UnlockLines()); break;
-                case TabletApp.Supply: TabletInfo("订货与送货",SupplyLines()); break;
-                case TabletApp.Ranking: TabletInfo("本地排行",RankingLines()); break;
+                case TabletApp.Unlocks: TabletUnlocks(); break;
+                case TabletApp.Supply: TabletSupply(); break;
+                case TabletApp.Ranking: TabletRanking(); break;
             }
-        }
-        void TabletInfo(string title,string body)
-        {
-            Card(new Rect(186,262,1090,470));
-            Text(new Rect(214,286,1034,34),title,titleStyle);
-            Text(new Rect(214,330,1034,382),body,bodyStyle);
         }
         void TabletSettings()
         {
-            Card(new Rect(186,262,1090,470));
+            Card(TabletLayout.AppCard);
             Text(new Rect(214,286,1034,34),"店灯 / 环境音乐",titleStyle);
             if(Button(new Rect(214,342,320,52),pref.lightsOn?"店灯：开（点此关灯）":"店灯：关（点此开灯）")) SetLights(!pref.lightsOn);
             if(Button(new Rect(554,342,320,52),pref.bgmOn?"环境音乐：开（点此关）":"环境音乐：关（点此开）")) SetBgm(!pref.bgmOn);
@@ -191,12 +188,18 @@ namespace MeowKitchen
             if(Button(new Rect(580,494,110,44),"100",false)) SetMusicVolume(100);
             Text(new Rect(214,560,1034,150),"这些值存在本机：重开本轮不会恢复默认，退出游戏再进来也还在。\n关灯只是把店里调暗，饼的熟 / 焦仍然靠颜色和提示音辨认。",smallStyle);
         }
+        /// <summary>
+        /// M2-U2（V3）：评价页。只有真正画出来的条目才算「已读」——
+        /// 打开桌面 / 打开别的软件 / 反复绘制都不会清未读；每一行画出时立刻标已读，
+        /// 所以首条读掉后，第二、三条新交付的红点会重新亮起来。
+        /// </summary>
         void TabletReviews()
         {
-            Card(new Rect(186,262,1090,470));
+            Card(TabletLayout.AppCard);
             Text(new Rect(214,286,1034,34),"店铺评价",titleStyle);
             Text(new Rect(214,330,1034,28),"共 "+model.reviews.Count+" 条　·　均分 "+model.reviews.AverageStarsText+(model.reviews.HasUnread?"　·　有新评价":""),bodyStyle);
             float y=372;
+            int drawn=0;
             for(int i=model.reviews.Entries.Count-1;i>=0;i--) {
                 ReviewEntry e=model.reviews.Entries[i];
                 if(y>676) break;
@@ -204,21 +207,94 @@ namespace MeowKitchen
                 string line=e.comment;
                 if(line.Length>58) line=line.Substring(0,58)+"…";
                 Text(new Rect(214,y+28,1034,24),line,smallStyle);
-                y+=58;
+                y+=58; drawn++;
             }
             if(model.reviews.Count==0) Text(new Rect(214,y,1034,60),"第一天 · 暂无评价。把饼交到出餐口后，客人会留下一条评价。",bodyStyle);
+            // 画完再标已读：drawn 就是「这一帧玩家真正看见了几条」。
+            if(drawn>0) model.MarkReadUpTo(drawn);
         }
-        string UnlockLines()
+        /// <summary>
+        /// M2-U2（V6）：上新页。已解锁的显示勾 + 「已购买」并置灰，点击不再扣款、不再产生事件；
+        /// 未解锁的按教学免费解锁（扣 0）。这里只调 CommerceState.TryUnlock，不直接写余额。
+        /// </summary>
+        void TabletUnlocks()
         {
-            return "土豆、火腿、肉松、草莓、巧克力五种配料在王大锤那单的教学后自动学会并解锁，不额外扣钱。\n已解锁的配方会显示勾与「已解锁」，再次点也不会重复扣款。\n中盆 / 大盆等更大容量的器具属于后续版本，本期只在这里预告。";
+            Card(TabletLayout.AppCard);
+            Text(new Rect(214,286,1034,34),"上新与配方",titleStyle);
+            if(!model.EconomyEnabled) {
+                Text(new Rect(214,330,1034,120),"当前是旧试作模式，六种配料都直接给好了，没有上新流程。\n正式经营模式里，这五项会由王大锤那单的教学免费解锁。",bodyStyle);
+                return;
+            }
+            Text(new Rect(214,326,1034,28),"土豆开局就会；其余五项在教学后免费学会，点一次即可，不扣钱。",smallStyle);
+            float y=362;
+            Ingredient[] order = { Ingredient.Potato, Ingredient.Ham, Ingredient.Floss, Ingredient.Strawberry, Ingredient.Chocolate, Ingredient.Cream };
+            foreach(Ingredient id in order) {
+                IngredientDef def=Ingredients.Of(id);
+                bool owned=model.commerce.Unlocked(id);
+                Rect row=new Rect(214,y,1034,50);
+                Fill(row,owned?new Color(.9f,.9f,.86f):new Color(.96f,.94f,.85f));
+                string label=def.name+(id==Ingredient.Potato?"（开局就会）":"");
+                Text(new Rect(row.x+16,y+11,520,30),label,bodyStyle);
+                if(owned) {
+                    Text(new Rect(row.x+640,y+11,250,30),"✓ 已购买",smallStyle);
+                    if(Button(new Rect(row.x+890,y+4,130,42),"—",false)) { /* 已购项不可再点，按钮只是视觉占位 */ }
+                } else {
+                    Text(new Rect(row.x+640,y+11,250,30),"教学解锁 · 0 条",smallStyle);
+                    if(Button(new Rect(row.x+890,y+4,130,42),"学会")) {
+                        string why;
+                        if(!model.commerce.TryUnlock(id,out why) && why!=null && why.Length>0) model.message=why;
+                        else model.message=def.name+"学会了；现在可以在订货页买它。";
+                        Sound(clickClip);
+                    }
+                }
+                y+=56;
+            }
+            Text(new Rect(214,706,1034,26),"中盆 / 大盆等更大容量的器具属于后续版本，本期只在这里预告。",smallStyle);
         }
-        string SupplyLines()
+        /// <summary>
+        /// M2-U2（V7）：订货页。七行 SKU + 加减包数 + 总价 + 下单；下单只走 CommerceState，
+        /// 已有待收箱时整页下单按钮禁用（冻结点④「一次只能挂一笔」）。
+        /// </summary>
+        void TabletSupply()
         {
-            return "面粉一包 20 条小鱼干、可做 4 次；其余原料一包 20 条、各可做 2 次。\n下单成功后，补货箱会直接出现在补货窗边，不设配送倒计时，也没有送货的人。\n对着箱子按一次 F 就会把这一车原料补到货架和冰箱，箱子随即消失。\n一次只能挂一笔待收的箱子；箱子没收之前再下单会被拒绝。\n余额不足时下单会被明确拒绝，钱不会扣成负数。";
+            Card(TabletLayout.AppCard);
+            Text(new Rect(214,286,1034,34),"订货与送货",titleStyle);
+            if(!model.EconomyEnabled) {
+                Text(new Rect(214,330,1034,120),"当前是旧试作模式，原料直接给好了，没有订货流程。\n正式经营模式里，这里会是七种原料的购物车。",bodyStyle);
+                return;
+            }
+            Text(new Rect(214,326,1034,26),"面粉 1 包 20 条 · 可用 4 次；其余 1 包 20 条 · 可用 2 次。下单后箱子直接出现在补货窗。",smallStyle);
+            // 七行放在 352–660，给底部合计 / 提示 / 下单按钮留出卡内空间（卡底 732）。
+            float y=352;
+            foreach(SupplySku sku in Enum.GetValues(typeof(SupplySku))) {
+                int n=cart.PacksOf(sku);
+                Rect row=new Rect(214,y,1034,42);
+                Fill(row,n>0?new Color(.96f,.93f,.82f):new Color(.93f,.93f,.88f));
+                Text(new Rect(row.x+14,y+7,300,28),CommerceState.NameOf(sku),bodyStyle);
+                Text(new Rect(row.x+320,y+9,180,24),CommerceState.PackPriceOf(sku)+" 条 / 包",smallStyle);
+                Text(new Rect(row.x+500,y+9,200,24),"库存 "+model.commerce.StockOf(sku),smallStyle);
+                if(Button(new Rect(row.x+716,y+3,44,36),"-",false)) cart.Remove(sku);
+                Text(new Rect(row.x+766,y+7,80,28),n+" 包",bodyStyle);
+                if(Button(new Rect(row.x+852,y+3,44,36),"+",false)) cart.Add(sku);
+                y+=44;
+            }
+            string why; long total=cart.Total(out why);
+            string totalText=total<0?"合计 —":("合计 "+total+" 条　·　现有 "+model.balance+" 条");
+            Text(new Rect(214,668,700,28),totalText,bodyStyle);
+            bool blocked=model.commerce.BoxWaiting;
+            if(blocked) Text(new Rect(214,700,1034,26),"已有待收的箱子：先去补货窗按 F 收掉，再下新的单。",smallStyle);
+            if(Button(new Rect(940,664,220,46),blocked?"先收现有箱子":"下单",false)) {
+                if(cart.TrySubmit(model.commerce,out why)) { model.message="下单成功；去补货窗对着箱子按 F。"; Sound(clickClip); }
+                else model.message=why;
+            }
         }
-        string RankingLines()
+        /// <summary>M2-U2（V9）：排行只是本机固定展示；第三单交付瞬间记 999，不等末款。</summary>
+        void TabletRanking()
         {
-            return "这是本机的固定展示：第三单交付的瞬间就记 999，不等末款到手，也不联网比对。\n重开本轮会清空订单、余额、解锁、评价与排行，但保留音量设置和你已经保存的照片。";
+            Card(TabletLayout.AppCard);
+            Text(new Rect(214,286,1034,34),"本地排行",titleStyle);
+            Text(new Rect(214,336,1034,60),model.ranking>0?("本次排名　第 "+model.ranking+" 名"):"还没上榜：交付第三单的瞬间会记下名次。",bigStyle);
+            Text(new Rect(214,420,1034,220),"这是本机的固定展示：第三单交付的瞬间就记 999，不等末款到手，也不联网比对。\n重开本轮会清空订单、余额、解锁、评价与排行，但保留音量设置和你已经保存的照片。",bodyStyle);
         }
         void Reviews() { TabletReviews(); }
         void Quit()

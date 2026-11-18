@@ -247,14 +247,14 @@ namespace MeowKitchen
                 new M2Group("V0b", "双轨：旧模式与正式模式的字段/终值差异", "E1", "V0b", RunDualTrack),
                 new M2Group("V1", "评分：8 组合、9 边界、两饼一一匹配", "B1", "V1", RunScores),
                 new M2Group("V2", "评价快照：清盘前深拷贝、历史字段、平均星（含 V3 数据层与 V9 重开清空）", "B2", "V2", RunReviews),
-                new M2Group("V3", "已读：逐条实际显示才清、两层红点（可见性收口归 U2）", "B2", "V3", null),
+                new M2Group("V3", "已读：逐条实际显示才清、两层红点（可见性收口归 U2）", "U2", "V3", RunUnread),
                 new M2Group("V4", "暂停：唯一 Paused、四钟同冻、失焦与叠加源", "U1", "V4", RunPauseContract),
                 new M2Group("V5", "设置：灯/BGM/音量默认值与跨启动保留", "U1", "V5", RunSettings),
                 new M2Group("V6", "解锁：五项教学免费各扣 0、只解锁一次、已购不再扣", "E1", "V6", RunUnlocks),
                 new M2Group("V7", "订货箱：下单即出箱、对箱 F 补货恰一次、单箱约束（场景侧取证归 E2）", "E1", "V7", RunSupply),
                 new M2Group("V8", "经济：禁负余额、失败零修改、开局 200、标准账六节点", "E1", "V8", RunEconomy),
-                new M2Group("V9", "排名：第三单交付瞬间固定 999、Reset 清空", "U2", "V9", null),
-                new M2Group("V10", "界面：1440×900 布局、素材 ID、空态与灰态", "A1b", "V10", null),
+                new M2Group("V9", "排名：第三单交付瞬间固定 999、Reset 清空", "U2", "V9", RunRanking),
+                new M2Group("V10", "界面：1440×900 布局、素材 ID、空态与灰态", "A1b", "V10", RunLayout),
                 new M2Group("V11", "角色：HandAnchor、七件握持、碰撞拆分", "C3", "V11", null),
                 new M2Group("V12", "资产：饼六态、料罐余量、保底光与火情反馈", "S2", "V12", null),
                 new M2Group("V13", "交付：manifest、缺件点名单、commit/包 hash", "Q2", "V13", null),
@@ -491,12 +491,23 @@ namespace MeowKitchen
         static Item DeliverAndAdvance(KitchenModel m)
         {
             OrderDef order = m.book.Current;
-            Item plate = M2Fixture.MakeFor(m, order);
+            // 正式模式开局货架是「粉 8 / 土豆 4 / 其余 0」，M1 那条从货架真取料的注入路径会当场失败；
+            // 这里要的是「一份合法方盘」，所以正式模式直接按订单造饼（与 V1 的 fixture 同源）。
+            Item plate = m.EconomyEnabled ? M2Fixture.PlateOf(order) : M2Fixture.MakeFor(m, order);
             KitchenChecks.Deliver(m, plate);
             Require(m.served, "交付失败：" + order.id);
             KitchenChecks.Cash(m);
             if (!m.book.Done) KitchenChecks.Greet(m);
             return plate;
+        }
+
+        /// <summary>只交付、不收钱（V9 要看「交付瞬间」与「末款未收」两态）。</summary>
+        static void DeliverOnly(KitchenModel m)
+        {
+            OrderDef order = m.book.Current;
+            Item plate = m.EconomyEnabled ? M2Fixture.PlateOf(order) : M2Fixture.MakeFor(m, order);
+            KitchenChecks.Deliver(m, plate);
+            Require(m.served, "交付失败：" + order.id);
         }
 
         static void CheckReviewGrowth()
@@ -1482,6 +1493,247 @@ namespace MeowKitchen
         static int CountHeldSimilar(KitchenModel m)
         {
             return m.held != null && m.held.kind == Kind.Plate ? 1 : 0;
+        }
+
+        // ─── V3：未读按实际显示清除（U2）────────────────────────────────────
+
+        /// <summary>
+        /// V3（U2 可见性收口）：未读数与两级红点一致；打开桌面 / 别的软件不清；
+        /// 只有真正画出来的条目才算已读；首条读掉后新交付的红点会重新亮。
+        ///
+        /// 界面绘制在 <c>KitchenHud.TabletReviews</c>，它把"这一帧画了几条"交给
+        /// <see cref="KitchenModel.MarkReadUpTo(int)"/>。这里测的就是这条契约本身：
+        /// 不是"打开评价页"清未读，而是"画出来几条清几条"。
+        /// </summary>
+        public static void RunUnread()
+        {
+            ClearRows();
+
+            // 1) 未读 0/1/2/3 与红点条件（任一未读即亮）。
+            var m = M2Fixture.Legacy();
+            Case("V3", "N-unread-0", "未交付时的未读数与红点", "0|false",
+                m.reviews.UnreadCount + "|" + m.HasUnreadReviews.ToString().ToLowerInvariant());
+            DeliverAndAdvance(m);
+            Case("V3", "N-unread-1", "交付一条后的未读数与红点", "1|true",
+                m.reviews.UnreadCount + "|" + m.HasUnreadReviews.ToString().ToLowerInvariant());
+            DeliverAndAdvance(m);
+            DeliverAndAdvance(m);
+            Case("V3", "N-unread-3", "三条全未读", "3|true",
+                m.reviews.UnreadCount + "|" + m.HasUnreadReviews.ToString().ToLowerInvariant());
+
+            // 2) 打开桌面 / 打开别的软件都不清未读 —— 界面层不调用 MarkReadUpTo，模型侧就该纹丝不动。
+            var d = M2Fixture.Legacy();
+            DeliverAndAdvance(d);
+            DeliverAndAdvance(d);
+            int before = d.reviews.UnreadCount;
+            var tab = new TabletState();
+            tab.Open();                       // 打开平板 = 桌面页
+            tab.OpenApp(TabletApp.Settings);  // 切到别的软件
+            tab.OpenApp(TabletApp.Supply);
+            tab.Back();
+            Case("V3", "N-desktop-keeps", "开平板 / 切到别的软件后未读数", before.ToString(),
+                d.reviews.UnreadCount.ToString());
+
+            // 3) 画出来几条就清几条：只画 1 条 → 只剩 1 条已读。
+            bool one = d.MarkReadUpTo(1) == 1;
+            Case("V3", "N-visible-one", "只画 1 条时清掉的条数", "true|1",
+                one.ToString().ToLowerInvariant() + "|" + d.reviews.UnreadCount);
+            // 画第 2 条 → 再清 1 条。
+            d.MarkReadUpTo(2);
+            Case("V3", "N-visible-two", "画 2 条后剩余未读", "0", d.reviews.UnreadCount.ToString());
+            // 全部读完后红点必须灭。
+            Case("V3", "N-dot-off", "全读后的红点", "false", d.HasUnreadReviews.ToString().ToLowerInvariant());
+
+            // 4) 重复绘制不再增事件：已读条目再画一遍不该有任何副作用。
+            Case("V3", "N-repeat-noop", "已读条目重复绘制清掉 0 条", "0", d.MarkReadUpTo(2).ToString());
+
+            // 5) 首条读掉后新交付 → 红点重新亮（这是 M1 的真实缺陷，B2 修的数据层，
+            //    这里补的是"读掉之后再交付"这条 U2 路径）。
+            var r = M2Fixture.Legacy();
+            DeliverAndAdvance(r);
+            r.MarkReadUpTo(1);
+            bool wasClean = !r.HasUnreadReviews;
+            DeliverAndAdvance(r);
+            Case("V3", "N-relight", "读完后新交付重新亮红点", "true|1",
+                (wasClean && r.HasUnreadReviews).ToString().ToLowerInvariant() + "|" + r.reviews.UnreadCount);
+
+            // 6) 收钱 / 招呼不追加评价、不改变未读（防止"每帧重算"式的假已读）。
+            var c = M2Fixture.Legacy();
+            DeliverAndAdvance(c);
+            int count0 = c.reviews.Count, unread0 = c.reviews.UnreadCount;
+            c.Press(Spot.Delivery);
+            Case("V3", "N-cash-stable", "收钱 / 招呼后的评价条数与未读", count0 + "|" + unread0,
+                c.reviews.Count + "|" + c.reviews.UnreadCount);
+
+            // 7) 非法可见条数：0 与负数都不清任何东西，也不改其他条目。
+            var e = M2Fixture.Legacy();
+            DeliverAndAdvance(e);
+            DeliverAndAdvance(e);
+            Case("V3", "N-zero-visible", "画 0 条时清掉的条数", "0", e.MarkReadUpTo(0).ToString());
+            Case("V3", "N-negative-visible", "负数可见条数", "0", e.MarkReadUpTo(-3).ToString());
+            Case("V3", "N-still-unread", "非法可见条数后仍未读", "2", e.reviews.UnreadCount.ToString());
+
+            // 8) 重开清空未读（设置与照片不归这里）。
+            e.Reset();
+            Case("V3", "N-reset", "重开后的未读数与红点", "0|false",
+                e.reviews.UnreadCount + "|" + e.HasUnreadReviews.ToString().ToLowerInvariant());
+
+            PushArtifact("UNREAD-EVENTS",
+                "unread_max=3 visible_one_clears=1 visible_two_clears=1 repeat_clears=0 desktop_clears=0"
+                + " relight=true reset_clears=true");
+
+            int fail = CountFailures();
+            Require(fail == 0, "V3 有 " + fail + " 条用例不符");
+            Require(Rows.Count == 14, "V3 用例数应为 14，实际 " + Rows.Count);
+        }
+
+        // ─── V9：排名与终局两态（U2）────────────────────────────────────────
+
+        /// <summary>
+        /// V9（U2）：第三单<b>交付瞬间</b>就记 999，不等末款到手；
+        /// 末款未收时 `AllOrdersDone` 为 false、收后为 true；两态各重开一次都回初始。
+        /// 三条评价在收钱前后都必须保留。
+        /// </summary>
+        public static void RunRanking()
+        {
+            ClearRows();
+
+            var m = M2Fixture.Formal();
+            Case("V9", "R-before", "未开张时的排名", "0", m.ranking.ToString());
+
+            // 前两单正常走完。
+            DeliverAndAdvance(m);
+            DeliverAndAdvance(m);
+            Case("V9", "R-two-orders", "交付两单后仍未上榜", "0", m.ranking.ToString());
+
+            // 第三单：只交付，不收钱。
+            OrderDef third = m.book.Current;
+            Item plate = m.EconomyEnabled ? M2Fixture.PlateOf(third) : M2Fixture.MakeFor(m, third);
+            KitchenChecks.Deliver(m, plate);
+            Case("V9", "R-deliver-instant", "第三单交付瞬间的排名（不等末款）", "999", m.ranking.ToString());
+            Case("V9", "R-deliver-money", "第三单交付后桌上是待收款", third.price.ToString(), m.moneyOnTable.ToString());
+            Case("V9", "R-deliver-not-done", "末款未收时的 AllOrdersDone", "false",
+                m.AllOrdersDone.ToString().ToLowerInvariant());
+            Case("V9", "R-deliver-reviews", "第三单交付后已有三条评价", "3", m.reviews.Count.ToString());
+
+            // 收末款。
+            KitchenChecks.Cash(m);
+            Case("V9", "R-paid-done", "收完末款后的 AllOrdersDone", "true", m.AllOrdersDone.ToString().ToLowerInvariant());
+            Case("V9", "R-paid-ranking", "收末款后排名不变", "999", m.ranking.ToString());
+            Case("V9", "R-paid-reviews", "收末款后评价仍是三条", "3", m.reviews.Count.ToString());
+            Case("V9", "R-no-next", "没有下一天入口（订单书已到末尾）", "true",
+                m.book.Done.ToString().ToLowerInvariant());
+
+            // 两态各重开一次：交付未收 / 已收，都必须回初始。
+            var a = M2Fixture.Formal();
+            DeliverAndAdvance(a);
+            DeliverAndAdvance(a);
+            DeliverOnly(a);
+            int unpaidRank = a.ranking;
+            a.Reset();
+            Case("V9", "R-reset-unpaid", "交付未收状态下重开", "999>0|0|200|8|4",
+                unpaidRank + ">" + a.ranking + "|" + a.reviews.Count + "|" + a.balance + "|" + a.flourStock + "|" + a.potatoStock);
+
+            var b = M2Fixture.Formal();
+            DeliverAndAdvance(b);
+            DeliverAndAdvance(b);
+            DeliverOnly(b);
+            KitchenChecks.Cash(b);
+            b.Reset();
+            // 重开把订单书也复位了，所以 Done 必为 false——这正是"没有下一天入口"的实现方式。
+            Case("V9", "R-reset-paid", "已收尾款状态下重开", "0|0|200|false",
+                b.ranking + "|" + b.reviews.Count + "|" + b.balance + "|" + b.book.Done.ToString().ToLowerInvariant());
+
+            var c = M2Fixture.Formal();
+            DeliverAndAdvance(c);
+            DeliverAndAdvance(c);
+            DeliverOnly(c);
+            int rankingBeforeRestart = c.ranking;
+            c.Reset();
+            DeliverAndAdvance(c);
+            Case("V9", "R-ranking-again", "重开后重新走到第三单才再记排名", "true|0",
+                (rankingBeforeRestart == 999).ToString().ToLowerInvariant() + "|" + c.ranking);
+
+            PushArtifact("RANKING", "position=" + KitchenModel.TopRankingPosition
+                + " deliver_instant=true paid_unchanged=true reset_clears=true");
+
+            int fail = CountFailures();
+            Require(fail == 0, "V9 有 " + fail + " 条用例不符");
+            Require(Rows.Count == 13, "V9 用例数应为 13，实际 " + Rows.Count);
+        }
+
+        // ─── V10：平板布局与空态（U2 / A1b）────────────────────────────────
+
+        /// <summary>
+        /// V10（U2 侧可自动化的部分）：桌面与五软件的设计空间矩形不出 1440×900 画布；
+        /// 在 1280×720 与 1920×1080 下缩放置中后仍完整落在窗口内（裁切 0）；
+        /// 三顾客的姓名 / 顾客 ID / 照片键逐条对应；空态与已购态的条件函数可判。
+        ///
+        /// 真实像素截图（`unlock-states.png`、`end-state.png`）与两分辨率人工查看仍归 CP2 人工项。
+        /// </summary>
+        public static void RunLayout()
+        {
+            ClearRows();
+
+            // 1) 设计空间内不越界。
+            Case("V10", "L-canvas", "设计画布 1440×900", "1440|900",
+                TabletLayout.DesignWidth.ToString("0") + "|" + TabletLayout.DesignHeight.ToString("0"));
+            Case("V10", "L-shell", "平板外框在设计画布内", "true", TabletLayout.Inside(TabletLayout.Shell).ToString().ToLowerInvariant());
+            Case("V10", "L-appcard", "软件内容卡在设计画布内", "true", TabletLayout.Inside(TabletLayout.AppCard).ToString().ToLowerInvariant());
+            Case("V10", "L-back", "返回按钮在设计画布内", "true", TabletLayout.Inside(TabletLayout.BackButton).ToString().ToLowerInvariant());
+            Case("V10", "L-tiles", "五个软件方块都在设计画布内", "true",
+                (TabletLayout.Inside(TabletLayout.Tile(0)) && TabletLayout.Inside(TabletLayout.Tile(4))).ToString().ToLowerInvariant());
+
+            // 2) 两个分辨率下缩放置中后不出窗口（裁切遮挡 0）。
+            float[] widths = { 1280f, 1920f };
+            float[] heights = { 720f, 1080f };
+            for (int i = 0; i < widths.Length; i++)
+            {
+                bool fits = TabletLayout.FitsOnScreen(TabletLayout.Shell, widths[i], heights[i])
+                         && TabletLayout.FitsOnScreen(TabletLayout.AppCard, widths[i], heights[i])
+                         && TabletLayout.FitsOnScreen(TabletLayout.BackButton, widths[i], heights[i]);
+                Case("V10", "L-fit-" + widths[i].ToString("0") + "x" + heights[i].ToString("0"),
+                    "该分辨率下外框 / 内容卡 / 返回按钮都不出窗口", "true", fits.ToString().ToLowerInvariant());
+            }
+            Case("V10", "L-scale-uniform", "缩放取宽高较小者（保持比例）", "0.8|1.2",
+                TabletLayout.Scale(1280f, 720f).ToString("0.0") + "|" + TabletLayout.Scale(1920f, 1080f).ToString("0.0"));
+            // 1280×720 是 16:9，比设计基准 1.6 更宽 → 左右各有 64px 留白，这正是"居中"的结果。
+            Case("V10", "L-offset", "更宽的窗口左右居中", "64.0|0.0",
+                TabletLayout.OffsetX(1280f, 720f).ToString("0.0") + "|" + TabletLayout.OffsetY(1280f, 720f).ToString("0.0"));
+            Case("V10", "L-scale-invalid", "非法分辨率返回 0 而不是 NaN", "0|0",
+                TabletLayout.Scale(0f, 720f).ToString("0") + "|" + TabletLayout.Scale(float.NaN, 720f).ToString("0"));
+
+            // 3) 三顾客逐条对应（姓名 / ID / 照片键）。
+            var m = M2Fixture.Formal();
+            DeliverAndAdvance(m);
+            DeliverAndAdvance(m);
+            DeliverAndAdvance(m);
+            var names = new List<string>();
+            var custs = new List<string>();
+            var photos = new List<string>();
+            foreach (ReviewEntry e in m.reviews.Entries) { names.Add(e.customerName); custs.Add(e.customerId); photos.Add(e.photoKey); }
+            Case("V10", "L-names", "三条评价的顾客姓名", "周一困,甄会烙,米吃饱", string.Join(",", names.ToArray()));
+            Case("V10", "L-ids", "三条评价的顾客 ID", "Customer01,Customer02,Customer03", string.Join(",", custs.ToArray()));
+            Case("V10", "L-photos", "三条评价的照片键", "review/ORDER-01,review/ORDER-02,review/ORDER-03", string.Join(",", photos.ToArray()));
+
+            // 4) 空态与已购态的条件（界面据此渲染，不靠截图判断）。
+            var empty = M2Fixture.Formal();
+            Case("V10", "L-empty-reviews", "无评价时的空态文案条件", "暂无评分", empty.reviews.AverageStarsText);
+            Case("V10", "L-empty-unread", "无评价时无红点", "false", empty.HasUnreadReviews.ToString().ToLowerInvariant());
+            Case("V10", "L-owned-start", "开局只有土豆算已购", "true|false",
+                empty.commerce.Unlocked(Ingredient.Potato).ToString().ToLowerInvariant() + "|" +
+                empty.commerce.Unlocked(Ingredient.Ham).ToString().ToLowerInvariant());
+            string why;
+            empty.commerce.TryUnlock(Ingredient.Ham, out why);
+            Case("V10", "L-owned-after", "解锁后火腿显示已购", "true",
+                empty.commerce.Unlocked(Ingredient.Ham).ToString().ToLowerInvariant());
+            Case("V10", "L-empty-box", "无待收箱时订货按钮可用", "false",
+                empty.commerce.BoxWaiting.ToString().ToLowerInvariant());
+            Case("V10", "L-cart-empty", "空购物车的合计", "-1", CommerceState.TotalPriceOf(new List<CartLine>(), out why).ToString());
+
+            int fail = CountFailures();
+            Require(fail == 0, "V10 有 " + fail + " 条用例不符");
+            Require(Rows.Count == 19, "V10 用例数应为 19，实际 " + Rows.Count);
         }
 
         /// <summary>
