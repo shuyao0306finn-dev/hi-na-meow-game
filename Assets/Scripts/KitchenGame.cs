@@ -72,10 +72,15 @@ namespace MeowKitchen
             for(int i=0;i<4;i++) world.Shape("Edge",PrimitiveType.Cube,new Vector3(i<2?0:(i==2?-.88f:.88f),0,i<2?(i==0?-.57f:.57f):0),new Vector3(i<2?1.8f:.035f,.024f,i<2?.035f:1.16f),new Color(.92f,.7f,.25f),highlight);
             RefreshVisuals(); MoveCamera(true);
             automated=Array.IndexOf(Environment.GetCommandLineArgs(),"-prototype-smoke")>=0;
+            // Q1：M2 全量烟测走自己的开关，和旧烟测并列而不是寄生在上面——
+            // 旧烟测只证 M1 的 25 组还在，M2 烟测还要证 16 组判据、两条工位 route 与企业模式。
+            m2Smoke=Array.IndexOf(Environment.GetCommandLineArgs(),"-m2-smoke")>=0;
 #if UNITY_EDITOR
             automated |= UnityEditor.SessionState.GetBool("MeowKitchen.PlaySmoke",false);
+            m2Smoke |= UnityEditor.SessionState.GetBool("MeowKitchen.M2Smoke",false);
 #endif
-            if(automated) { started=true; StartCoroutine(RunSmoke()); }
+            if(m2Smoke) { automated=true; started=true; StartCoroutine(RunM2Smoke()); }
+            else if(automated) { started=true; StartCoroutine(RunSmoke()); }
             else SetCursor(false);
         }
         void Update()

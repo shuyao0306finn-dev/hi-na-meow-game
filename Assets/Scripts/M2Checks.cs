@@ -257,7 +257,7 @@ namespace MeowKitchen
                 new M2Group("V10", "界面：1440×900 布局、素材 ID、空态与灰态", "A1b", "V10", RunLayout),
                 new M2Group("V11", "角色：HandAnchor、七件握持、碰撞拆分", "C3", "V11", null),
                 new M2Group("V12", "资产：饼六态、料罐余量、保底光与火情反馈", "S2", "V12", null),
-                new M2Group("V13", "交付：manifest、缺件点名单、commit/包 hash", "Q2", "V13", null),
+                new M2Group("V13", "交付：72 组台账、子样本、缺件点名（manifest 与包 SHA256 由 RunCP2Checks 产出）", "Q2", "V13", RunDelivery),
                 new M2Group("V14", "洗碗：2 秒演出恰出一盘、连按不叠加、暂停冻结、4 脏盘不变", "W1", "V14", RunWash),
             };
             return groups;
@@ -267,6 +267,76 @@ namespace MeowKitchen
         {
             foreach (M2Group g in Groups()) if (g.id == id) return g;
             return null;
+        }
+
+        /// <summary>
+        /// Q1（判据 V13）：全量汇总入口。逐组跑、逐组留档，最后给一份可判的结果列表。
+        ///
+        /// 与 <see cref="RunAll"/> 的区别只有一点，但很关键：RunAll 每跑一组就把上一组的
+        /// <see cref="Rows"/> 冲掉，只能拿到组级 PASS/FAIL；Run 把每组的逐例 CSV 与整段材料
+        /// 一并收进 <see cref="GroupCsv"/> / <see cref="GroupArtifacts"/>，所以"少跑几条"
+        /// 在结果里是可查的，而不是只有一句 ok。
+        ///
+        /// 边界（Q1）：这里只做自动取证与覆盖编排，不把 smoke 当成真实输入证据。
+        /// </summary>
+        public static List<M2GroupResult> Run()
+        {
+            return Run(null);
+        }
+
+        /// <summary>
+        /// 同 <see cref="Run()"/>，但每跑完一组就回调一次（此时 <see cref="Rows"/> /
+        /// <see cref="Artifacts"/> 正是该组自己的数据）。取证入口用它一边跑一边落
+        /// &lt;组&gt;-cases.csv，而不是等全部跑完再回头找——后者只能拿到最后一组。
+        /// </summary>
+        public static List<M2GroupResult> Run(Action<M2Group> afterEach)
+        {
+            var results = new List<M2GroupResult>();
+            GroupCsv.Clear();
+            GroupArtifacts.Clear();
+            // 先把同一个列表引用挂到 LastResults：回调里就能看到"刚跑完的这一组已经进去了"，
+            // 而不是等到整轮结束才赋值（那样回调里访问 LastResults 必然是空表）。
+            LastResults = results;
+            foreach (M2Group g in Groups())
+            {
+                ClearRows();
+                results.Add(RunOne(g));
+                if (Rows.Count > 0) GroupCsv.Add(g.id + "\t" + BuildCasesCsv(g.id));
+                foreach (string block in Artifacts) GroupArtifacts.Add(g.id + "\t" + block);
+                if (afterEach != null) afterEach(g);
+            }
+            return results;
+        }
+
+        /// <summary>最近一次 <see cref="Run"/> 的结果，供结果文档 / 取证入口引用，避免重跑。</summary>
+        public static List<M2GroupResult> LastResults = new List<M2GroupResult>();
+
+        /// <summary>逐组逐例 CSV（"组ID\tCSV 全文"），由取证入口写成 &lt;组&gt;-cases.csv。</summary>
+        public static readonly List<string> GroupCsv = new List<string>();
+
+        /// <summary>逐组整段材料（"组ID\tTAG\t内容"），由取证入口按 TAG 分写。</summary>
+        public static readonly List<string> GroupArtifacts = new List<string>();
+
+        /// <summary>把某一组的逐例记录拼成 CSV。组内没有逐例记录时返回空串（不是表头）。</summary>
+        public static string BuildCasesCsv(string group)
+        {
+            var sb = new System.Text.StringBuilder();
+            bool any = false;
+            foreach (M2Row r in Rows)
+            {
+                if (r.group != group) continue;
+                if (!any) { sb.AppendLine("group,case,input,expect,actual,verdict"); any = true; }
+                sb.AppendLine(Csv(r.group) + "," + Csv(r.caseId) + "," + Csv(r.input) + "," +
+                              Csv(r.expect) + "," + Csv(r.actual) + "," + Csv(r.verdict));
+            }
+            return any ? sb.ToString() : "";
+        }
+
+        static string Csv(string value)
+        {
+            string v = value == null ? "" : value.Replace("\r", " ").Replace("\n", " ");
+            if (v.IndexOf(',') < 0 && v.IndexOf('"') < 0) return v;
+            return "\"" + v.Replace("\"", "\"\"") + "\"";
         }
 
         public static List<M2GroupResult> RunAll()
@@ -1734,6 +1804,77 @@ namespace MeowKitchen
             int fail = CountFailures();
             Require(fail == 0, "V10 有 " + fail + " 条用例不符");
             Require(Rows.Count == 19, "V10 用例数应为 19，实际 " + Rows.Count);
+        }
+
+        /// <summary>
+        // ─── V13：验收清单与可复测交付（Q1 / Q2 的清单侧）──────────────────
+
+        /// <summary>
+        /// V13（Q1 可自动化的部分）：72 组台账自身要"可判"——分段数对、子样本不丢、
+        /// 16 条判据每条都有组挂着、缺件被点名、两条 route（18 / 23）分开记。
+        ///
+        /// 不在本组判：包 SHA256、manifest、commit 绑定——那些由 Milestone2Build.RunCP2Checks
+        /// 在拿到真实构件之后写，脚本不得先给自己发一张"已交付"的收据。
+        /// </summary>
+        public static void RunDelivery()
+        {
+            ClearRows();
+
+            Case("V13", "D-total", "台账总组数", M2Ledger.TotalCount.ToString(), M2Ledger.Rows().Count.ToString());
+            Case("V13", "D-legacy-count", "原 25 组单独保留", M2Ledger.LegacyCount.ToString(),
+                M2Ledger.Family(M2LedgerRow.FamilyLegacy).Count.ToString());
+            Case("V13", "D-defense-count", "M1 补强 12 组", M2Ledger.DefenseCount.ToString(),
+                M2Ledger.Family(M2LedgerRow.FamilyDefense).Count.ToString());
+            Case("V13", "D-current-count", "本期 35 组", M2Ledger.CurrentCount.ToString(),
+                M2Ledger.Family(M2LedgerRow.FamilyCurrent).Count.ToString());
+            Case("V13", "D-sum", "三段相加等于总账", M2Ledger.TotalCount.ToString(),
+                (M2Ledger.LegacyCount + M2Ledger.DefenseCount + M2Ledger.CurrentCount).ToString());
+
+            // 子样本：24 个评分格、13 条等待边界……这些数字一旦被"合并成一行"就等于少跑。
+            Case("V13", "D-samples-s01", "M2-S01 24 个子样本全列", "24", SamplesOf("M2-S01"));
+            Case("V13", "D-samples-s02", "M2-S02 13 条阈值 / 非法等待", "13", SamplesOf("M2-S02"));
+            Case("V13", "D-samples-samples", "台账子样本总数（不是组数）", "398", M2Ledger.SampleTotal().ToString());
+
+            // 16 条判据每条都要有组挂着，否则"判据齐"只是纸面齐。
+            var judgments = new[] { "V0a", "V0b", "V1", "V2", "V3", "V4", "V5", "V6", "V7",
+                                    "V8", "V9", "V10", "V11", "V12", "V13", "V14" };
+            var uncovered = new List<string>();
+            foreach (string j in judgments) if (!LedgerCovers(j)) uncovered.Add(j);
+            Case("V13", "D-coverage", "16 条判据都被台账覆盖", "", string.Join(",", uncovered.ToArray()));
+
+            // 两条 route 分开记：18 是旧模式冻结、23 是追加五张台面之后的结果。
+            Case("V13", "D-route-legacy", "旧 18 工位 route 单列", "18", M2Ledger.RouteLegacyStations.ToString());
+            Case("V13", "D-route-current", "新 23 工位 route 单列", "23", M2Ledger.RouteCurrentStations.ToString());
+            Case("V13", "D-route-split", "R10 同时覆盖两条 route", "2", SamplesOf("M1-R10"));
+
+            // 缺件必须点名：不许用"其余全部通过"含糊过去。
+            // 这里的 missing 只统计"证据确实还没做出来"的组（人工项走 manual，另计）。
+            var missing = M2Ledger.MissingIds();
+            Case("V13", "D-missing", "缺件名单不隐藏", "4", missing.Count.ToString());
+            Case("V13", "D-missing-names", "缺件逐条点名", "M2-F03,M2-A02,M2-A03,M2-A04",
+                string.Join(",", missing.ToArray()));
+            Case("V13", "D-automated", "自动项组数", "65", M2Ledger.CountStatus("automated").ToString());
+            Case("V13", "D-manual", "人工项组数", "3", M2Ledger.CountStatus("manual").ToString());
+
+            int fail = CountFailures();
+            Require(fail == 0, "V13 有 " + fail + " 条清单不符");
+            Require(Rows.Count == 16, "V13 用例数应为 16（5 段数 + 3 子样本 + 1 覆盖 + 3 route + 2 缺件 + 2 状态），实际 " + Rows.Count);
+            PushArtifact("LEDGER", "total=" + M2Ledger.TotalCount + " legacy=" + M2Ledger.LegacyCount +
+                " defense=" + M2Ledger.DefenseCount + " current=" + M2Ledger.CurrentCount +
+                " samples=" + M2Ledger.SampleTotal() + " automated=" + M2Ledger.CountStatus("automated") +
+                " manual=" + M2Ledger.CountStatus("manual") + " missing=" + missing.Count);
+        }
+
+        static string SamplesOf(string id)
+        {
+            foreach (M2LedgerRow r in M2Ledger.Rows()) if (r.id == id) return r.samples.ToString();
+            return "（台账无此组）";
+        }
+
+        static bool LedgerCovers(string judgment)
+        {
+            foreach (M2LedgerRow r in M2Ledger.Rows()) if (r.group == judgment) return true;
+            return false;
         }
 
         /// <summary>

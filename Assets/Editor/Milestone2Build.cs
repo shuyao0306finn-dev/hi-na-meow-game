@@ -41,42 +41,89 @@ public static class Milestone2Build
     /// <summary>-executeMethod 入口。批处理下必须自己决定退出码，否则 Unity 永远返回 0。</summary>
     public static void RunCP1Checks() { Run(true); }
 
+    /// <summary>
+    /// Q2（判据 V13 的交付侧）：CP2 收口入口。在 CP1 的 16 组之上再产出三样东西——
+    /// `build-manifest.json`（commit / 包 SHA256 / 环境 / 判据锚点）、
+    /// `replay-index.csv`（证据目录全量索引，含缺件）、`ledger.csv`（72 组台账）。
+    /// 缺件一律写"缺"，不写"通过"；包不存在时写"未构建"，不编造 SHA256。
+    /// </summary>
+    [MenuItem("Meow Kitchen/M2 · Run CP2 checks")]
+    public static void RunCP2ChecksMenu() { RunCP2(false); }
+
+    public static void RunCP2Checks() { RunCP2(true); }
+
+    static string DefaultCp2Evidence => Path.GetFullPath(Path.Combine(Application.dataPath, "../../outputs/M2-CP2"));
+
+    static void RunCP2(bool batch)
+    {
+        string custom = ArgValue("-evidence-dir");
+        string dir = string.IsNullOrEmpty(custom) ? DefaultCp2Evidence : Path.GetFullPath(custom);
+        Directory.CreateDirectory(dir);
+        string startedAt = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture);
+        int exitCode = ExecuteChecks(dir, startedAt, "M2_CP2_CHECKS");
+        WriteLedger(dir);
+        WriteManifest(dir, startedAt);
+        WriteReplayIndex(dir);
+        if (batch) EditorApplication.Exit(exitCode);
+    }
+
     static void Run(bool batch)
     {
         string dir = EvidenceDirectory;
         Directory.CreateDirectory(dir);
         string startedAt = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture);
+        int exitCode = ExecuteChecks(dir, startedAt, "M2_CP1_CHECKS");
+        WriteLedger(dir);
+        if (batch) EditorApplication.Exit(exitCode);
+    }
 
-        System.Collections.Generic.List<M2GroupResult> results = new System.Collections.Generic.List<M2GroupResult>();
-        // 逐组跑：每组跑完就把它自己的逐例证据落成 <组>-cases.csv，失败时也能留下前一组的数据。
-        foreach (M2Group g in M2Checks.Groups())
+    /// <summary>
+    /// 逐组跑 + 逐组落盘。用 M2Checks.Run 的回调而不是先跑完再回头找文件：
+    /// 回调时 Rows / Artifacts 正好是"这一组自己的"，不会串组。
+    /// </summary>
+    static int ExecuteChecks(string dir, string startedAt, string logTag)
+    {
+        var results = new System.Collections.Generic.List<M2GroupResult>();
+        M2Checks.Run(delegate(M2Group g)
         {
-            M2Checks.ClearRows();
-            results.Add(M2Checks.RunOne(g));
+            results.Add(M2Checks.LastResults[M2Checks.LastResults.Count - 1]);
             if (M2Checks.Rows.Count > 0)
-                File.WriteAllText(Path.Combine(dir, g.id + "-cases.csv"), BuildCasesCsv(g.id), new UTF8Encoding(false));
+                File.WriteAllText(Path.Combine(dir, g.id + "-cases.csv"), M2Checks.BuildCasesCsv(g.id), new UTF8Encoding(false));
             WriteGroupArtifacts(dir, g.id);
-        }
+        });
+
         string summary = M2Checks.Summary(results);
         int fail = M2Checks.FailureCount(results);
         int notImpl = M2Checks.NotImplementedCount(results);
         int exitCode = fail > 0 ? 1 : notImpl > 0 ? 2 : 0;
 
-        File.WriteAllText(Path.Combine(dir, "m2-checks.txt"), BuildReport(results, summary, startedAt), new UTF8Encoding(false));
+        File.WriteAllText(Path.Combine(dir, "m2-checks.txt"), BuildReport(results, summary, startedAt, logTag), new UTF8Encoding(false));
         File.WriteAllText(Path.Combine(dir, "m2-checks.csv"), BuildCsv(results), new UTF8Encoding(false));
 
         // 给机器读的一行结论：CP1/CP2 的结果文档直接引这条，不再从日志里抠。
         string verdict = exitCode == 0 ? "PASS" : exitCode == 1 ? "FAIL" : "PARTIAL";
-        Debug.Log("M2_CP1_CHECKS_" + verdict + " " + summary + " -> " + dir);
-        if (exitCode == 1) Debug.LogError("M2_CP1_CHECKS_FAILED " + summary);
-
-        if (batch) EditorApplication.Exit(exitCode);
+        Debug.Log(logTag + "_" + verdict + " " + summary + " -> " + dir);
+        if (exitCode == 1) Debug.LogError(logTag + "_FAILED " + summary);
+        return exitCode;
     }
 
-    static string BuildReport(System.Collections.Generic.List<M2GroupResult> results, string summary, string startedAt)
+    /// <summary>72 组台账：Q1 的"验收清单"落地成 CSV，Q2 的 replay-index 引它。</summary>
+    static void WriteLedger(string dir)
+    {
+        File.WriteAllText(Path.Combine(dir, "ledger.csv"), M2Ledger.BuildCsv(), new UTF8Encoding(false));
+        var missing = M2Ledger.MissingIds();
+        File.WriteAllText(Path.Combine(dir, "missing.txt"),
+            "缺件 " + missing.Count + " 组（不得记为已通过）：\n" + string.Join("\n", missing.ToArray()) + "\n",
+            new UTF8Encoding(false));
+    }
+
+    static string BuildReport(System.Collections.Generic.List<M2GroupResult> results, string summary, string startedAt, string logTag)
     {
         var sb = new StringBuilder();
-        sb.AppendLine("M2 CP1 分组判据（Milestone2Build.RunCP1Checks）");
+        bool cp2 = logTag == "M2_CP2_CHECKS";
+        sb.AppendLine(cp2 ? "M2 CP2 分组判据（Milestone2Build.RunCP2Checks）"
+                          : "M2 CP1 分组判据（Milestone2Build.RunCP1Checks）");
+        if (cp2) sb.AppendLine("口径: 与 CP1 同一套 16 组；CP2 另出 ledger.csv / build-manifest.json / replay-index.csv。");
         sb.AppendLine("结论: " + (M2Checks.FailureCount(results) == 0 && M2Checks.NotImplementedCount(results) == 0 ? "PASS"
             : M2Checks.FailureCount(results) > 0 ? "FAIL" : "PARTIAL（仍有未实现组）"));
         sb.AppendLine("统计: " + summary);
@@ -420,8 +467,139 @@ public static class Milestone2Build
         return sb.ToString();
     }
 
-    static string BuildCsv(System.Collections.Generic.List<M2GroupResult> results)
+    /// <summary>
+    /// Q2：构建清单。commit、包 SHA256、环境、判据锚点三件套（基线 commit / 工作树 HEAD / 规则源码指纹）。
+    /// 包不存在时写 "未构建"，不编造哈希；这是"所有缺件点名"的一部分。
+    /// </summary>
+    static void WriteManifest(string dir, string startedAt)
     {
+        string player = Path.GetFullPath(Path.Combine(Application.dataPath, "../../outputs/第一单试玩_v0.2.1/Windows/MeowKitchen.exe"));
+        string sha = File.Exists(player) ? Sha256OfFile(player) : "未构建";
+        long bytes = File.Exists(player) ? new FileInfo(player).Length : 0;
+        string builtAt = File.Exists(player)
+            ? File.GetLastWriteTime(player).ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture) : "";
+
+        var sb = new StringBuilder();
+        sb.AppendLine("{");
+        sb.AppendLine("  \"product\": \"" + Js(Application.productName) + "\",");
+        sb.AppendLine("  \"productVersion\": \"" + Js(Application.version) + "\",");
+        sb.AppendLine("  \"baselineCommit\": \"" + M2Contract.BaselineCommit + "\",");
+        sb.AppendLine("  \"baselineVersion\": \"" + M2Contract.BaselineVersion + "\",");
+        sb.AppendLine("  \"workingTreeHead\": \"" + Js(ReadGitHead()) + "\",");
+        sb.AppendLine("  \"ruleSourceFingerprint\": \"" + Js(RuleSourceFingerprint()) + "\",");
+        sb.AppendLine("  \"unityVersion\": \"" + Js(Application.unityVersion) + "\",");
+        sb.AppendLine("  \"os\": \"" + Js(SystemInfo.operatingSystem) + "\",");
+        sb.AppendLine("  \"gpu\": \"" + Js(SystemInfo.graphicsDeviceName) + "\",");
+        sb.AppendLine("  \"graphicsApi\": \"" + Js(SystemInfo.graphicsDeviceType.ToString()) + "\",");
+        sb.AppendLine("  \"resolution\": \"" + Screen.width + "x" + Screen.height + "\",");
+        // 批处理下 Screen 是编辑器的 640×480 缺省值，不是播放器窗口；这里显式说明，
+        // 免得结果文档把 640×480 当成"实际运行分辨率"引用。
+        sb.AppendLine("  \"resolutionNote\": \"" + (Application.isBatchMode
+            ? "批处理下为编辑器默认值，非播放器窗口分辨率；真实分辨率见 V10 的 layout.csv" : "运行时实际窗口")
+            + "\",");        sb.AppendLine("  \"operator\": \"" + Js(Environment.UserName) + "\",");
+        sb.AppendLine("  \"startedAt\": \"" + Js(startedAt) + "\",");
+        sb.AppendLine("  \"argv\": \"" + Js(string.Join(" ", Environment.GetCommandLineArgs())) + "\",");
+        sb.AppendLine("  \"playerPath\": \"" + Js(player) + "\",");
+        sb.AppendLine("  \"playerSha256\": \"" + sha + "\",");
+        sb.AppendLine("  \"playerBytes\": " + bytes + ",");
+        sb.AppendLine("  \"playerBuiltAt\": \"" + Js(builtAt) + "\",");
+        sb.AppendLine("  \"ledgerCount\": " + M2Ledger.TotalCount + ",");
+        sb.AppendLine("  \"ledgerSamples\": " + M2Ledger.SampleTotal() + ",");
+        sb.AppendLine("  \"routes\": { \"legacy\": " + M2Ledger.RouteLegacyStations + ", \"current\": " + M2Ledger.RouteCurrentStations + " },");
+        sb.AppendLine("  \"missing\": \"" + Js(string.Join(",", M2Ledger.MissingIds().ToArray())) + "\"");
+        sb.AppendLine("}");
+        File.WriteAllText(Path.Combine(dir, "build-manifest.json"), sb.ToString(), new UTF8Encoding(false));
+    }
+
+    /// <summary>
+    /// Q2：证据索引。遍历本目录下所有文件，给出相对路径 / 字节数 / SHA256。
+    /// 索引只列"实际存在的东西"——缺的那几项由 missing.txt 点名，不在这里假装有一行。
+    /// </summary>
+    static void WriteReplayIndex(string dir)
+    {
+        var sb = new StringBuilder();
+        sb.AppendLine("path,bytes,sha256,kind");
+        string[] files;
+        try { files = Directory.GetFiles(dir, "*", SearchOption.AllDirectories); }
+        catch (Exception e)
+        {
+            File.WriteAllText(Path.Combine(dir, "replay-index.csv"),
+                "path,bytes,sha256,kind\n" + "\"(读取失败：\" + " + Js(e.GetType().Name) + ")\",0,,\n", new UTF8Encoding(false));
+            return;
+        }
+        Array.Sort(files, StringComparer.Ordinal);
+        foreach (string f in files)
+        {
+            string name = Path.GetFileName(f);
+            if (name == "replay-index.csv") continue;
+            string rel = f.Substring(dir.Length).TrimStart(Path.DirectorySeparatorChar).Replace('\\', '/');
+            string kind = name.EndsWith(".mp4", StringComparison.OrdinalIgnoreCase) ? "video"
+                : name.EndsWith(".png", StringComparison.OrdinalIgnoreCase) ? "image"
+                : name.EndsWith(".csv", StringComparison.OrdinalIgnoreCase) ? "table"
+                : name.EndsWith(".json", StringComparison.OrdinalIgnoreCase) ? "manifest"
+                : name.EndsWith(".log", StringComparison.OrdinalIgnoreCase) ? "log"
+                : "text";
+            sb.AppendLine(Join(rel, new FileInfo(f).Length.ToString(), Sha256OfFile(f), kind));
+        }
+        File.WriteAllText(Path.Combine(dir, "replay-index.csv"), sb.ToString(), new UTF8Encoding(false));
+    }
+
+    static string Sha256OfFile(string path)
+    {
+        try
+        {
+            using (var sha = System.Security.Cryptography.SHA256.Create())
+            using (FileStream stream = File.OpenRead(path))
+            {
+                byte[] hash = sha.ComputeHash(stream);
+                var sb = new StringBuilder(hash.Length * 2);
+                foreach (byte b in hash) sb.Append(b.ToString("x2", CultureInfo.InvariantCulture));
+                return "sha256:" + sb.ToString();
+            }
+        }
+        catch (Exception e) { return "（计算失败：" + e.GetType().Name + "）"; }
+    }
+
+    static string Js(string value)
+    {
+        if (value == null) return "";
+        return value.Replace("\\", "\\\\").Replace("\"", "\\\"").Replace("\r", " ").Replace("\n", " ");
+    }
+
+    /// <summary>
+    /// Q1：编辑器侧启动 M2 全量烟测。与 PrototypeBuild.StartPlaySmoke 同一套标记法，
+    /// 但用独立的 SessionState 键，两者可以分别跑、互不清除对方的结论。
+    /// </summary>
+    public static void StartM2Smoke()
+    {
+        PrototypeBuild.Prepare();
+        SessionState.SetBool("MeowKitchen.M2Smoke", true);
+        SessionState.SetBool("MeowKitchen.M2SmokeFinished", false);
+        EditorApplication.playModeStateChanged -= OnM2PlayState;
+        EditorApplication.playModeStateChanged += OnM2PlayState;
+        EditorApplication.EnterPlaymode();
+    }
+
+    [InitializeOnLoadMethod]
+    static void RestoreM2SmokeHook()
+    {
+        EditorApplication.playModeStateChanged -= OnM2PlayState;
+        EditorApplication.playModeStateChanged += OnM2PlayState;
+    }
+
+    static void OnM2PlayState(PlayModeStateChange state)
+    {
+        if (state == PlayModeStateChange.EnteredEditMode
+            && SessionState.GetBool("MeowKitchen.M2Smoke", false)
+            && SessionState.GetBool("MeowKitchen.M2SmokeFinished", false))
+        {
+            bool passed = SessionState.GetBool("MeowKitchen.M2SmokePassed", false);
+            SessionState.SetBool("MeowKitchen.M2Smoke", false);
+            EditorApplication.Exit(passed ? 0 : 1);
+        }
+    }
+
+    static string BuildCsv(System.Collections.Generic.List<M2GroupResult> results)    {
         var sb = new StringBuilder();
         sb.AppendLine("group,status,owner,judgment,title,detail");
         foreach (M2GroupResult r in results)
