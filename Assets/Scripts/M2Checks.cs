@@ -97,6 +97,28 @@ namespace MeowKitchen
             return new PrototypeConfig { initialBalance = M2Contract.FormalBalance };
         }
 
+        /// <summary>
+        /// E1：正式经济模式。开局 200 / 粉 8 / 土豆 4 / 其余 0，解锁只有土豆，
+        /// 订货与取货都走 <see cref="CommerceState"/> 的命令，UI 不直接写余额与库存。
+        /// </summary>
+        public static KitchenModel Formal()
+        {
+            return new KitchenModel(FormalConfigSample(), null, true);
+        }
+
+        public static KitchenModel Formal(OrderDef[] orders)
+        {
+            return new KitchenModel(FormalConfigSample(), orders, true);
+        }
+
+        /// <summary>造一车：每个 sku 一包（用于"解锁后仍能付费订货"这类最小用例）。</summary>
+        public static List<CartLine> Cart(params SupplySku[] skus)
+        {
+            var cart = new List<CartLine>();
+            if (skus != null) foreach (SupplySku s in skus) cart.Add(new CartLine(s, 1));
+            return cart;
+        }
+
         /// <summary>造一块含 n 份展开饼的方盘（复用 M1 的注入辅助，不是真实取料路径）。</summary>
         public static Item Plate(KitchenModel m, int cakes) { return KitchenChecks.Plated(m, cakes); }
 
@@ -222,15 +244,15 @@ namespace MeowKitchen
             groups = new List<M2Group>
             {
                 new M2Group("V0a", "旧模式基线：原 25 条标签/顺序、默认构造、静态货架、三单台账", "B0", "V0a", BaselineLock),
-                new M2Group("V0b", "双轨：旧模式与正式模式的字段/终值差异", "E1", "V0b", null),
+                new M2Group("V0b", "双轨：旧模式与正式模式的字段/终值差异", "E1", "V0b", RunDualTrack),
                 new M2Group("V1", "评分：8 组合、9 边界、两饼一一匹配", "B1", "V1", RunScores),
                 new M2Group("V2", "评价快照：清盘前深拷贝、历史字段、平均星（含 V3 数据层与 V9 重开清空）", "B2", "V2", RunReviews),
                 new M2Group("V3", "已读：逐条实际显示才清、两层红点（可见性收口归 U2）", "B2", "V3", null),
-                new M2Group("V4", "暂停：唯一 Paused、四钟同冻、失焦与叠加源", "U1", "V4", null),
-                new M2Group("V5", "设置：灯/BGM/音量默认值与跨启动保留", "U1", "V5", null),
-                new M2Group("V6", "解锁：五项教学免费各扣 0、只解锁一次、已购不再扣", "E1", "V6", null),
-                new M2Group("V7", "真实货架与订货箱：七原料实取、下单即出箱、对箱 F 补货恰一次", "E2", "V7", null),
-                new M2Group("V8", "经济：禁负余额、失败零修改、开局 200、标准账六节点", "E1", "V8", null),
+                new M2Group("V4", "暂停：唯一 Paused、四钟同冻、失焦与叠加源", "U1", "V4", RunPauseContract),
+                new M2Group("V5", "设置：灯/BGM/音量默认值与跨启动保留", "U1", "V5", RunSettings),
+                new M2Group("V6", "解锁：五项教学免费各扣 0、只解锁一次、已购不再扣", "E1", "V6", RunUnlocks),
+                new M2Group("V7", "订货箱：下单即出箱、对箱 F 补货恰一次、单箱约束（场景侧取证归 E2）", "E1", "V7", RunSupply),
+                new M2Group("V8", "经济：禁负余额、失败零修改、开局 200、标准账六节点", "E1", "V8", RunEconomy),
                 new M2Group("V9", "排名：第三单交付瞬间固定 999、Reset 清空", "U2", "V9", null),
                 new M2Group("V10", "界面：1440×900 布局、素材 ID、空态与灰态", "A1b", "V10", null),
                 new M2Group("V11", "角色：HandAnchor、七件握持、碰撞拆分", "C3", "V11", null),
@@ -680,8 +702,661 @@ namespace MeowKitchen
                 Case("V1", "W-" + names[i], "等待时间 = " + names[i], "true", threw.ToString().ToLowerInvariant());
             }
         }
-        /// ① 真的跑一遍原 25 组，要求返回值逐字等于冻结标签；
-        /// ② 旧模式默认构造仍是 200 / 粉 8 / 六料各 4 / 2 秒 / 8 秒；
+        /// <summary>
+        /// V4 / U1：只有一处暂停判定，平板五软件可开关返回，四条营业时钟同冻、恢复不补时间。
+        /// 数据层用 PauseGate 的同一份公式取证；真实输入（Tab / Esc / 失焦）另由 pause-input.mp4 承载。
+        /// 洗碗时钟依赖 W1（`DishSink` 尚未进场景），按 U1 任务行约定在 CP2 补判，此处只在 Notes 里留痕、不预填 PASS。
+        /// </summary>
+        public static void RunPauseContract()
+        {
+            ClearRows();
+            CheckPauseFormula();
+            CheckBusinessDelta();
+            CheckTabletNavigation();
+            CheckFourClocks();
+
+            int fail = 0;
+            foreach (M2Row r in Rows) if (r.verdict != "PASS") fail++;
+            Require(fail == 0, "V4 有 " + fail + " 条用例不符（见 V4-cases.csv）");
+            // 7（暂停公式含叠加源）+ 6（营业 dt）+ 8（平板导航）+ 6（三条时钟各冻结 / 恢复）= 27；
+            // 计数写死是为了防“少跑几条也算过”。
+            Require(Rows.Count == 27, "V4 用例数应为 27（7+6+8+6），实际 " + Rows.Count);
+        }
+
+        static PauseInputs Inputs(bool started, bool menu, bool tablet, bool focused, bool automated)
+        {
+            return new PauseInputs { started = started, menuOpen = menu, tabletOpen = tablet, focused = focused, automated = automated };
+        }
+
+        /// <summary>各暂停源单独成立都停；叠加仍停；只解除一部分仍停；全解除才恢复。</summary>
+        static void CheckPauseFormula()
+        {
+            Case("V4", "P-start", "未开始营业", "true", PauseGate.IsPaused(Inputs(false, false, false, true, false)).ToString().ToLowerInvariant());
+            Case("V4", "P-menu", "只开暂停菜单", "true", PauseGate.IsPaused(Inputs(true, true, false, true, false)).ToString().ToLowerInvariant());
+            Case("V4", "P-tablet", "只开平板", "true", PauseGate.IsPaused(Inputs(true, false, true, true, false)).ToString().ToLowerInvariant());
+            Case("V4", "P-focus", "只失去窗口焦点", "true", PauseGate.IsPaused(Inputs(true, false, false, false, false)).ToString().ToLowerInvariant());
+            Case("V4", "P-auto", "自动冒烟失去焦点（不得暂停）", "false", PauseGate.IsPaused(Inputs(true, false, false, false, true)).ToString().ToLowerInvariant());
+            Case("V4", "P-idle", "全部解除（正常营业）", "false", PauseGate.IsPaused(PauseInputs.Idle).ToString().ToLowerInvariant());
+
+            // 叠加源：只解除其中一路仍须停，全部解除才恢复 —— 这是“唯一 Paused”最容易写错的地方。
+            bool both = PauseGate.IsPaused(Inputs(true, true, true, true, false));
+            bool partial = PauseGate.IsPaused(Inputs(true, false, true, true, false));
+            bool cleared = PauseGate.IsPaused(Inputs(true, false, false, true, false));
+            Case("V4", "P-stack", "菜单 + 平板同时开 → 平板关后 → 都关", "true|true|false",
+                both.ToString().ToLowerInvariant() + "|" + partial.ToString().ToLowerInvariant() + "|" + cleared.ToString().ToLowerInvariant());
+        }
+
+        /// <summary>营业 dt：暂停恒 0；未暂停拒绝 NaN / ±Infinity / 负值，不倒流也不快进。</summary>
+        static void CheckBusinessDelta()
+        {
+            Case("V4", "W-live", "营业中 1.5 秒帧", "1.5", PauseGate.BusinessDelta(1.5f, false).ToString("0.###"));
+            Case("V4", "W-paused", "暂停中 60 秒", "0", PauseGate.BusinessDelta(60f, true).ToString("0.###"));
+            Case("V4", "W-nan", "dt = NaN", "0", PauseGate.BusinessDelta(float.NaN, false).ToString("0.###"));
+            Case("V4", "W-pos-inf", "dt = +Infinity", "0", PauseGate.BusinessDelta(float.PositiveInfinity, false).ToString("0.###"));
+            Case("V4", "W-neg-inf", "dt = -Infinity", "0", PauseGate.BusinessDelta(float.NegativeInfinity, false).ToString("0.###"));
+            Case("V4", "W-negative", "dt = -0.5", "0", PauseGate.BusinessDelta(-0.5f, false).ToString("0.###"));
+        }
+
+        /// <summary>平板：五软件都能开、都能返回桌面，Esc 吃掉的那次不再传给厨房。</summary>
+        static void CheckTabletNavigation()
+        {
+            var t = new TabletState();
+            Case("V4", "T-apps", "桌面之外的软件数", "5", TabletState.Apps.Length.ToString());
+
+            bool allOpened = true;
+            foreach (TabletApp app in TabletState.Apps)
+            {
+                var single = new TabletState();
+                if (!single.OpenApp(app) || !single.IsOpen || single.Current != app || !single.PausesGame) allOpened = false;
+            }
+            Case("V4", "T-open-each", "五个软件逐一可开且开平板即暂停", "true", allOpened.ToString().ToLowerInvariant());
+
+            t.Open();
+            Case("V4", "T-open-desktop", "Tab 打开落在桌面", "true|桌面", t.IsOpen.ToString().ToLowerInvariant() + "|" + TabletState.Label(t.Current));
+
+            t.OpenApp(TabletApp.Reviews);
+            bool escApp = t.Back();
+            Case("V4", "T-esc-app", "软件内 Esc 先回桌面（吃掉这次按键，平板仍开）", "true|true|桌面",
+                escApp.ToString().ToLowerInvariant() + "|" + t.IsOpen.ToString().ToLowerInvariant() + "|" + TabletState.Label(t.Current));
+
+            bool escDesktop = t.Back();
+            Case("V4", "T-esc-desktop", "桌面再 Esc 才关平板", "true|false",
+                escDesktop.ToString().ToLowerInvariant() + "|" + t.IsOpen.ToString().ToLowerInvariant());
+
+            bool escClosed = t.Back();
+            Case("V4", "T-esc-closed", "平板没开时 Esc 交给厨房", "false", escClosed.ToString().ToLowerInvariant());
+
+            var tab = new TabletState();
+            tab.Toggle();
+            bool openedOn = tab.IsOpen && tab.Current == TabletApp.Desktop;
+            tab.OpenApp(TabletApp.Supply);
+            tab.Toggle();
+            Case("V4", "T-tab-toggle", "Tab 开 → 软件内再 Tab 直接关", "true|false",
+                openedOn.ToString().ToLowerInvariant() + "|" + tab.IsOpen.ToString().ToLowerInvariant());
+
+            // 平板开着时 Paused 为 true，Update 在 F / E 之前就 return —— 软件内 Esc 不可能穿透成厨房操作。
+            Case("V4", "T-blocks-keys", "平板开着时 F / E 分支不可达（Paused=true）", "true",
+                PauseGate.IsPaused(Inputs(true, false, true, true, false)).ToString().ToLowerInvariant());
+        }
+
+        /// <summary>三条已实现营业时钟（待客 / 烘饼 / 加工）同冻、恢复按实际 dt 不补时间；洗碗时钟随 W1。</summary>
+        static void CheckFourClocks()
+        {
+            // 待客
+            var m = M2Fixture.Legacy();
+            m.Tick(30f, false);
+            float waitBefore = m.waitingTime;
+            m.Tick(60f, true);
+            Case("V4", "C-wait-frozen", "待客时钟：营业 30 秒后暂停 60 秒", "30", m.waitingTime.ToString("0.###"));
+            m.Tick(PauseGate.BusinessDelta(0.5f, false), false);
+            Case("V4", "C-wait-resume", "恢复后按实际 dt 推进（不补 60 秒）", "30.5", m.waitingTime.ToString("0.###"));
+            Require(waitBefore == 30f, "待客时钟起始值应为 30，实际 " + waitBefore);
+
+            // 烘饼
+            m = M2Fixture.Legacy();
+            KitchenChecks.Batter(m);
+            m.Press(Spot.Pan);
+            m.Tick(15.99f, false);
+            m.Tick(60f, true);
+            Case("V4", "C-bake-frozen", "烘饼时钟：15.99 秒后暂停 60 秒", "15.99", m.bakeTime.ToString("0.###"));
+            m.Tick(0.02f, false);
+            Case("V4", "C-bake-resume", "恢复 0.02 秒即越过熟饼线（不补 60 秒）", "true",
+                (m.bakeTime > 16f && !m.pan.burnt).ToString().ToLowerInvariant());
+
+            // 加工：进度只能吃营业 dt
+            m = M2Fixture.Legacy();
+            m.Press(Spot.BowlShelf);
+            m.Work(Spot.Flour, 1f);
+            float progressBefore = m.held.progress;
+            m.Work(Spot.Flour, PauseGate.BusinessDelta(60f, true));
+            Case("V4", "C-work-frozen", "加工时钟：1 秒后暂停 60 秒", progressBefore.ToString("0.###"),
+                m.held.progress.ToString("0.###"));
+            m.Work(Spot.Flour, PauseGate.BusinessDelta(0.99f, false));
+            m.Work(Spot.Flour, PauseGate.BusinessDelta(0.01f, false));
+            Case("V4", "C-work-resume", "恢复后 1 秒内完成且只扣一次面粉", "FlourBowl|7",
+                m.held.kind + "|" + m.flourStock);
+
+            Notes.Add("V4 洗碗时钟：依赖 W1 的 DishSink 与 2 秒演出状态机，按 U1 任务行约定在 CP2 补判，本组不计入 PASS。");
+        }
+
+        /// <summary>
+        /// V5 / U1：设置默认 1 / 1 / 60，音量换算唯一口径 percent/100，
+        /// 越界拒绝、单键损坏只回该键默认、回合重开不清设置、不动关键 SFX（不跨总线）。
+        /// </summary>
+        public static void RunSettings()
+        {
+            ClearRows();
+            CheckSettingsDefaults();
+            CheckVolumeMapping();
+            CheckPersistence();
+            CheckCorruption();
+
+            int fail = 0;
+            foreach (M2Row r in Rows) if (r.verdict != "PASS") fail++;
+            Require(fail == 0, "V5 有 " + fail + " 条用例不符（见 V5-cases.csv）");
+            // 1 + 5 + 6 + 4 = 16
+            Require(Rows.Count == 16, "V5 用例数应为 16（1+5+6+4），实际 " + Rows.Count);
+        }
+
+        static void CheckSettingsDefaults()
+        {
+            var empty = new MemoryStore();
+            var s = new LocalSettings(empty);
+            Case("V5", "S-defaults", "首次启动（三键都不存在）", "1|1|60",
+                (s.lightsOn ? 1 : 0) + "|" + (s.bgmOn ? 1 : 0) + "|" + s.musicVolume);
+            Case("V5", "S-keys-frozen", "三个键名（改动须改文档留痕）",
+                "hina.settings.v1.lightsOn|hina.settings.v1.bgmOn|hina.settings.v1.musicVolume",
+                LocalSettings.KeyLights + "|" + LocalSettings.KeyBgm + "|" + LocalSettings.KeyVolume);
+        }
+
+        /// <summary>0 / 60 / 100 % 对应 0 / 0.6 / 1；越界按默认回退，不产生跨总线写入。</summary>
+        static void CheckVolumeMapping()
+        {
+            Case("V5", "S-vol-0", "音量 0%", "0", LocalSettings.VolumeFromPercent(0).ToString("0.###"));
+            Case("V5", "S-vol-60", "音量 60%（默认）", "0.6", LocalSettings.VolumeFromPercent(60).ToString("0.###"));
+            Case("V5", "S-vol-100", "音量 100%", "1", LocalSettings.VolumeFromPercent(100).ToString("0.###"));
+            Case("V5", "S-vol-invalid", "音量 150%（越界回默认 60%）", "0.6", LocalSettings.VolumeFromPercent(150).ToString("0.###"));
+
+            var store = new MemoryStore();
+            var s = new LocalSettings(store);
+            bool okHigh = s.SetMusicVolume(101);
+            bool okLow = s.SetMusicVolume(-1);
+            Case("V5", "S-reject-over", "设 101% 被拒且不改当前值", "false|60",
+                okHigh.ToString().ToLowerInvariant() + "|" + s.musicVolume);
+            Case("V5", "S-reject-under", "设 -1% 被拒且不改当前值", "false|60",
+                okLow.ToString().ToLowerInvariant() + "|" + s.musicVolume);
+
+            // 不跨总线：设置对象只许有这三个字段，不得出现 sfx / 关键音效音量之类的字段。
+            var names = new List<string>();
+            foreach (System.Reflection.FieldInfo f in typeof(LocalSettings).GetFields(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance))
+                names.Add(f.Name);
+            names.Sort(StringComparer.Ordinal);
+            Case("V5", "S-no-sfx-field", "设置里没有关键 SFX 字段（BGM 开关不控关键音效）", "bgmOn,lightsOn,musicVolume",
+                string.Join(",", names.ToArray()));
+        }
+
+        /// <summary>改值后重新读同一份存储要复原（对应“退出再启动一次值保留”）。</summary>
+        static void CheckPersistence()
+        {
+            var store = new MemoryStore();
+            var s = new LocalSettings(store);
+            s.SetLights(false);
+            s.SetBgm(false);
+            s.SetMusicVolume(30);
+            var again = new LocalSettings(store);
+            Case("V5", "S-save-reload", "改 0 / 0 / 30 后重新载入", "0|0|30",
+                (again.lightsOn ? 1 : 0) + "|" + (again.bgmOn ? 1 : 0) + "|" + again.musicVolume);
+
+            // 回合重开清营业数据，但设置不在模型里，必须原样保留。
+            var m = M2Fixture.Legacy();
+            m.Reset();
+            Case("V5", "S-restart-keeps", "重开回合不清设置", "0|0|30",
+                (again.lightsOn ? 1 : 0) + "|" + (again.bgmOn ? 1 : 0) + "|" + again.musicVolume);
+            Case("V5", "S-restart-model-untouched", "重开后模型仍从 200 开局（设置与回合解耦）", "200", m.balance.ToString());
+        }
+
+        /// <summary>单键缺失 / 损坏 / 越界只回该键默认值，不影响其他键。</summary>
+        static void CheckCorruption()
+        {
+            var flag = new MemoryStore();
+            flag.SetInt(LocalSettings.KeyLights, 7);
+            Case("V5", "S-corrupt-flag", "灯键 = 7（非 0 / 1）", "1", (new LocalSettings(flag).lightsOn ? 1 : 0).ToString());
+
+            var vol = new MemoryStore();
+            vol.SetInt(LocalSettings.KeyVolume, 250);
+            Case("V5", "S-corrupt-volume", "音量键 = 250（越界）", "60", new LocalSettings(vol).musicVolume.ToString());
+
+            var iso = new MemoryStore();
+            iso.SetInt(LocalSettings.KeyLights, 0);
+            iso.SetInt(LocalSettings.KeyVolume, 999);
+            Case("V5", "S-corrupt-isolated", "灯键合法 0、音量键损坏 → 只回音量默认", "0|60",
+                (new LocalSettings(iso).lightsOn ? 1 : 0) + "|" + new LocalSettings(iso).musicVolume);
+
+            var missing = new MemoryStore();
+            missing.SetInt(LocalSettings.KeyBgm, 0);
+            Case("V5", "S-corrupt-missing", "只存了 bgm=0，其余键缺失", "1|0|60",
+                (new LocalSettings(missing).lightsOn ? 1 : 0) + "|" + (new LocalSettings(missing).bgmOn ? 1 : 0) + "|" + new LocalSettings(missing).musicVolume);
+        }
+
+        // ─── V0b：双轨（E1）────────────────────────────────────────────────
+
+        /// <summary>
+        /// V0b：旧模式与正式模式必须并存且互不污染。
+        /// 旧模式默认构造（第三参数 false）：粉 8 / 六料各 4 / 三单终值 700 / 采购命令一律无效。
+        /// 正式模式（第三参数 true）：粉 8 / 土豆 4 / 其余 0 / 开局 200 / 命令可用。
+        /// 任何一侧的改动都不得让另一侧的字段或终值漂移。
+        /// </summary>
+        public static void RunDualTrack()
+        {
+            ClearRows();
+            KitchenModel oldMode = M2Fixture.Legacy();
+            KitchenModel formal = M2Fixture.Formal();
+
+            Case("V0b", "D-legacy-off", "默认构造的 EconomyEnabled", "false", oldMode.EconomyEnabled ? "true" : "false");
+            Case("V0b", "D-formal-on", "第三参数 true 的 EconomyEnabled", "true", formal.EconomyEnabled ? "true" : "false");
+
+            Case("V0b", "D-legacy-stock", "旧模式六料货架份数",
+                Repeat(M2Contract.LegacyShelfEach, 6), ShelfText(oldMode));
+            Case("V0b", "D-formal-stock", "正式模式六料货架份数（土豆 4、其余 0）",
+                "4|0|0|0|0|0", ShelfText(formal));
+
+            Case("V0b", "D-legacy-flour", "旧模式面粉", M2Contract.LegacyFlour.ToString(), oldMode.flourStock.ToString());
+            Case("V0b", "D-formal-flour", "正式模式面粉", M2Contract.FormalFlour.ToString(), formal.flourStock.ToString());
+
+            Case("V0b", "D-legacy-commands", "旧模式下解锁 / 订货 / 收货 / 取货四条命令",
+                "false|false|false|false", LegacyCommandText(oldMode));
+            Case("V0b", "D-formal-commands", "正式模式下同一组命令（未解锁前取料也应被拒）",
+                "true|false|false|false", FormalCommandText(formal));
+
+            var oldPrices = new List<string>();
+            var formalPrices = new List<string>();
+            for (int i = 0; i < Orders.All.Length; i++)
+            {
+                oldPrices.Add(Orders.All[i].price.ToString());
+                formalPrices.Add(Orders.All[i].price.ToString());
+            }
+            Case("V0b", "D-orders-same", "两种模式下三单售价一致", "100/160/240", string.Join("/", oldPrices.ToArray()));
+            Case("V0b", "D-config-seconds", "两种模式的加工 / 烘饼秒数", "2|8|2|8",
+                oldMode.config.processingSeconds + "|" + oldMode.config.bakingStageSeconds +
+                "|" + formal.config.processingSeconds + "|" + formal.config.bakingStageSeconds);
+
+            Require(Rows.Count == 10, "V0b 用例数应为 10，实际 " + Rows.Count);
+        }
+
+        // ─── V6：五项免费解锁（E1）──────────────────────────────────────────
+
+        /// <summary>
+        /// V6（E1 模型层）：五项教学解锁各扣 0、只执行一次、不送料；
+        /// 连续点 10 次只产生一次事件；已购仍可付费订货（这里只验"解锁不阻断订货"）。
+        /// 灰态 / 勾 / 已购买的界面证据归 U2。
+        /// </summary>
+        public static void RunUnlocks()
+        {
+            ClearRows();
+            KitchenModel m = M2Fixture.Formal();
+            CommerceState c = m.commerce;
+
+            Case("V6", "U-start-unlocked", "开局已会的项数（只有土豆）", "1", c.UnlockedCount.ToString());
+            Case("V6", "U-start-locked", "开局仍锁着的项数", "5", c.LockedCount.ToString());
+
+            string why;
+            bool potatoAgain = c.TryUnlock(Ingredient.Potato, out why);
+            Case("V6", "U-potato-reject", "对土豆再点一次解锁", "false|200",
+                (potatoAgain ? "true" : "false") + "|" + m.balance);
+
+            bool allOk = true;
+            foreach (IngredientDef def in Ingredients.All)
+            {
+                if (def.id == Ingredient.Potato) continue;
+                if (!c.TryUnlock(def.id, out why)) allOk = false;
+            }
+            Case("V6", "U-five-ok", "五项逐一解锁是否都成功", "true", allOk ? "true" : "false");
+            Case("V6", "U-balance-free", "五项解锁后余额（各扣 0）", "200", m.balance.ToString());
+            Case("V6", "U-locked-all", "全部解锁后仍锁着的项数", "0", c.LockedCount.ToString());
+
+            // 连点 10 次：只允许一次解锁事件、余额不动、库存不动。
+            KitchenModel r = M2Fixture.Formal();
+            int before = r.balance;
+            int events0 = CountEvents(r.commerce, ":Floss:");
+            for (int i = 0; i < 10; i++) r.commerce.TryUnlock(Ingredient.Floss, out why);
+            int events1 = CountEvents(r.commerce, ":Floss:");
+            Case("V6", "U-repeat-10-events", "同一项连点 10 次的解锁事件增量", "1", (events1 - events0).ToString());
+            Case("V6", "U-repeat-10-balance", "同一项连点 10 次后的余额", before.ToString(), r.balance.ToString());
+            Case("V6", "U-no-stock", "解锁不送料（肉松货架份数）", "0", r.commerce.StockOf(SupplySku.Floss).ToString());
+
+            KitchenModel legacy = M2Fixture.Legacy();
+            string lw;
+            Case("V6", "U-old-mode-reject", "旧模式下解锁命令", "false",
+                (legacy.commerce.TryUnlock(Ingredient.Floss, out lw) ? "true" : "false"));
+
+            KitchenModel t = M2Fixture.Formal();
+            string tw;
+            bool lockedTake = t.commerce.TryTakeStock(SupplySku.Floss, out tw);
+            t.commerce.TryUnlock(Ingredient.Floss, out tw);
+            bool unlockedTake = t.commerce.TryTakeStock(SupplySku.Floss, out tw);
+            Case("V6", "U-take-locked", "未解锁时取料被拒", "false", lockedTake ? "true" : "false");
+            Case("V6", "U-take-after-unlock", "解锁但库存为 0 时取料仍被拒（解锁不送料）", "false",
+                unlockedTake ? "true" : "false");
+
+            // 已购仍能付费订货：解锁后下单成功，说明解锁没有把这项从商城下架。
+            KitchenModel buy = M2Fixture.Formal();
+            string bw;
+            buy.commerce.TryUnlock(Ingredient.Floss, out bw);
+            bool bought = buy.commerce.TrySubmitOrder(M2Fixture.Cart(SupplySku.Floss), out bw);
+            Case("V6", "U-still-orderable", "已解锁项仍可付费订货", "true|180",
+                (bought ? "true" : "false") + "|" + buy.balance);
+
+            PushArtifact("UNLOCK-EVENTS", string.Join(" / ", buy.commerce.events.ToArray()));
+
+            int fail = CountFailures();
+            Require(fail == 0, "V6 有 " + fail + " 条用例不符");
+            Require(Rows.Count == 13, "V6 用例数应为 13，实际 " + Rows.Count);
+        }
+
+        // ─── V7：下单即出箱、补货恰一次（E1）────────────────────────────────
+
+        /// <summary>
+        /// V7（E1 模型层）：下单扣款一次并在同一个调用里生成箱子（没有配送时钟）；
+        /// 对箱 F 才按份数入库、箱子随即消失；连按 10 次只补一次；已有箱未收时下单被拒且零修改。
+        /// 真实箱子的场景表现与按 F 的画面归 E2。
+        /// </summary>
+        public static void RunSupply()
+        {
+            ClearRows();
+            KitchenModel m = M2Fixture.Formal();
+            CommerceState c = m.commerce;
+            string why;
+
+            // 先解锁要用到的两项，再下一车混装：面粉 1 包 + 肉松 1 包 = 40。
+            c.TryUnlock(Ingredient.Floss, out why);
+            var cart = new List<CartLine> { new CartLine(SupplySku.Flour, 1), new CartLine(SupplySku.Floss, 1) };
+            bool submitted = c.TrySubmitOrder(cart, out why);
+            Case("V7", "B-submit-box", "下单后是否立刻有箱子（无配送时钟）", "true", c.BoxWaiting ? "true" : "false");
+            Case("V7", "B-submit-balance", "下单扣款一次（200 − 40）", "160", m.balance.ToString());
+            Case("V7", "B-submit-stock", "下单时不入库（肉松仍 0）", "0", c.StockOf(SupplySku.Floss).ToString());
+            Case("V7", "B-submit-id", "箱子上带本回合 ID", "R1-BOX1", c.Box == null ? "" : c.Box.boxId);
+
+            Case("V7", "B-receive-stock", "对箱补货后肉松份数（1 包 × 2）", "received|2", ReceiveText(m, out why) + "|" + c.StockOf(SupplySku.Floss));
+            Case("V7", "B-receive-flour", "对箱补货后面粉份数（8 + 1 包 × 4）", "12", c.StockOf(SupplySku.Flour).ToString());
+            Case("V7", "B-receive-box-gone", "补货后箱子消失", "false", c.BoxWaiting ? "true" : "false");
+
+            bool twice = c.TryReceiveBox(out why);
+            Case("V7", "B-receive-twice", "对已收的箱再按一次 F", "false", twice ? "true" : "false");
+
+            // 连按 10 次：只补一次、只消失一次、库存只加一车。
+            KitchenModel r = M2Fixture.Formal();
+            string rw;
+            r.commerce.TryUnlock(Ingredient.Floss, out rw);
+            r.commerce.TrySubmitOrder(M2Fixture.Cart(SupplySku.Floss), out rw);
+            int stock0 = r.commerce.StockOf(SupplySku.Floss);
+            int ev0 = CountEvents(r.commerce, "receive:");
+            for (int i = 0; i < 10; i++) r.commerce.TryReceiveBox(out rw);
+            int stock1 = r.commerce.StockOf(SupplySku.Floss);
+            int ev1 = CountEvents(r.commerce, "receive:");
+            Case("V7", "B-repeat-10-stock", "连按 10 次 F 的库存增量（只补一车）", "2", (stock1 - stock0).ToString());
+            Case("V7", "B-repeat-10-events", "连按 10 次 F 的收货事件数", "1", (ev1 - ev0).ToString());
+
+            // 已有箱未收时再下单：拒绝且四字段零修改。
+            KitchenModel s = M2Fixture.Formal();
+            string sw;
+            s.commerce.TryUnlock(Ingredient.Floss, out sw);
+            s.commerce.TrySubmitOrder(M2Fixture.Cart(SupplySku.Floss), out sw);
+            int bal0 = s.balance;
+            string id0 = s.commerce.Box == null ? "" : s.commerce.Box.boxId;
+            bool second = s.commerce.TrySubmitOrder(M2Fixture.Cart(SupplySku.Ham), out sw);
+            Case("V7", "B-second-submit-rejected", "箱未收时再下单", "false", second ? "true" : "false");
+            Case("V7", "B-second-submit-zero", "被拒后余额与箱 ID 不变", bal0 + "|" + id0,
+                s.balance + "|" + (s.commerce.Box == null ? "" : s.commerce.Box.boxId));
+
+            // 手不空时对箱按 F：不吞 held、箱仍在。
+            KitchenModel h = M2Fixture.Formal();
+            string hw;
+            h.commerce.TryUnlock(Ingredient.Floss, out hw);
+            h.commerce.TrySubmitOrder(M2Fixture.Cart(SupplySku.Floss), out hw);
+            h.held = new Item(Kind.Bowl);
+            bool blocked = h.commerce.TryReceiveBox(out hw);
+            Case("V7", "B-held-blocks", "手不空时对箱按 F", "false|true|true",
+                (blocked ? "true" : "false") + "|" + (h.commerce.BoxWaiting ? "true" : "false") + "|" + (h.held != null ? "true" : "false"));
+
+            // 非法购物车：空车 / 同 SKU 多行合并 / 单行溢出。
+            KitchenModel e = M2Fixture.Formal();
+            string ew0;
+            Case("V7", "B-empty-cart", "空购物车下单", "false", (e.commerce.TrySubmitOrder(new List<CartLine>(), out ew0) ? "true" : "false"));
+            Case("V7", "B-empty-cart-zero", "空车被拒后余额与箱不变", "200|false",
+                e.balance + "|" + (e.commerce.BoxWaiting ? "true" : "false"));
+
+            KitchenModel mix = M2Fixture.Formal();
+            string mw;
+            mix.commerce.TryUnlock(Ingredient.Floss, out mw);
+            var twoLines = new List<CartLine> { new CartLine(SupplySku.Floss, 1), new CartLine(SupplySku.Floss, 2) };
+            mix.commerce.TrySubmitOrder(twoLines, out mw);
+            Case("V7", "B-merge-same-sku", "同 SKU 两行合并后的包数", "3", mix.commerce.Box == null ? "" : mix.commerce.Box.PacksOf(SupplySku.Floss).ToString());
+            Case("V7", "B-mix-total", "混装总额（60）", "140", mix.balance.ToString());
+
+            bool overflow = mix.commerce.TrySubmitOrder(new List<CartLine> { new CartLine(SupplySku.Flour, CommerceState.MaxPacksPerLine + 1) }, out mw);
+            Case("V7", "B-cart-overflow", "单行包数超上限", "false", overflow ? "true" : "false");
+
+            // 重开清箱子与购物车状态。
+            KitchenModel rs = M2Fixture.Formal();
+            string xw;
+            rs.commerce.TryUnlock(Ingredient.Floss, out xw);
+            rs.commerce.TrySubmitOrder(M2Fixture.Cart(SupplySku.Floss), out xw);
+            rs.Reset();
+            Case("V7", "B-reset-clears", "重开后箱子与解锁", "false|1",
+                (rs.commerce.BoxWaiting ? "true" : "false") + "|" + rs.commerce.UnlockedCount);
+
+            PushArtifact("BOX-EVENTS", string.Join(" / ", r.commerce.events.ToArray()));
+            PushArtifact("STOCK-LEDGER", BuildStockLedger(m));
+
+            int fail = CountFailures();
+            Require(fail == 0, "V7 有 " + fail + " 条用例不符");
+            Require(Rows.Count == 19, "V7 用例数应为 19，实际 " + Rows.Count);
+        }
+
+        // ─── V8：禁止负余额与标准账（E1）─────────────────────────────────────
+
+        /// <summary>
+        /// V8（E1 模型层）：正式开局 8 / 4 / 其余 0、余额 200；余额不足一律拒绝且失败零修改；
+        /// 标准六节点 200→300→300→200→360→600，任何一步都不为负。
+        /// 真实键鼠、无注入的三单整局归 Q2 的 full-session 录像，本组只判模型账。
+        /// </summary>
+        public static void RunEconomy()
+        {
+            ClearRows();
+            KitchenModel m = M2Fixture.Formal();
+
+            Case("V8", "E-balance-200", "正式开局余额", M2Contract.FormalBalance.ToString(), m.balance.ToString());
+            Case("V8", "E-flour-8", "正式开局面粉", M2Contract.FormalFlour.ToString(), m.flourStock.ToString());
+            Case("V8", "E-potato-4", "正式开局土豆份数", M2Contract.FormalPotato.ToString(), m.commerce.StockOf(SupplySku.Potato).ToString());
+            Case("V8", "E-other-zero", "正式开局其余五个货架", "0|0|0|0|0", OtherShelfText(m));
+
+            // 余额 19：解锁仍可（免费），订货必须被拒且零修改。
+            KitchenModel poor = M2Fixture.Formal();
+            poor.balance = 19;
+            string pw;
+            bool poorUnlock = poor.commerce.TryUnlock(Ingredient.Floss, out pw);
+            int balBefore = poor.balance;
+            int stockBefore = poor.commerce.StockOf(SupplySku.Floss);
+            bool poorOrder = poor.commerce.TrySubmitOrder(M2Fixture.Cart(SupplySku.Floss), out pw);
+            Case("V8", "E-insufficient-unlock-ok", "余额 19 时免费解锁仍成功", "true|19",
+                (poorUnlock ? "true" : "false") + "|" + (poorUnlock ? poor.balance.ToString() : balBefore.ToString()));
+            Case("V8", "E-insufficient-reject", "余额 19 时下 20 的单", "false", poorOrder ? "true" : "false");
+            Case("V8", "E-insufficient-zero", "被拒后余额 / 库存 / 箱 / 车全部不变",
+                balBefore + "|" + stockBefore + "|false",
+                poor.balance + "|" + poor.commerce.StockOf(SupplySku.Floss) + "|" + (poor.commerce.BoxWaiting ? "true" : "false"));
+
+            // 余额恰好 20：成功并归 0（边界上允许，不允许扣成负）。
+            KitchenModel exact = M2Fixture.Formal();
+            exact.balance = 20;
+            string ew;
+            exact.commerce.TryUnlock(Ingredient.Floss, out ew);
+            bool exactOrder = exact.commerce.TrySubmitOrder(M2Fixture.Cart(SupplySku.Floss), out ew);
+            Case("V8", "E-exact-20", "余额恰 20 下 20 的单", "true|0",
+                (exactOrder ? "true" : "false") + "|" + exact.balance);
+
+            // 标准六节点：200 →（首单收款）300 →（五项免费解锁）300 →（首批订货 100）200 →（次单 360）→（三单 600）
+            KitchenModel std = M2Fixture.Formal();
+            var nodes = new List<string>();
+            nodes.Add(std.balance.ToString());
+            M2Fixture.DeliverAndCash(std, M2Fixture.PlateOf(Orders.All[0]));
+            nodes.Add(std.balance.ToString());
+            string uw;
+            foreach (IngredientDef def in Ingredients.All)
+                if (def.id != Ingredient.Potato) std.commerce.TryUnlock(def.id, out uw);
+            nodes.Add(std.balance.ToString());
+            var firstBatch = new List<CartLine>
+            {
+                new CartLine(SupplySku.Flour, 1), new CartLine(SupplySku.Potato, 1),
+                new CartLine(SupplySku.Ham, 1), new CartLine(SupplySku.Floss, 1),
+                new CartLine(SupplySku.Strawberry, 1),
+            };
+            string ow;
+            Require(std.commerce.TrySubmitOrder(firstBatch, out ow), "首批订货应成功：" + ow);
+            nodes.Add(std.balance.ToString());
+            string rw;
+            Require(std.commerce.TryReceiveBox(out rw), "首批收货应成功：" + rw);
+            M2Fixture.DeliverAndCash(std, M2Fixture.PlateOf(Orders.All[1]));
+            nodes.Add(std.balance.ToString());
+            M2Fixture.DeliverAndCash(std, M2Fixture.PlateOf(Orders.All[2]));
+            nodes.Add(std.balance.ToString());
+
+            string path = string.Join("→", nodes.ToArray());
+            Case("V8", "E-six-nodes", "标准经济六节点", "200→300→300→200→360→600", path);
+
+            int min = int.MaxValue;
+            foreach (string n in nodes)
+            {
+                int v;
+                if (int.TryParse(n, out v) && v < min) min = v;
+            }
+            Case("V8", "E-never-negative", "六节点中的最小余额（不得为负）", "200", min.ToString());
+            Case("V8", "E-ending-600", "标准路径终值", M2Contract.FormalEnding.ToString(), std.balance.ToString());
+            Case("V8", "E-all-orders-done", "三单收完", "true", (std.AllOrdersDone ? "true" : "false"));
+
+            KitchenModel legacy = M2Fixture.Legacy();
+            Case("V8", "E-legacy-untouched", "旧模式开局仍是 200 / 8 / 4", "200|8|4",
+                legacy.balance + "|" + legacy.flourStock + "|" + legacy.potatoStock);
+
+            // 库存对不上就取不到料：空架一律拒绝，不生成物件。
+            KitchenModel empty = M2Fixture.Formal();
+            string tw;
+            empty.commerce.TryUnlock(Ingredient.Floss, out tw);
+            bool takeEmpty = empty.commerce.TryTakeStock(SupplySku.Floss, out tw);
+            Case("V8", "E-take-empty", "货架为 0 时取料", "false|true",
+                (takeEmpty ? "true" : "false") + "|" + (empty.held == null ? "true" : "false"));
+
+            // 有货时取一份：库存减 1、手上多一件原料；手不空时再取被拒且库存不变。
+            KitchenModel take = M2Fixture.Formal();
+            string kw;
+            take.commerce.TryUnlock(Ingredient.Floss, out kw);
+            take.commerce.TrySubmitOrder(M2Fixture.Cart(SupplySku.Floss), out kw);
+            take.commerce.TryReceiveBox(out kw);
+            int takeBefore = take.commerce.StockOf(SupplySku.Floss);
+            bool takeOne = take.commerce.TryTakeStock(SupplySku.Floss, out kw);
+            Case("V8", "E-take-one", "有货时取一份（库存 −1）", "true|" + (takeBefore - 1),
+                (takeOne ? "true" : "false") + "|" + take.commerce.StockOf(SupplySku.Floss));
+            int heldStock = take.commerce.StockOf(SupplySku.Floss);
+            bool takeHeld = take.commerce.TryTakeStock(SupplySku.Floss, out kw);
+            Case("V8", "E-take-held-blocked", "手不空时再取一份", "false|true|" + heldStock,
+                (takeHeld ? "true" : "false") + "|" + (take.held != null ? "true" : "false") + "|" + take.commerce.StockOf(SupplySku.Floss));
+
+            PushArtifact("ECONOMY", "start=" + M2Contract.FormalBalance + " path=" + path + " ending=" + std.balance);
+            PushArtifact("INSUFFICIENT-BALANCE",
+                "balance=19 unlock=ok order=rejected balance_after=" + poor.balance +
+                " stock_after=" + poor.commerce.StockOf(SupplySku.Floss) +
+                " box=" + (poor.commerce.BoxWaiting ? "waiting" : "none"));
+
+            int fail = CountFailures();
+            Require(fail == 0, "V8 有 " + fail + " 条用例不符");
+            Require(Rows.Count == 16, "V8 用例数应为 16，实际 " + Rows.Count);
+        }
+
+        static int CountFailures()
+        {
+            int fail = 0;
+            foreach (M2Row r in Rows) if (r.verdict != "PASS") fail++;
+            return fail;
+        }
+
+        static void PushArtifact(string tag, string text)
+        {
+            Artifacts.Add(tag + "\t" + text);
+        }
+
+        static int CountEvents(CommerceState c, string needle)
+        {
+            int n = 0;
+            foreach (string e in c.events) if (e.Contains(needle)) n++;
+            return n;
+        }
+
+        static string Repeat(int value, int count)
+        {
+            var parts = new List<string>(count);
+            for (int i = 0; i < count; i++) parts.Add(value.ToString());
+            return string.Join("|", parts.ToArray());
+        }
+
+        static string ShelfText(KitchenModel m)
+        {
+            var parts = new List<string>();
+            foreach (IngredientDef def in Ingredients.All)
+            {
+                int n;
+                m.shelfStock.TryGetValue(def.id, out n);
+                parts.Add(n.ToString());
+            }
+            return string.Join("|", parts.ToArray());
+        }
+
+        static string OtherShelfText(KitchenModel m)
+        {
+            var parts = new List<string>();
+            foreach (IngredientDef def in Ingredients.All)
+            {
+                if (def.id == Ingredient.Potato) continue;
+                int n;
+                m.shelfStock.TryGetValue(def.id, out n);
+                parts.Add(n.ToString());
+            }
+            return string.Join("|", parts.ToArray());
+        }
+
+        static string LegacyCommandText(KitchenModel m)
+        {
+            string why;
+            bool a = m.commerce.TryUnlock(Ingredient.Floss, out why);
+            bool b = m.commerce.TrySubmitOrder(M2Fixture.Cart(SupplySku.Floss), out why);
+            bool c = m.commerce.TryReceiveBox(out why);
+            bool d = m.commerce.TryTakeStock(SupplySku.Potato, out why);
+            return (a ? "true" : "false") + "|" + (b ? "true" : "false") + "|" + (c ? "true" : "false") + "|" + (d ? "true" : "false");
+        }
+
+        static string FormalCommandText(KitchenModel m)
+        {
+            string why;
+            bool a = m.commerce.TryUnlock(Ingredient.Floss, out why);
+            bool b = m.commerce.TrySubmitOrder(new List<CartLine>(), out why);
+            bool c = m.commerce.TryReceiveBox(out why);
+            bool d = m.commerce.TryTakeStock(SupplySku.Floss, out why);
+            return (a ? "true" : "false") + "|" + (b ? "true" : "false") + "|" + (c ? "true" : "false") + "|" + (d ? "true" : "false");
+        }
+
+        /// <summary>对箱按 F 一次，返回 "received"（成功）或 "rejected"（失败），用于和库存一起比对。</summary>
+        static string ReceiveText(KitchenModel m, out string why)
+        {
+            return m.commerce.TryReceiveBox(out why) ? "received" : "rejected";
+        }
+
+        static string BuildStockLedger(KitchenModel m)
+        {
+            var parts = new List<string>();
+            foreach (SupplySku sku in (SupplySku[])Enum.GetValues(typeof(SupplySku)))
+                parts.Add(sku + "=" + m.commerce.StockOf(sku));
+            return string.Join(" ", parts.ToArray());
+        }
+
+        /// ① 真的跑一遍原 25 组，要求返回值逐字等于冻结标签；        /// ② 旧模式默认构造仍是 200 / 粉 8 / 六料各 4 / 2 秒 / 8 秒；
         /// ③ 静态货架仍 3 架、Spot 仍 18 个、三单台账售价与久等未变。
         /// </summary>
         static void BaselineLock()

@@ -105,6 +105,11 @@ public static class Milestone2Build
     static void WriteGroupArtifacts(string dir, string group)
     {
         if (group == "V2") { WriteReviewArtifacts(dir); return; }
+        if (group == "V4") { WritePauseArtifacts(dir); return; }
+        if (group == "V5") { WriteSettingsArtifacts(dir); return; }
+        if (group == "V6") { WriteUnlockArtifacts(dir); return; }
+        if (group == "V7") { WriteSupplyArtifacts(dir); return; }
+        if (group == "V8") { WriteEconomyArtifacts(dir); return; }
         if (group != "V1") return;
         File.WriteAllText(Path.Combine(dir, "comments.txt"),
             "V1 评论拼装（主句 焦 > 错 > 等 > 好；复合失误只追加事实句）\n" + string.Join("\n", M2Checks.Notes.ToArray()),
@@ -156,6 +161,124 @@ public static class Milestone2Build
             "④ 重开清空条目并换回合 ID，reviewId = 回合ID + orderId 因此不会与上一轮混同。\n" +
             "逐例证据见 V2-cases.csv；快照见 review-history.json；平均星见 average.csv。\n",
             new UTF8Encoding(false));
+    }
+
+    /// <summary>
+    /// U1 / V4：把逐例表与“唯一 Paused 公式”口径一起留档。
+    /// 真实输入（Tab / Esc / 失焦）由 pause-input.mp4 承载，这里只落数据层。
+    /// </summary>
+    static void WritePauseArtifacts(string dir)
+    {
+        var sb = new StringBuilder();
+        sb.AppendLine("# V4 暂停取证（U1）");
+        sb.AppendLine("Paused = !started || menuOpen || tabletOpen || (!focused && !automated)");
+        sb.AppendLine("营业dt = Paused ? 0 : (NaN / +-Infinity / 负值 ? 0 : frameDt)");
+        sb.AppendLine("四条营业时钟：待客 waitingTime / 烘饼 bakeTime / 加工 item.progress / 洗碗（随 W1，CP2 补判）");
+        sb.AppendLine();
+        sb.AppendLine("case,input,expect,actual,verdict");
+        foreach (M2Row r in M2Checks.Rows) sb.AppendLine(Join(r.caseId, r.input, r.expect, r.actual, r.verdict));
+        File.WriteAllText(Path.Combine(dir, "pause-cases.txt"), sb.ToString(), new UTF8Encoding(false));
+
+        var notes = new StringBuilder();
+        foreach (string note in M2Checks.Notes) notes.AppendLine(note);
+        if (notes.Length > 0) File.WriteAllText(Path.Combine(dir, "pause-notes.txt"), notes.ToString(), new UTF8Encoding(false));
+    }
+
+    /// <summary>
+    /// U1 / V5：设置三键、换算表与保留规则。
+    /// settings-relaunch.log 里说明：memory-store 重载等价于“退出再启动”，
+    /// 真实进程重启的那一次由独立播放器追加（不得用这里的记录冒充）。
+    /// </summary>
+    static void WriteSettingsArtifacts(string dir)
+    {
+        var sb = new StringBuilder();
+        sb.AppendLine("{");
+        sb.AppendLine("  \"keys\": {");
+        sb.AppendLine("    \"lightsOn\": \"" + LocalSettings.KeyLights + "\",");
+        sb.AppendLine("    \"bgmOn\": \"" + LocalSettings.KeyBgm + "\",");
+        sb.AppendLine("    \"musicVolume\": \"" + LocalSettings.KeyVolume + "\"");
+        sb.AppendLine("  },");
+        sb.AppendLine("  \"defaults\": { \"lightsOn\": " + LocalSettings.DefaultLightsOn + ", \"bgmOn\": " + LocalSettings.DefaultBgmOn + ", \"musicVolume\": " + LocalSettings.DefaultMusicVolume + " },");
+        sb.AppendLine("  \"volumeMapping\": [ { \"percent\": 0, \"bgmVolume\": 0.0 }, { \"percent\": 60, \"bgmVolume\": 0.6 }, { \"percent\": 100, \"bgmVolume\": 1.0 } ],");
+        sb.AppendLine("  \"rules\": [\"BGM 开关只控音乐总线\", \"关键 SFX 不受设置影响\", \"重开回合与退出再启动都保留\", \"单键损坏只回该键默认\"]");
+        sb.AppendLine("}");
+        File.WriteAllText(Path.Combine(dir, "settings.json"), sb.ToString(), new UTF8Encoding(false));
+
+        var log = new StringBuilder();
+        log.AppendLine("# settings-relaunch：计划口径记录");
+        log.AppendLine("mode=memory-store-reload（同一份存储新建 LocalSettings，等价于退出后再启动；真实进程重启待独立播放器取证）");
+        foreach (M2Row r in M2Checks.Rows)
+            if (r.caseId == "S-defaults" || r.caseId == "S-save-reload" || r.caseId == "S-corrupt-isolated" || r.caseId == "S-vol-60")
+                log.AppendLine(Join(r.caseId, r.input, r.expect, r.actual, r.verdict));
+        File.WriteAllText(Path.Combine(dir, "settings-relaunch.log"), log.ToString(), new UTF8Encoding(false));
+    }
+
+    /// <summary>
+    /// E1 / V6：五项教学免费解锁的事件流。只记模型事件，点击与否由 U2 的界面取证。
+    /// </summary>
+    static void WriteUnlockArtifacts(string dir)
+    {
+        var sb = new StringBuilder();
+        sb.AppendLine("# V6 解锁事件（E1，界面取证归 U2）");
+        sb.AppendLine("规则：Potato 开局已有；其余五项由王大锤第二单教学免费解锁，扣 0、只执行一次、不增加库存。");
+        sb.AppendLine("已解锁再点不产生事件；旧模式下四条命令一律拒绝。");
+        sb.AppendLine();
+        sb.AppendLine("event-log," + Artifact("UNLOCK-EVENTS"));
+        File.WriteAllText(Path.Combine(dir, "unlock-events.csv"), sb.ToString(), new UTF8Encoding(false));
+    }
+
+    /// <summary>
+    /// E1 / V7：箱子状态转移与库存台账。箱子的可见落点与拾取动画归 E2。
+    /// </summary>
+    static void WriteSupplyArtifacts(string dir)
+    {
+        var box = new StringBuilder();
+        box.AppendLine("# V7 订货箱事件（E1）");
+        box.AppendLine("规则：下单成功当场在 SupplyWindow 固定落点生成箱子（无配送时钟、无 InTransit）；");
+        box.AppendLine("对箱短按 F 一次性补货并令箱消失；已有箱未收时再下单整条拒绝且零修改。");
+        box.AppendLine();
+        box.AppendLine("event-log," + Artifact("BOX-EVENTS"));
+        File.WriteAllText(Path.Combine(dir, "box-events.csv"), box.ToString(), new UTF8Encoding(false));
+
+        var ledger = new StringBuilder();
+        ledger.AppendLine("# V7 库存台账（原料份数真值）");
+        ledger.AppendLine("单位：Stock = 原料份数；箱内包数 × 每包份数 = 入库份数（面粉 4 / 其余 2）。");
+        ledger.AppendLine();
+        ledger.AppendLine("sku=stock," + Artifact("STOCK-LEDGER"));
+        File.WriteAllText(Path.Combine(dir, "stock-ledger.csv"), ledger.ToString(), new UTF8Encoding(false));
+    }
+
+    /// <summary>
+    /// E1 / V8：正式模式六节点与余额不足的拒绝记录。真实键鼠路径由 Q2 的录像承载。
+    /// </summary>
+    static void WriteEconomyArtifacts(string dir)
+    {
+        var econ = new StringBuilder();
+        econ.AppendLine("# V8 正式模式经济（E1）");
+        econ.AppendLine("标准账：200 开局 → 首单收款 300 → 教学免费解锁仍 300 → 首批订货 200 → 第二笔收款 360 → 第三笔收款 600。");
+        econ.AppendLine("解锁扣 0（UnlockPrice = 0），首批订货 = 粉/土豆/火腿/肉松/草莓各 1 包 = 100。");
+        econ.AppendLine();
+        econ.AppendLine("path," + Artifact("ECONOMY"));
+        File.WriteAllText(Path.Combine(dir, "economy.csv"), econ.ToString(), new UTF8Encoding(false));
+
+        var bad = new StringBuilder();
+        bad.AppendLine("# V8 余额不足拒绝（失败零修改、余额不为负）");
+        bad.AppendLine("判定在写入之前统一做：balance >= 总价才扣；不足则整条失败，balance / 库存 / 箱 / 购物车四字段零修改。");
+        bad.AppendLine();
+        bad.AppendLine("case-detail," + Artifact("INSUFFICIENT-BALANCE"));
+        File.WriteAllText(Path.Combine(dir, "insufficient-balance.csv"), bad.ToString(), new UTF8Encoding(false));
+    }
+
+    /// <summary>取 M2Checks.Artifacts 里某个 tag 的内容；缺失时回一句可判的说明，不伪造数值。</summary>
+    static string Artifact(string tag)
+    {
+        foreach (string block in M2Checks.Artifacts)
+        {
+            int tab = block.IndexOf('\t');
+            if (tab < 0) continue;
+            if (block.Substring(0, tab) == tag) return block.Substring(tab + 1);
+        }
+        return "(未记录 " + tag + ")";
     }
 
     /// <summary>B1 起：逐例证据（组 / 用例 / 输入 / 期望 / 实际 / 判定），供判据文档直接引用。</summary>

@@ -337,7 +337,12 @@ namespace MeowKitchen
 
     public class KitchenModel
     {
+        /// <summary>M2-E1：正式模式开局货架（v1.7 §12.2）——土豆 4 份，其余五种 0，面粉 8。</summary>
+        public const int EconomyPotatoStock = 4;
+
         public readonly PrototypeConfig config;
+        /// <summary>M2-E1：本模型是否走正式经济模式；旧模式恒 false，所有采购命令都不生效。</summary>
+        readonly bool economy;
         /// <summary>M1-D2a：三单台账。Reset() 回到 ORDER-01，交付并收完钱才前进一单。</summary>
         public readonly OrderBook book;
         public readonly Dictionary<Spot, Item> slots = new Dictionary<Spot, Item>();
@@ -382,12 +387,26 @@ namespace MeowKitchen
         /// <summary>D2c：刚交付那单的订单。收钱后 book 会前进到下一单，评价页必须读它而不是 book.Current。</summary>
         public OrderDef rated;
         public string message, review = "";
-        public KitchenModel(PrototypeConfig settings = null, OrderDef[] orderList = null)
+        /// <summary>
+        /// M2-E1（冻结点④）：正式经济模式的唯一命令入口。默认构造下 Enabled 为 false，
+        /// 所有 Try* 一律返回 false 且不改任何字段，旧 25 组与 -prototype-smoke 走这条。
+        /// </summary>
+        public readonly CommerceState commerce;
+        /// <summary>
+        /// 单一构造：第三个参数默认 false，因此 <c>new KitchenModel()</c>、
+        /// <c>new KitchenModel(settings)</c>、<c>new KitchenModel(settings, orders)</c> 全部照旧走旧模式。
+        /// 不能再另加一个 (settings, orderList) 重载——两个全可选签名会让所有既有调用点 CS0121 二义。
+        /// </summary>
+        public KitchenModel(PrototypeConfig settings = null, OrderDef[] orderList = null, bool enableEconomy = false)
         {
             config = settings ?? new PrototypeConfig();
             book = new OrderBook(orderList ?? Orders.All);
+            economy = enableEconomy;
+            commerce = new CommerceState(this, enableEconomy);
             Reset();
         }
+        /// <summary>正式模式（enableEconomy=true）与旧试作模式的分叉点；旧模式恒 false。</summary>
+        public bool EconomyEnabled { get { return commerce != null && commerce.Enabled; } }
         /// <summary>当前该做的这一单；三单都交付收完钱后为最后一单（Done 为真）。</summary>
         public OrderDef Order { get { return book.Current; } }
         public string CustomerName { get { OrderDef o = Order; return o == null ? "客人" : o.customer; } }
@@ -410,12 +429,21 @@ namespace MeowKitchen
             slots[Spot.ExtinguisherShelf] = new Item(Kind.Extinguisher);
             held = pan = null; bakeTime = waitingTime = 0; flourStock = 8;
             shelfStock.Clear();
-            foreach (IngredientDef def in Ingredients.All) shelfStock[def.id] = config.prototypeShelfStock;
+            if (economy) {
+                // M2-E1（冻结点④）：正式模式初始 粉8 / 土豆4 / 其余0（v1.7 §12.2）。
+                // 其余五种原料必须靠教学解锁后订货才拿得到，所以开局就是 0，不给"试作余量"。
+                foreach (IngredientDef def in Ingredients.All)
+                    shelfStock[def.id] = def.id == Ingredient.Potato ? EconomyPotatoStock : 0;
+            } else {
+                foreach (IngredientDef def in Ingredients.All) shelfStock[def.id] = config.prototypeShelfStock;
+            }
             balance = config.initialBalance; moneyOnTable = stars = 0; served = settled = false; review = "";
             // M2-B2：重开清空本回合评价并换回合 ID（reviewId = 回合ID + orderId），
             // 这样即使复用同三单，也不会把上一轮的评价误认成同一份交付。
             roundCount++;
             reviews.Reset("R" + roundCount);
+            // M2-E1：箱子 / 解锁 / 事件计数一起回初始；回合 ID 与评价共用，便于对账。
+            commerce.Reset("R" + roundCount);
             rated = null;
             book.Reset();
             message = OrderLine();

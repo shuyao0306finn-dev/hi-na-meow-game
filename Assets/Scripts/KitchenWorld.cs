@@ -26,6 +26,11 @@ namespace MeowKitchen
         public GameObject catVisual;
         public TextMesh orderSignText;
         public Camera cameraView;
+        /// <summary>U1：店灯开关要能改这盏主光的强度，所以从局部变量提成字段。</summary>
+        public Light sunLight;
+        public const float SunIntensityOn = 1.15f;
+        public const float SunIntensityOff = .18f;
+        public const float AmbientOn = .7f, AmbientOff = .16f;
         public Font chineseFont;
         public Color cream = new Color(.94f,.89f,.79f), wood = new Color(.57f,.36f,.23f), sage = new Color(.48f,.64f,.54f);
         public Material Mat(Color color)
@@ -55,8 +60,9 @@ namespace MeowKitchen
             RenderSettings.ambientLight = new Color(.7f,.74f,.72f);
             RenderSettings.fog = true; RenderSettings.fogColor = new Color(.88f,.88f,.79f); RenderSettings.fogDensity = .013f;
             var sun = new GameObject("Warm morning light").AddComponent<Light>(); sun.type = LightType.Directional;
-            sun.transform.rotation = Quaternion.Euler(48,-30,0); sun.intensity = 1.15f; sun.shadows = LightShadows.Soft;
+            sun.transform.rotation = Quaternion.Euler(48,-30,0); sun.intensity = SunIntensityOn; sun.shadows = LightShadows.Soft;
             sun.color = new Color(1,.94f,.83f);
+            sunLight = sun;
             Shape("Floor",PrimitiveType.Cube,new Vector3(0,-.15f,0),new Vector3(17,.3f,12),cream,null,true);
             for (int x=-7;x<8;x++) for (int z=-5;z<5;z++)
                 Shape("Tile",PrimitiveType.Cube,new Vector3(x+.5f,.004f,z+.5f),new Vector3(.976f,.014f,.976f), (x+z)%2==0 ? new Color(.86f,.72f,.53f) : new Color(.89f,.76f,.58f));
