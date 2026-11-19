@@ -28,6 +28,10 @@ namespace MeowKitchen
         public bool confirmRestart;
         /// <summary>S2：平板五软件的 uGUI 视图（由 <see cref="KitchenUi"/> 在 <c>Awake</c> 里装起来）。</summary>
         public TabletView tabletView;
+        /// <summary>S3：常驻 HUD 与失焦遮罩；仅消费模型及交互快照。</summary>
+        public HudView hudView;
+        /// <summary>S4：开场与暂停菜单（含重开二次确认）的 uGUI 视图。</summary>
+        public ShiftMenuView introView, pauseView;
         CharacterController controller;
         StationTarget focus;
         FloorTarget floorFocus;
@@ -282,7 +286,33 @@ namespace MeowKitchen
             ApplyBgm(pref.bgmOn,pref.musicVolume); return true;
         }
         void SetCursor(bool locked) { Cursor.lockState=locked?CursorLockMode.Locked:CursorLockMode.None; Cursor.visible=!locked; }
-        void OnApplicationFocus(bool focused) { if(!focused) RefreshCursor(false); }
+        void OnApplicationFocus(bool focused)
+        {
+            RefreshCursor(focused);
+            if(hudView!=null) hudView.Refresh(focused);
+        }
+
+        /// <summary>HUD 读取交互目标的唯一入口，不暴露或修改工位选择状态。</summary>
+        public HudState ReadHudState()
+        {
+            var state = new HudState { interactionVisible = started && !Paused };
+            if(model==null) return state;
+            state.target = focus ? focus.title : floorFocus ? floorFocus.item.Name : "对准台面或物件";
+            if(floorFocus && floorFocus.item.kind==Kind.Plate && floorFocus.item.cakes.Count>1) {
+                int index=KitchenModel.TargetIndex(floorFocus.item);
+                state.target+="　·　"+(index>0?"目标第 "+index+" / "+floorFocus.item.cakes.Count+" 份":"两份都已对折");
+            }
+            state.hint = focus ? model.Hint(focus.spot) : floorFocus ? model.ItemHint(floorFocus.item)
+                : model.held!=null ? "F · 放到脚前空地（也可以放到空台面）" : "靠近物件，把画面中央的小点对准它";
+            if(focus && model.CanHold(focus.spot)) {
+                state.workVisible=true;
+                state.workProgress=model.Progress(focus.spot);
+            } else if(floorFocus && model.CanWorkPlate(floorFocus.item)) {
+                state.workVisible=true;
+                state.workProgress=model.held.progress/settings.processingSeconds;
+            }
+            return state;
+        }
         void OnDestroy() { Cursor.lockState=CursorLockMode.None; Cursor.visible=true; }
         void Sound(AudioClip clip) { if(audioSource && clip) audioSource.PlayOneShot(clip); }
         AudioClip Tone(float frequency,float duration)

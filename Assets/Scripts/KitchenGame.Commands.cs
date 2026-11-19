@@ -41,6 +41,22 @@ namespace MeowKitchen
         /// <summary>当前这条命令是否会被受理。UI 层用它在按钮置灰前先自查，不必先发一次。</summary>
         public bool CanDispatch(M3UiCommand command) { return UiCommandRules.Accepts(command, CommandState); }
 
+        /// <summary>S4：进入现有重开确认展示态；营业始终由 menuOpen 暂停，不执行重开。</summary>
+        public bool RequestRestartConfirmation()
+        {
+            if (!started || !menuOpen || confirmRestart) return false;
+            confirmRestart = true;
+            return true;
+        }
+
+        /// <summary>S4：取消确认并返回暂停菜单，保留本轮模型、设置与购物车。</summary>
+        public bool CancelRestartConfirmation()
+        {
+            if (!started || !menuOpen || !confirmRestart) return false;
+            confirmRestart = false;
+            return true;
+        }
+
         /// <summary>
         /// 唯一的界面命令入口。返回 false 表示这条命令在当前状态下不适用，
         /// 此时**没有任何副作用**（不改状态、不动光标、不重画）。

@@ -1,6 +1,8 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.IO;
+using System.Text;
 using UnityEngine;
 
 namespace MeowKitchen
@@ -23,6 +25,8 @@ namespace MeowKitchen
             }
             string evidence=EvidenceDirectory; Directory.CreateDirectory(evidence);
             string failure=null;
+            var captureRecords=new List<SmokeCaptureRecord>();
+            var ingredientFixtures=new List<SmokeIngredientFixture>();
             try {
                 var checks=KitchenChecks.Run();
                 File.WriteAllText(Path.Combine(evidence,"规则检查.txt"),"PASS\n"+string.Join("\n",checks));
@@ -59,7 +63,17 @@ namespace MeowKitchen
                 if(!headless) CaptureLayout(Path.Combine(evidence,"00_按手绘调整后的厨房俯视.png"));
             } catch(Exception e) { failure=e.ToString(); }
             if(failure!=null) { FinishSmoke(false,failure); yield break; }
-            if(!headless) { yield return new WaitForEndOfFrame(); ScreenCapture.CaptureScreenshot(Path.Combine(evidence,"01_厨房与第一单.png")); yield return null; }
+            if(!headless) {
+                string path=Path.Combine(evidence,"ui-01_厨房与第一单.png");
+                var capture=new SmokeCaptureAttempt();
+                yield return CaptureSmokeScreenshotGuarded(path,capture);
+                captureRecords.Add(capture.Record("ui-01_厨房与第一单.png","初始厨房全景；第一单待接待，真实 3D 厨房状态，无屏幕 UI"));
+                if(capture.error!=null) {
+                    string manifestError;
+                    TryWriteSmokeEvidenceManifest(evidence,captureRecords,ingredientFixtures,false,out manifestError);
+                    FinishSmoke(false,CaptureFailure(capture,manifestError)); yield break;
+                }
+            }
             try {
                 KitchenChecks.Potato(model); KitchenChecks.Batter(model);
                 model.Press(Spot.Pan); model.Press(Spot.BowlShelf); model.Tick(16.1f,false);
@@ -69,7 +83,18 @@ namespace MeowKitchen
                 RefreshVisuals(true);
             } catch(Exception e) { failure=e.ToString(); }
             if(failure!=null) { FinishSmoke(false,failure); yield break; }
-            if(!headless) { yield return new WaitForSecondsRealtime(.3f); yield return new WaitForEndOfFrame(); ScreenCapture.CaptureScreenshot(Path.Combine(evidence,"02_出锅后拿在手上.png")); yield return null; }
+            if(!headless) {
+                string path=Path.Combine(evidence,"ui-02_出锅后拿在手上.png");
+                var capture=new SmokeCaptureAttempt();
+                yield return new WaitForSecondsRealtime(.3f);
+                yield return CaptureSmokeScreenshotGuarded(path,capture);
+                captureRecords.Add(capture.Record("ui-02_出锅后拿在手上.png","熟饼已出锅并位于玩家手持锚点；镜头对准烘饼锅，无屏幕 UI"));
+                if(capture.error!=null) {
+                    string manifestError;
+                    TryWriteSmokeEvidenceManifest(evidence,captureRecords,ingredientFixtures,false,out manifestError);
+                    FinishSmoke(false,CaptureFailure(capture,manifestError)); yield break;
+                }
+            }
             try {
                 Item cake=model.held;
                 Teleport(KitchenWorld.StartPosition); world.cat.rotation=Quaternion.identity;
@@ -93,7 +118,18 @@ namespace MeowKitchen
                 RefreshVisuals(true);
             } catch(Exception e) { failure=e.ToString(); }
             if(failure!=null) { FinishSmoke(false,failure); yield break; }
-            if(!headless) { yield return new WaitForSecondsRealtime(.3f); yield return new WaitForEndOfFrame(); ScreenCapture.CaptureScreenshot(Path.Combine(evidence,"03_装进方盘后加料.png")); yield return null; }
+            if(!headless) {
+                string path=Path.Combine(evidence,"ui-03_装进方盘后加料.png");
+                var capture=new SmokeCaptureAttempt();
+                yield return new WaitForSecondsRealtime(.3f);
+                yield return CaptureSmokeScreenshotGuarded(path,capture);
+                captureRecords.Add(capture.Record("ui-03_装进方盘后加料.png","同一份饼进入白色方盘并完成加料；镜头对准装盘台，无屏幕 UI"));
+                if(capture.error!=null) {
+                    string manifestError;
+                    TryWriteSmokeEvidenceManifest(evidence,captureRecords,ingredientFixtures,false,out manifestError);
+                    FinishSmoke(false,CaptureFailure(capture,manifestError)); yield break;
+                }
+            }
             try {
                 model.Fold(Spot.PlateShelf); model.Press(Spot.PlateShelf); model.Press(Spot.Delivery);
                 KitchenChecks.Require(model.served && model.moneyOnTable==100 && model.balance==200,"plated folded cake delivered, cash stays on table");
@@ -101,6 +137,8 @@ namespace MeowKitchen
                 KitchenChecks.Require(model.Finished && model.balance==300 && model.stars==5,"first order still settles correctly without duplicate income");
                 model.Press(Spot.Delivery);
                 KitchenChecks.Require(model.balance==300 && model.book.index==1 && !model.settled,"cash collected once, then the next customer steps up");
+                // V3 黑盒豁免（ADR-001 I-03）：旧烟测故意直接置 model.reviewRead=true，
+                // 为 05 取证保留；不得改写成“UI 可见才清未读”，也不得据此声称 V3 已被 UI 层覆盖。
                 reviewOpen=true; model.reviewRead=true; RefreshVisuals(true);
                 File.WriteAllText(Path.Combine(evidence,"运行检查.txt"),"PASS\nUnity "+Application.unityVersion+"\nGraphics: "+SystemInfo.graphicsDeviceType+"\nUpdated scene processing: 2 seconds\nBaking stage: 8 seconds (unchanged)\nNew layout: "+((int)Spot.DishSink+1)+" workstation camera targets PASS\nPlayer collision: PASS\nPan output in hand: PASS\nLoose floor/table cake cannot fill or fold: PASS\nGround/table/plate transfers preserve cake: PASS\nOnly plated cake accepts filling and folding: PASS\nFirst order delivery and one-time collection: PASS\nBalance: "+model.balance+"\nReview stars: "+model.stars+"\n");
             } catch(Exception e) { failure=e.ToString(); }
@@ -263,7 +301,53 @@ namespace MeowKitchen
                 File.WriteAllText(Path.Combine(evidence,"文案与订单卡检查.txt"),"PASS\n"+string.Join("\n",hudStages));
             } catch(Exception e) { failure=e.ToString(); }
             if(failure!=null) { FinishSmoke(false,failure); yield break; }
-            if(!headless) { yield return new WaitForSecondsRealtime(.3f); yield return new WaitForEndOfFrame(); ScreenCapture.CaptureScreenshot(Path.Combine(evidence,"05_六种食材加工.png")); yield return null; }
+            if(!headless) {
+                CameraViewSnapshot cameraBefore=null; GameObject fixtureLabels=null; SmokeLabelVisibility labelsBefore=null;
+                Vector3 catBefore=world.cat.position;
+                try {
+                    cameraBefore=CaptureCameraViewSnapshot();
+                    labelsBefore=HideExistingWorldLabels();
+                    fixtureLabels=PrepareIngredientEvidenceFixture(ingredientFixtures);
+                } catch(Exception e) { failure="ui-05 fixture: "+e; }
+                if(failure!=null) {
+                    Teleport(catBefore);
+                    RestoreCameraViewSnapshot(cameraBefore);
+                    if(fixtureLabels!=null) Destroy(fixtureLabels);
+                    RestoreWorldLabelVisibility(labelsBefore);
+                    string manifestError;
+                    TryWriteSmokeEvidenceManifest(evidence,captureRecords,ingredientFixtures,false,out manifestError);
+                    FinishSmoke(false,CaptureFailureWithManifest(failure,manifestError)); yield break;
+                }
+                string path=Path.Combine(evidence,"ui-05_六种食材加工.png");
+                var capture=new SmokeCaptureAttempt();
+                yield return new WaitForSecondsRealtime(.3f);
+                // 等字形网格生成后检查完整边界；共享捕获还会跨一帧，因此捕获后再次检查。
+                try {
+                    AlignIngredientEvidenceLabels(ingredientFixtures);
+                    FitIngredientEvidenceCameraToBounds(ingredientFixtures);
+                    AssertIngredientEvidenceCanSeeAll(ingredientFixtures);
+                }
+                catch(Exception e) { capture.error=e; }
+                if(capture.error==null) yield return CaptureSmokeScreenshotGuarded(path,capture);
+                if(capture.error==null) {
+                    try { AssertIngredientEvidenceCanSeeAll(ingredientFixtures); }
+                    catch(Exception e) { capture.error=e; }
+                }
+                captureRecords.Add(capture.Record("ui-05_六种食材加工.png","南侧六个真实旧台面集中展示六种 readyKind 成品；成品名称与实际份数正向标注，无屏幕 UI"));
+                Teleport(catBefore);
+                RestoreCameraViewSnapshot(cameraBefore);
+                if(fixtureLabels!=null) Destroy(fixtureLabels);
+                RestoreWorldLabelVisibility(labelsBefore);
+                if(capture.error!=null) {
+                    string manifestError;
+                    TryWriteSmokeEvidenceManifest(evidence,captureRecords,ingredientFixtures,false,out manifestError);
+                    FinishSmoke(false,CaptureFailure(capture,manifestError)); yield break;
+                }
+                string writeError;
+                if(!TryWriteSmokeEvidenceManifest(evidence,captureRecords,ingredientFixtures,true,out writeError)) {
+                    FinishSmoke(false,"ui evidence manifest: "+writeError); yield break;
+                }
+            }
             FinishSmoke(true,"v0.2.4 order card and review text follow the ledger");
         }
         void Teleport(Vector3 position) { controller.enabled=false; world.cat.position=position; controller.enabled=true; }
@@ -273,6 +357,435 @@ namespace MeowKitchen
             yaw=Quaternion.LookRotation(forward).eulerAngles.y; pitch=32; world.cat.rotation=Quaternion.Euler(0,yaw,0); MoveCamera(true);
             world.cameraView.transform.LookAt(point);
         }
+
+        sealed class SmokeCaptureAttempt
+        {
+            public Exception error;
+            public int canvasCount, width, height;
+            public bool canvasesRestored;
+            public SmokeCaptureRecord Record(string filename,string semantic)
+            {
+                return new SmokeCaptureRecord {
+                    filename=filename, semantic=semantic, width=width, height=height,
+                    canvasCount=canvasCount, canvasesRestored=canvasesRestored, error=error
+                };
+            }
+        }
+
+        sealed class SmokeCaptureRecord
+        {
+            public string filename, semantic;
+            public int width, height, canvasCount;
+            public bool canvasesRestored;
+            public Exception error;
+        }
+
+        sealed class SmokeIngredientFixture
+        {
+            public IngredientDef def;
+            public Item item;
+            public Spot spot;
+            public int servings;
+            public string generationMode;
+            public Transform visual;
+            public TextMesh label;
+            public string labelText;
+            public Rect itemViewport, labelViewport;
+            public bool framingChecked;
+        }
+
+        sealed class CameraViewSnapshot
+        {
+            public Vector3 position;
+            public Quaternion rotation;
+            public bool orthographic;
+            public float orthographicSize, farClipPlane;
+        }
+
+        sealed class SmokeLabelVisibility
+        {
+            public TextMesh[] labels;
+            public bool[] enabled;
+        }
+
+        IEnumerator CaptureSmokeScreenshotGuarded(string path,SmokeCaptureAttempt outcome)
+        {
+            Canvas[] canvases=UnityEngine.Object.FindObjectsByType<Canvas>(FindObjectsInactive.Include,FindObjectsSortMode.None);
+            bool[] enabledBefore=new bool[canvases.Length];
+            for(int i=0;i<canvases.Length;i++) enabledBefore[i]=canvases[i].enabled;
+            outcome.canvasCount=canvases.Length;
+
+            // 手动推进内层 IEnumerator，避开 C# 不允许在带 catch 的 try 中 yield 的限制。
+            IEnumerator capture=CaptureWorldScreenshot(path);
+            while(true) {
+                bool moved;
+                try { moved=capture.MoveNext(); }
+                catch(Exception e) { outcome.error=e; break; }
+                if(!moved) break;
+                yield return capture.Current;
+            }
+
+            outcome.canvasesRestored=canvases.Length>0;
+            for(int i=0;i<canvases.Length;i++) {
+                if(canvases[i]==null || canvases[i].enabled!=enabledBefore[i]) outcome.canvasesRestored=false;
+            }
+            if(outcome.error==null && canvases.Length==0) outcome.error=new InvalidOperationException("no Canvas was present to verify screenshot UI isolation");
+            if(outcome.error==null && !outcome.canvasesRestored) outcome.error=new InvalidOperationException("Canvas enabled states were not restored after screenshot: "+path);
+            if(outcome.error!=null) yield break;
+
+            try {
+                if(!File.Exists(path)) throw new InvalidOperationException("screenshot file missing: "+path);
+                byte[] png=File.ReadAllBytes(path);
+                if(png.Length==0) throw new InvalidOperationException("screenshot file is empty: "+path);
+                var decoded=new Texture2D(2,2,TextureFormat.RGBA32,false);
+                try {
+                    if(!decoded.LoadImage(png,true)) throw new InvalidOperationException("cannot decode screenshot PNG: "+path);
+                    outcome.width=decoded.width; outcome.height=decoded.height;
+                    if(outcome.width<=0 || outcome.height<=0) throw new InvalidOperationException("invalid screenshot dimensions: "+path);
+                } finally { Destroy(decoded); }
+            } catch(Exception e) { outcome.error=e; }
+        }
+
+        GameObject PrepareIngredientEvidenceFixture(List<SmokeIngredientFixture> fixtures)
+        {
+            fixtures.Clear();
+            foreach(IngredientDef def in Ingredients.All) {
+                Item item=KitchenChecks.Prepared(model,def.id);
+                Ingredient mapped;
+                KitchenChecks.Require(item!=null && Ingredients.TryFromKind(item.kind,out mapped) && mapped==def.id,
+                    "ui-05 item maps back to "+def.id);
+                KitchenChecks.Require(item.kind==def.readyKind,"ui-05 reaches readyKind "+def.readyKind+" for "+def.id);
+                if(KitchenModel.IsJar(item.kind)) KitchenChecks.Require(item.stock==def.jarStock,"ui-05 full jar stock for "+def.id);
+                else KitchenChecks.Require(item.stock==0 && def.jarStock==1,"ui-05 one-serving bowl for "+def.id);
+                fixtures.Add(new SmokeIngredientFixture {
+                    def=def, item=item, spot=IngredientEvidenceSpot(def.id), servings=def.jarStock,
+                    generationMode=IngredientGenerationMode(def)
+                });
+                model.held=null;
+            }
+            KitchenChecks.Require(fixtures.Count==6,"ui-05 creates exactly six prepared ingredient instances, got "+fixtures.Count);
+            for(int i=0;i<fixtures.Count;i++) for(int j=i+1;j<fixtures.Count;j++)
+                KitchenChecks.Require(fixtures[i].def.id!=fixtures[j].def.id && fixtures[i].spot!=fixtures[j].spot,
+                    "ui-05 ingredient and placement are unique: "+fixtures[i].def.id+"/"+fixtures[j].def.id);
+
+            foreach(SmokeIngredientFixture fixture in fixtures) {
+                // 只清烟测夹具占用的台面；加工已结束，空碗/空盘不参与这张成品展示。
+                model.slots[fixture.spot]=null;
+                model.held=fixture.item;
+                KitchenChecks.Require(model.Press(fixture.spot),"ui-05 places "+fixture.def.id+" through Press("+fixture.spot+")");
+                KitchenChecks.Require(model.held==null && model.At(fixture.spot)==fixture.item,
+                    "ui-05 keeps "+fixture.def.id+" at "+fixture.spot);
+            }
+
+            tablet.Close(); menuOpen=confirmRestart=false; started=true;
+            KitchenChecks.Require(!tablet.IsOpen && !menuOpen && !confirmRestart,"ui-05 tablet, menu and confirmation are closed");
+            Teleport(KitchenWorld.StartPosition); // 玩家移出展示区域，结束取图后恢复。
+            RefreshVisuals(true);
+            ApplyIngredientEvidenceCamera(fixtures); // 最终镜头先确定，标签随后按该姿态创建。
+
+            var labelRoot=new GameObject("ui-05 ingredient evidence labels");
+            foreach(SmokeIngredientFixture fixture in fixtures) {
+                Transform visual=FindActiveIngredientVisual(fixture.item);
+                fixture.visual=visual;
+                KitchenChecks.Require(visual!=null,"ui-05 renders world item visual for "+fixture.def.id);
+                Vector3 expected=world.stations[fixture.spot].position+Vector3.up*1.13f;
+                KitchenChecks.Require(Vector3.Distance(visual.position,expected)<.01f,
+                    "ui-05 world visual position matches "+fixture.spot);
+                AddIngredientEvidenceLabel(labelRoot.transform,fixture);
+            }
+            return labelRoot;
+        }
+
+        Spot IngredientEvidenceSpot(Ingredient id)
+        {
+            switch(id) {
+                case Ingredient.Potato: return Spot.Stove;
+                case Ingredient.Ham: return Spot.Board;
+                case Ingredient.Floss: return Spot.BowlShelf;
+                case Ingredient.Strawberry: return Spot.PlateShelf;
+                case Ingredient.Chocolate: return Spot.Spare;
+                case Ingredient.Cream: return Spot.Filling;
+                default: throw new ArgumentOutOfRangeException("ingredient","no ui-05 placement for "+id);
+            }
+        }
+
+        string IngredientGenerationMode(IngredientDef def)
+        {
+            if(def.prepPath.Length==0) return "KitchenChecks.Prepared; zero-step ready container from KitchenModel.NewJar";
+            var path=new StringBuilder("KitchenChecks.Prepared; ");
+            for(int i=0;i<def.prepPath.Length;i++) {
+                if(i>0) path.Append(" -> ");
+                path.Append(def.prepPath[i]).Append('(').Append(def.stepKinds[i]).Append(')');
+            }
+            return path.Append(" via model.Press/model.Work").ToString();
+        }
+
+        Transform FindActiveIngredientVisual(Item item)
+        {
+            foreach(Transform child in world.viewRoot.GetComponentsInChildren<Transform>(false))
+                if(child!=world.viewRoot && child.name==item.Name && child.gameObject.activeInHierarchy) return child;
+            return null;
+        }
+
+        void AddIngredientEvidenceLabel(Transform parent,SmokeIngredientFixture fixture)
+        {
+            var go=new GameObject("ui-05 label "+fixture.def.id);
+            go.transform.SetParent(parent,false);
+            go.transform.position=world.stations[fixture.spot].position+Vector3.up*1.85f-world.cameraView.transform.up*.68f;
+            go.transform.rotation=world.cameraView.transform.rotation;
+            var text=go.AddComponent<TextMesh>();
+            fixture.labelText=fixture.def.readyName+" "+fixture.servings+"份";
+            text.text=fixture.labelText;
+            text.font=world.chineseFont; text.fontSize=50; text.characterSize=.08f;
+            text.anchor=TextAnchor.MiddleCenter; text.alignment=TextAlignment.Center;
+            text.color=new Color(.10f,.14f,.11f);
+            world.chineseFont.RequestCharactersInTexture(text.text,text.fontSize,FontStyle.Normal);
+            go.GetComponent<MeshRenderer>().sharedMaterial=world.chineseFont.material;
+            fixture.label=text;
+        }
+
+        CameraViewSnapshot CaptureCameraViewSnapshot()
+        {
+            return new CameraViewSnapshot {
+                position=world.cameraView.transform.position, rotation=world.cameraView.transform.rotation,
+                orthographic=world.cameraView.orthographic, orthographicSize=world.cameraView.orthographicSize,
+                farClipPlane=world.cameraView.farClipPlane
+            };
+        }
+
+        void RestoreCameraViewSnapshot(CameraViewSnapshot snapshot)
+        {
+            if(snapshot==null || world==null || world.cameraView==null) return;
+            world.cameraView.transform.position=snapshot.position; world.cameraView.transform.rotation=snapshot.rotation;
+            world.cameraView.orthographic=snapshot.orthographic; world.cameraView.orthographicSize=snapshot.orthographicSize;
+            world.cameraView.farClipPlane=snapshot.farClipPlane;
+        }
+
+        SmokeLabelVisibility HideExistingWorldLabels()
+        {
+            TextMesh[] labels=UnityEngine.Object.FindObjectsByType<TextMesh>(FindObjectsInactive.Include,FindObjectsSortMode.None);
+            var state=new SmokeLabelVisibility { labels=labels, enabled=new bool[labels.Length] };
+            for(int i=0;i<labels.Length;i++) {
+                var renderer=labels[i].GetComponent<Renderer>();
+                state.enabled[i]=renderer!=null && renderer.enabled;
+                if(renderer!=null) renderer.enabled=false;
+            }
+            return state;
+        }
+
+        void RestoreWorldLabelVisibility(SmokeLabelVisibility state)
+        {
+            if(state==null) return;
+            for(int i=0;i<state.labels.Length;i++) {
+                if(state.labels[i]!=null) {
+                    var renderer=state.labels[i].GetComponent<Renderer>();
+                    if(renderer!=null) renderer.enabled=state.enabled[i];
+                }
+            }
+        }
+
+        void ApplyIngredientEvidenceCamera(List<SmokeIngredientFixture> fixtures)
+        {
+            float minX=float.MaxValue,maxX=float.MinValue,minZ=float.MaxValue,maxZ=float.MinValue;
+            foreach(SmokeIngredientFixture fixture in fixtures) {
+                Vector3 p=world.stations[fixture.spot].position;
+                minX=Mathf.Min(minX,p.x); maxX=Mathf.Max(maxX,p.x);
+                minZ=Mathf.Min(minZ,p.z); maxZ=Mathf.Max(maxZ,p.z);
+            }
+            // 下缘留给紧凑名称，聚焦南侧台面，避免原全厨房镜头把成品缩得过小。
+            minX-=.85f; maxX+=.85f; minZ-=1.05f; maxZ+=.65f;
+            Vector3 center=new Vector3((minX+maxX)*.5f,14f,(minZ+maxZ)*.5f);
+            float aspect=Screen.height>0 ? (float)Screen.width/Screen.height : 16f/9f;
+            float sizeForDepth=(maxZ-minZ)*.5f;
+            float sizeForWidth=(maxX-minX)/(2f*Mathf.Max(.1f,aspect));
+            world.cameraView.orthographic=true;
+            world.cameraView.orthographicSize=Mathf.Max(sizeForDepth,sizeForWidth);
+            world.cameraView.transform.position=center;
+            world.cameraView.transform.rotation=Quaternion.Euler(90f,0f,0f);
+            world.cameraView.farClipPlane=70f;
+        }
+
+        void AlignIngredientEvidenceLabels(List<SmokeIngredientFixture> fixtures)
+        {
+            foreach(SmokeIngredientFixture fixture in fixtures) {
+                // 最终相机姿态已确定，等字形生成后只在拍前对齐/缩放；拍后校验不修正画面。
+                fixture.label.transform.rotation=world.cameraView.transform.rotation;
+                Renderer caption=fixture.label.GetComponent<Renderer>();
+                Vector3 size=caption.bounds.size;
+                KitchenChecks.Require(size.x>0 && size.z>0,"ui-05 label mesh has area: "+fixture.def.id);
+                float fit=Mathf.Min(1f,Mathf.Min(1.35f/size.x,.28f/size.z));
+                fixture.label.transform.localScale*=fit;
+            }
+        }
+
+        void FitIngredientEvidenceCameraToBounds(List<SmokeIngredientFixture> fixtures)
+        {
+            Camera camera=world.cameraView;
+            KitchenChecks.Require(camera.orthographic,"ui-05 complete bounds fitting uses the orthographic camera");
+            float minX=float.MaxValue,minY=float.MaxValue,maxX=float.MinValue,maxY=float.MinValue;
+            foreach(SmokeIngredientFixture fixture in fixtures) {
+                var renderers=new List<Renderer>(fixture.visual.GetComponentsInChildren<Renderer>(false));
+                renderers.Add(fixture.label.GetComponent<Renderer>());
+                foreach(Renderer renderer in renderers) {
+                    // 初次收集允许越过屏幕边缘；最终严格边界检查仍在 Assert 中执行。
+                    Rect part=IngredientEvidenceRendererRect(renderer,"fit "+fixture.def.id+"/"+renderer.name,false);
+                    minX=Mathf.Min(minX,part.xMin); maxX=Mathf.Max(maxX,part.xMax);
+                    minY=Mathf.Min(minY,part.yMin); maxY=Mathf.Max(maxY,part.yMax);
+                }
+            }
+            Rect complete=Rect.MinMaxRect(minX,minY,maxX,maxY);
+            KitchenChecks.Require(complete.width>0 && complete.height>0,"ui-05 complete food/caption bounds have area");
+            float oldSize=camera.orthographicSize;
+            Vector2 offset=complete.center-new Vector2(.5f,.5f);
+            camera.transform.position+=camera.transform.right*(offset.x*2f*oldSize*camera.aspect)
+                +camera.transform.up*(offset.y*2f*oldSize);
+            // 正交投影是仿射变换：完整包围矩形居中后，两轴均拟合到 0.03..0.97。
+            // 额外 0.5% 余量仅抵消浮点误差，不放宽最终 3% 边界或可辨认尺寸检查。
+            camera.orthographicSize=oldSize*Mathf.Max(complete.width,complete.height)/.94f*1.005f;
+            Debug.Log("UI05_CAMERA_FIT full_food_and_caption_viewport="+complete.ToString("F4")
+                +" position="+camera.transform.position.ToString("F4")+" orthographicSize="+camera.orthographicSize.ToString("F4"));
+        }
+
+        void AssertIngredientEvidenceCanSeeAll(List<SmokeIngredientFixture> fixtures)
+        {
+            Camera camera=world.cameraView;
+            KitchenChecks.Require(!tablet.IsOpen && !menuOpen && !confirmRestart,"ui-05 tablet, menu and confirmation remain closed");
+            foreach(SmokeIngredientFixture fixture in fixtures) {
+                fixture.framingChecked=false;
+                KitchenChecks.Require(model.At(fixture.spot)==fixture.item && fixture.item.kind==fixture.def.readyKind &&
+                    (KitchenModel.IsJar(fixture.item.kind)?fixture.item.stock:1)==fixture.servings,
+                    "ui-05 prepared item and actual servings remain at "+fixture.spot);
+                KitchenChecks.Require(fixture.visual!=null && fixture.visual.gameObject.activeInHierarchy && fixture.label!=null,
+                    "ui-05 actual food visual and label exist: "+fixture.def.id);
+                KitchenChecks.Require(Vector3.Distance(fixture.visual.position,world.stations[fixture.spot].position+Vector3.up*1.13f)<.01f,
+                    "ui-05 food visual stays at model station: "+fixture.def.id);
+
+                Renderer caption=fixture.label.GetComponent<Renderer>();
+                KitchenChecks.Require(fixture.label.text==fixture.labelText &&
+                    Quaternion.Angle(fixture.label.transform.rotation,camera.transform.rotation)<.01f,
+                    "ui-05 compact caption faces final camera: "+fixture.def.id);
+                fixture.labelViewport=IngredientEvidenceRendererRect(caption,"label "+fixture.def.id);
+
+                Renderer[] renderers=fixture.visual.GetComponentsInChildren<Renderer>(false);
+                KitchenChecks.Require(renderers.Length>0,"ui-05 food has actual rendered meshes: "+fixture.def.id);
+                Rect foodRect=new Rect();
+                for(int i=0;i<renderers.Length;i++) {
+                    Rect part=IngredientEvidenceRendererRect(renderers[i],"food "+fixture.def.id+"/"+renderers[i].name);
+                    foodRect=i==0?part:Rect.MinMaxRect(Mathf.Min(foodRect.xMin,part.xMin),Mathf.Min(foodRect.yMin,part.yMin),
+                        Mathf.Max(foodRect.xMax,part.xMax),Mathf.Max(foodRect.yMax,part.yMax));
+                }
+                fixture.itemViewport=foodRect;
+                KitchenChecks.Require(foodRect.width*Screen.width>=32 && foodRect.height*Screen.height>=32,
+                    "ui-05 actual food is at least 32px in both dimensions: "+fixture.def.id);
+                KitchenChecks.Require(fixture.labelViewport.height*Screen.height>=18,
+                    "ui-05 caption is at least 18px high: "+fixture.def.id);
+            }
+            for(int i=0;i<fixtures.Count;i++) {
+                for(int j=0;j<fixtures.Count;j++) {
+                    KitchenChecks.Require(!PaddedEvidenceRect(fixtures[i].labelViewport).Overlaps(fixtures[j].itemViewport),
+                        "ui-05 caption does not cover food: "+fixtures[i].def.id+"/"+fixtures[j].def.id);
+                    if(i>=j) continue;
+                    KitchenChecks.Require(!PaddedEvidenceRect(fixtures[i].labelViewport).Overlaps(fixtures[j].labelViewport),
+                        "ui-05 caption rectangles do not overlap: "+fixtures[i].def.id+"/"+fixtures[j].def.id);
+                    KitchenChecks.Require(!PaddedEvidenceRect(fixtures[i].itemViewport).Overlaps(fixtures[j].itemViewport),
+                        "ui-05 six food silhouettes are separate: "+fixtures[i].def.id+"/"+fixtures[j].def.id);
+                }
+            }
+            foreach(SmokeIngredientFixture fixture in fixtures) fixture.framingChecked=true;
+        }
+
+        Rect IngredientEvidenceRendererRect(Renderer renderer,string description,bool requireViewportMargin=true)
+        {
+            Camera camera=world.cameraView;
+            KitchenChecks.Require(renderer!=null && renderer.enabled && renderer.gameObject.activeInHierarchy &&
+                (camera.cullingMask&(1<<renderer.gameObject.layer))!=0,"ui-05 renderer is enabled in capture camera: "+description);
+            Bounds bounds=renderer.bounds;
+            float minX=float.MaxValue,minY=float.MaxValue,maxX=float.MinValue,maxY=float.MinValue;
+            // 世界 AABB 的八角投影包住文字实际四角和食品全部网格，不以中心点冒充完整可见。
+            for(int corner=0;corner<8;corner++) {
+                Vector3 point=bounds.center+Vector3.Scale(bounds.extents,
+                    new Vector3((corner&1)==0?-1:1,(corner&2)==0?-1:1,(corner&4)==0?-1:1));
+                Vector3 viewport=camera.WorldToViewportPoint(point);
+                KitchenChecks.Require(viewport.z>=camera.nearClipPlane && viewport.z<=camera.farClipPlane &&
+                    (!requireViewportMargin || InsideEvidenceViewport(viewport)),
+                    "ui-05 full renderer bounds stay inside 3% viewport margin: "+description);
+                minX=Mathf.Min(minX,viewport.x); maxX=Mathf.Max(maxX,viewport.x);
+                minY=Mathf.Min(minY,viewport.y); maxY=Mathf.Max(maxY,viewport.y);
+            }
+            return Rect.MinMaxRect(minX,minY,maxX,maxY);
+        }
+
+        static Rect PaddedEvidenceRect(Rect rect)
+        {
+            return Rect.MinMaxRect(rect.xMin-.01f,rect.yMin-.01f,rect.xMax+.01f,rect.yMax+.01f);
+        }
+
+        static bool InsideEvidenceViewport(Vector3 viewport)
+        {
+            return viewport.x>=.03f && viewport.x<=.97f && viewport.y>=.03f && viewport.y<=.97f;
+        }
+
+        string CaptureFailure(SmokeCaptureAttempt capture,string manifestError)
+        {
+            string message="ui screenshot failed: "+(capture.error==null?"unknown error":capture.error.ToString());
+            if(!string.IsNullOrEmpty(manifestError)) message+="\nmanifest write failed: "+manifestError;
+            return message;
+        }
+
+        string CaptureFailureWithManifest(string failure,string manifestError)
+        {
+            if(string.IsNullOrEmpty(manifestError)) return failure;
+            return failure+"\nmanifest write failed: "+manifestError;
+        }
+
+        bool TryWriteSmokeEvidenceManifest(string evidence,List<SmokeCaptureRecord> captures,
+            List<SmokeIngredientFixture> ingredients,bool completed,out string error)
+        {
+            try {
+                var text=new StringBuilder();
+                text.AppendLine(completed?"CAPTURE_PASS":"CAPTURE_FAIL");
+                text.AppendLine("scope=legacy smoke graphical evidence; owner visual review remains pending");
+                text.AppendLine("generated="+DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss zzz"));
+                text.AppendLine("unity="+Application.unityVersion);
+                text.AppendLine("graphics="+SystemInfo.graphicsDeviceType);
+                text.AppendLine("capture_method=KitchenGame.CaptureWorldScreenshot; world.cameraView.Render -> Screen.width/height ARGB32/sRGB RenderTexture -> ReadPixels -> PNG; RGB non-solid required; all Canvas.enabled states isolated and restored");
+                text.AppendLine("00_按手绘调整后的厨房俯视.png=retained; CaptureLayout is pure 3D and unchanged by S6");
+                text.AppendLine("review_read_compatibility=legacy smoke directly sets model.reviewRead=true; this is not V3 human/UI-read evidence");
+                foreach(SmokeCaptureRecord capture in captures) {
+                    text.AppendLine(capture.filename+"|semantic="+capture.semantic+
+                        "|actual_size="+capture.width+"x"+capture.height+
+                        "|canvas_count="+capture.canvasCount+
+                        "|canvas_states_restored="+capture.canvasesRestored+
+                        "|error="+(capture.error==null?"none":capture.error.Message));
+                }
+                text.AppendLine("05.ui_state=tablet_closed;menu_closed;confirm_restart_closed");
+                text.AppendLine("05.labeling=engine TextMesh in world; no image post-processing");
+                text.AppendLine("05.caption=readyName + actual servings; rotation matches final camera; readyKind recorded only in manifest");
+                text.AppendLine("05.camera_fit=complete food and caption Renderer.bounds projected union; orthographic center and size fitted to 3% margin before strict validation; 0.5% numerical guard");
+                text.AppendLine("05.fixture=existing south counters BowlShelf/PlateShelf/Board/Stove/Spare/Filling; occupied empty bowl/plate cleared after preparation; all six placements via model.Press; player temporarily outside frame");
+                text.AppendLine("05.visibility=all food and caption Renderer.bounds corners inside 3% viewport margin; no caption/caption, caption/food or food/food rectangle overlap with 1% padding; food >=32px each axis; caption >=18px high; checked before and after capture; owner visual review pending");
+                text.AppendLine("05.existing_world_labels=temporarily hidden for framing and restored afterward");
+                foreach(SmokeIngredientFixture fixture in ingredients) {
+                    Vector3 position=world!=null && world.stations.ContainsKey(fixture.spot) ? world.stations[fixture.spot].position : Vector3.zero;
+                    text.AppendLine("05.instance"+
+                        "|ingredient="+fixture.def.id+
+                        "|ready_kind="+fixture.item.kind+
+                        "|instances=1"+
+                        "|stock_field="+fixture.item.stock+
+                        "|effective_servings="+fixture.servings+
+                        "|caption="+fixture.labelText+
+                        "|framing_checked="+fixture.framingChecked+
+                        "|food_viewport_rect="+fixture.itemViewport+
+                        "|caption_viewport_rect="+fixture.labelViewport+
+                        "|spot="+fixture.spot+
+                        "|position="+position.x.ToString("0.00")+","+position.y.ToString("0.00")+","+position.z.ToString("0.00")+
+                        "|generation="+fixture.generationMode);
+                }
+                File.WriteAllText(Path.Combine(evidence,"ui-截图清单.txt"),text.ToString(),new UTF8Encoding(false));
+                error=null; return true;
+            } catch(Exception e) { error=e.ToString(); return false; }
+        }
+
         void CaptureLayout(string path)
         {
             var cameraObject=new GameObject("Layout evidence camera"); var overhead=cameraObject.AddComponent<Camera>();

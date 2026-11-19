@@ -69,6 +69,15 @@ public class S2UiProbe : MonoBehaviour
         yield return null;
         yield return null;
 
+        if (game != null)
+        {
+            // S4 的 Intro 位于平板之上；S2 只验证合法营业态，先隐藏开场/暂停页并冻结业务 Update。
+            game.started = true;
+            game.enabled = false;
+            if (game.introView != null) game.introView.Refresh();
+            if (game.pauseView != null) game.pauseView.Refresh();
+        }
+
         view = game != null ? game.tabletView : null;
         canvas = view != null ? view.GetComponentInParent<Canvas>() : null;
 

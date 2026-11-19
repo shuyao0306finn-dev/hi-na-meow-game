@@ -185,14 +185,28 @@ namespace MeowKitchen
             catch (Exception e) { failure = "economy in player: " + e; }
             if (failure != null) { FinishM2Smoke(false, failure); yield break; }
 
+            // 原世界全景在 S6 临时 fixture 之前重拍；失败与 UI 段一样阻断 PASS。
             if (!headless)
             {
                 yield return new WaitForSecondsRealtime(.3f);
-                yield return new WaitForEndOfFrame();
-                ScreenCapture.CaptureScreenshot(Path.Combine(dir, "m2-01_厨房全景.png"));
-                yield return null;
+                yield return CaptureM2PanoramaScreenshot(Path.Combine(dir, "ui-m2-01_厨房全景.png"));
+                if (!m2UiPanoramaCapturePassed)
+                {
+                    FinishM2Smoke(false, m2UiPanoramaCaptureMessage);
+                    yield break;
+                }
             }
-            FinishM2Smoke(true, "m2 smoke: 23 stations, 16 groups, 72-case ledger, economy in player");
+
+            // ADR-001 S6：原模型烟测全部通过后，才进入 UI 证据段。
+            // 图形不可用时只写 SKIPPED 清单并继续原模型结论；图形可用但截图语义失败时整条烟测 FAIL。
+            yield return RunM2UiCapture(dir, headless);
+            if (!m2UiCapturePassed)
+            {
+                FinishM2Smoke(false, m2UiCaptureMessage);
+                yield break;
+            }
+            FinishM2Smoke(true, "m2 smoke: 23 stations, 16 groups, 72-case ledger, economy in player; "
+                + m2UiCaptureMessage);
         }
 
         /// <summary>取两条 route 并逐点验相机可达，返回失败描述或 null。</summary>

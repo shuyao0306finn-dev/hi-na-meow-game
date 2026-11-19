@@ -6,7 +6,7 @@ using UnityEngine.UI;
 namespace MeowKitchen
 {
     /// <summary>
-    /// ADR-001 · S2：把 <c>Assets/Resources/UI/</c> 的 prefab 装进运行时的唯一入口。
+    /// ADR-001：把 <c>Assets/Resources/UI/</c> 的 prefab 装进运行时的唯一入口。
     ///
     /// 为什么是运行时加载而不是把 Canvas 摆进场景：<see cref="PrototypeBuild"/>.<c>Prepare()</c>
     /// 每次都用 <c>NewScene(EmptyScene, Single)</c> + <c>SaveScene</c> 重建
@@ -26,9 +26,12 @@ namespace MeowKitchen
         public const string CanvasResource = "UI/Canvas";
         public const string EventSystemResource = "UI/EventSystem";
         public const string TabletResource = "UI/Tablet";
+        public const string HudResource = "UI/Hud";
+        public const string IntroResource = "UI/Intro";
+        public const string PauseResource = "UI/Pause";
 
         /// <summary>
-        /// 装 UI。返回 null 表示资产缺失（不抛异常：缺资产时游戏应仍能跑，只是没有平板页）。
+        /// 装 UI。参数无效，或缺少 Canvas / Tablet prefab 时返回 null；其他已读取的 prefab 缺失时跳过安装，不抛异常。
         /// <paramref name="root"/> 是 <see cref="KitchenGame"/> 所在的场景对象，UI 会挂在它下面。
         /// </summary>
         public static TabletView Install(KitchenGame game, Transform root)
@@ -38,7 +41,7 @@ namespace MeowKitchen
             var canvasPrefab = Resources.Load<GameObject>(CanvasResource);
             if (canvasPrefab == null)
             {
-                Debug.LogWarning("[MeowKitchen] 缺少 Resources/" + CanvasResource + ".prefab，S2 UI 未安装。");
+                Debug.LogWarning("[MeowKitchen] 缺少 Resources/" + CanvasResource + ".prefab，UI 未安装。");
                 return null;
             }
 
@@ -59,19 +62,56 @@ namespace MeowKitchen
                 if (uiLayer >= 0) SetLayerRecursive(esGo, uiLayer);
             }
 
+            // S3：先装常驻 HUD，再装平板，确保模态平板始终盖在 HUD 之上。
+            var hudPrefab = Resources.Load<GameObject>(HudResource);
+            if (hudPrefab != null)
+            {
+                GameObject hudGo = UnityEngine.Object.Instantiate(hudPrefab, canvasGo.transform, false);
+                hudGo.name = "Hud";
+                if (uiLayer >= 0) SetLayerRecursive(hudGo, uiLayer);
+                var hud = hudGo.GetComponent<HudView>();
+                if (hud == null) hud = hudGo.AddComponent<HudView>();
+                hud.Bind(game, canvas, scaler);
+                game.hudView = hud;
+            }
+            else Debug.LogWarning("[MeowKitchen] 缺少 Resources/" + HudResource + ".prefab，HUD 未安装。");
+
             var tabletPrefab = Resources.Load<GameObject>(TabletResource);
+            TabletView view = null;
             if (tabletPrefab == null)
             {
-                Debug.LogWarning("[MeowKitchen] 缺少 Resources/" + TabletResource + ".prefab，平板页不可用。");
-                return null;
+                Debug.LogWarning("[MeowKitchen] 缺少 Resources/" + TabletResource + ".prefab，平板页未安装。");
+            }
+            else
+            {
+                GameObject tabletGo = UnityEngine.Object.Instantiate(tabletPrefab, canvasGo.transform, false);
+                tabletGo.name = "Tablet";
+                if (uiLayer >= 0) SetLayerRecursive(tabletGo, uiLayer);
+                view = tabletGo.GetComponent<TabletView>();
+                if (view == null) view = tabletGo.AddComponent<TabletView>();
+                view.Bind(game, canvas, scaler);
             }
 
-            GameObject tabletGo = UnityEngine.Object.Instantiate(tabletPrefab, canvasGo.transform, false);
-            tabletGo.name = "Tablet";
-            if (uiLayer >= 0) SetLayerRecursive(tabletGo, uiLayer);
+            // S4：开场、暂停菜单位于平板之上，沿用旧 OnGUI 的页面优先级。
+            game.introView = InstallShiftMenu(IntroResource, "Intro", game, canvas, scaler, uiLayer);
+            game.pauseView = InstallShiftMenu(PauseResource, "Pause", game, canvas, scaler, uiLayer);
+            return view;
+        }
 
-            var view = tabletGo.GetComponent<TabletView>();
-            if (view == null) view = tabletGo.AddComponent<TabletView>();
+        static ShiftMenuView InstallShiftMenu(string resource, string name, KitchenGame game,
+            Canvas canvas, CanvasScaler scaler, int layer)
+        {
+            var prefab = Resources.Load<GameObject>(resource);
+            if (prefab == null)
+            {
+                Debug.LogWarning("[MeowKitchen] 缺少 Resources/" + resource + ".prefab，" + name + " 页面未安装。");
+                return null;
+            }
+            GameObject page = UnityEngine.Object.Instantiate(prefab, canvas.transform, false);
+            page.name = name;
+            if (layer >= 0) SetLayerRecursive(page, layer);
+            var view = page.GetComponent<ShiftMenuView>();
+            if (view == null) view = page.AddComponent<ShiftMenuView>();
             view.Bind(game, canvas, scaler);
             return view;
         }
