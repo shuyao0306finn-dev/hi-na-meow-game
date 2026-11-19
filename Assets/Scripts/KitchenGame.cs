@@ -26,6 +26,8 @@ namespace MeowKitchen
         /// <summary>U1：本机设置。挂在游戏上而不是 KitchenModel 上 —— 重开回合不清设置。</summary>
         public LocalSettings pref;
         public bool confirmRestart;
+        /// <summary>S2：平板五软件的 uGUI 视图（由 <see cref="KitchenUi"/> 在 <c>Awake</c> 里装起来）。</summary>
+        public TabletView tabletView;
         CharacterController controller;
         StationTarget focus;
         FloorTarget floorFocus;
@@ -79,6 +81,9 @@ namespace MeowKitchen
             automated |= UnityEditor.SessionState.GetBool("MeowKitchen.PlaySmoke",false);
             m2Smoke |= UnityEditor.SessionState.GetBool("MeowKitchen.M2Smoke",false);
 #endif
+            // S2：uGUI 骨架由这里拉起来（I-30 —— 场景每次被 Prepare() 重建，prefab 不能摆进场景）。
+            // 放在光标逻辑之前：RefreshCursor 依赖 tablet.IsOpen，而 UI 本身不改任何状态。
+            tabletView=KitchenUi.Install(this,transform);
             if(m2Smoke) { automated=true; started=true; StartCoroutine(RunM2Smoke()); }
             else if(automated) { started=true; StartCoroutine(RunSmoke()); }
             else RefreshCursor();

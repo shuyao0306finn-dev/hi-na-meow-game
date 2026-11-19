@@ -91,7 +91,10 @@ namespace MeowKitchen
             }
             if(!started) Intro();
             else if(menuOpen) Menu();
-            else if(tablet.IsOpen) Tablet();
+            // S2：平板五软件已迁到 uGUI（Assets/Resources/UI/Tablet.prefab）。
+            // 两套同时画会重叠，也会让「逐条可见才清未读」被 IMGUI 侧的 drawn 抢先清掉，
+            // 所以只要 uGUI 视图在场，这里就整体让位；缺 prefab 时才退回旧 IMGUI 版（I-35 的分阶段共存）。
+            else if(tablet.IsOpen && tabletView==null) Tablet();
             else if(!Application.isFocused && !automated) {
                 Fill(new Rect(0,0,1440,900),new Color(.1f,.16f,.13f,.55f));
                 Card(new Rect(440,330,560,170)); Text(new Rect(480,360,480,44),"已暂停 · 点击游戏窗口继续",titleStyle);
@@ -141,7 +144,6 @@ namespace MeowKitchen
         void TabletDesktop()
         {
             Text(new Rect(186,208,900,28),"选一个软件",smallStyle);
-            float x=186, y=252;
             for(int i=0;i<TabletState.Apps.Length;i++) {
                 TabletApp app=TabletState.Apps[i];
                 Rect r=TabletLayout.Tile(i);
