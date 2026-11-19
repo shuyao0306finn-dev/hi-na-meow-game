@@ -52,7 +52,7 @@ namespace MeowKitchen
         /// U1：整局唯一的暂停判定。四条营业时钟（待客 / 烘饼 / 加工 / 洗碗）都靠这一个值停，
         /// 不许在别处再写第二份 `timeScale` 或 `if(paused)`。公式见冻结点③ / PauseGate。
         /// </summary>
-        public PauseInputs Inputs { get { return new PauseInputs { started = started, menuOpen = menuOpen, tabletOpen = tablet.IsOpen, focused = Application.isFocused, automated = automated }; } }
+        public PauseInputs Inputs { get { return new PauseInputs { started = started, menuOpen = menuOpen, tabletOpen = tablet.IsOpen, m3ModalOpen = PlayerSelectionOpen, focused = Application.isFocused, automated = automated }; } }
         public bool Paused => PauseGate.IsPaused(Inputs);
         void Awake()
         {
@@ -108,6 +108,10 @@ namespace MeowKitchen
             }
             // U1：Tab 只开关平板；未实现「实际显示才清未读」前不清任何已读状态（那归 U2）。
             if(started && !menuOpen && Input.GetKeyDown(KeyCode.Tab)) { tablet.Toggle(); RefreshCursor(); }
+            // D2：正式确认可能由键盘或 UI 点击完成；开局面板消失时若 F/E/确认键仍未松开，
+            // 只把厨房 F/E 输入视为未按下，避免这一次按键泄漏成取放、折叠或连续动作。
+            // 这里不新增暂停源：模型 Tick 与既有 PauseGate 照旧，菜单/平板/失焦仍按原规则生效。
+            bool startInputHold = formalWorld && PlayerStartInputShouldHold();
             if(Paused) { if(highlight) highlight.gameObject.SetActive(false); return; }
             bool pointer=Input.GetMouseButton(1);
             RefreshCursor();
@@ -115,6 +119,7 @@ namespace MeowKitchen
             float dt=Time.deltaTime;
             FindFocus();
             bool f=Input.GetKey(KeyCode.F), down=Input.GetKeyDown(KeyCode.F);
+            if(startInputHold) { f=false; down=false; }
             if(!f) blockHeldKey=false;
             bool working=false;
             if(!pointer && !model.Pouring) {
@@ -144,7 +149,7 @@ namespace MeowKitchen
                     model.WorkPlate(floorFocus.item,dt); working=true;
                     if(!model.CanWorkPlate(floorFocus.item)) { blockHeldKey=true; Sound(finishClip); }
                 }
-                if(Input.GetKeyDown(KeyCode.E)) {
+                if(!startInputHold && Input.GetKeyDown(KeyCode.E)) {
                     bool folded=focus!=null ? model.Fold(focus.spot) : model.FoldPlate(floorFocus!=null ? floorFocus.item : model.held);
                     if(folded) Sound(clickClip);
                 }
@@ -257,6 +262,9 @@ namespace MeowKitchen
         public void Restart()
         {
             if(formalWorld && FormalBlocked) return;
+            // D2：正式选择期尚未完成 ConfirmPlayer 时，公开 Restart 不得绕过选猫/正式门。
+            // 已开始的正式回合仍沿用原重开语义；D3 的结束/重开清场不在本期。
+            if(formalWorld && !started) return;
             model.Reset(); foreach(var f in floorItems) if(f) Destroy(f.gameObject); floorItems.Clear();
             if(controller!=null) controller.enabled=false;
             if(world!=null && world.cat!=null) { world.cat.position=KitchenWorld.StartPosition; world.cat.rotation=Quaternion.identity; }

@@ -29,6 +29,8 @@ namespace MeowKitchen
         public const string HudResource = "UI/Hud";
         public const string IntroResource = "UI/Intro";
         public const string PauseResource = "UI/Pause";
+        /// <summary>选猫页回退按钮使用的共享按钮 prefab；与 Intro/Pause 同一套样式。</summary>
+        public const string ButtonResource = "UI/Button";
 
         /// <summary>
         /// 装 UI。参数无效，或缺少 Canvas / Tablet prefab 时返回 null；其他已读取的 prefab 缺失时跳过安装，不抛异常。
@@ -95,6 +97,21 @@ namespace MeowKitchen
             // S4：开场、暂停菜单位于平板之上，沿用旧 OnGUI 的页面优先级。
             game.introView = InstallShiftMenu(IntroResource, "Intro", game, canvas, scaler, uiLayer);
             game.pauseView = InstallShiftMenu(PauseResource, "Pause", game, canvas, scaler, uiLayer);
+
+            // M3-D2：只有 formalWorld 安装四卡选猫页，作为正式开局的唯一首页；
+            // 旧 Intro 的正式分支由 ShiftMenuView 隐藏。视图挂在同一 Canvas 下，
+            // 后装配所以盖在 HUD / 平板 / Intro / Pause 之上，不另建 Canvas 或 Collider。
+            if (game.formalWorld)
+            {
+                GameObject catGo = new GameObject(CatSelectionView.RootName, typeof(RectTransform));
+                catGo.transform.SetParent(canvas.transform, false);
+                if (uiLayer >= 0) SetLayerRecursive(catGo, uiLayer);
+                CatSelectionView selection = catGo.AddComponent<CatSelectionView>();
+                // 先挂到 game 再 Bind：Bind 内的首次 Refresh 会立即走核心的 Owner/PresentationReady 门。
+                game.catSelectionView = selection;
+                selection.Bind(game, canvas, scaler);
+            }
+
             return view;
         }
 

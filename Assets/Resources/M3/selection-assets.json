@@ -1,0 +1,28 @@
+{
+  "version": "1",
+  "contract": "A1",
+  "formalPageResource": "M3/CatSelectionPage",
+  "formalPageDelivered": false,
+  "previews": [
+    {
+      "player": "Cow",
+      "previewResource": "M3/Selection/Cow",
+      "delivered": false
+    },
+    {
+      "player": "Siamese",
+      "previewResource": "M3/Selection/Siamese",
+      "delivered": false
+    },
+    {
+      "player": "Tabby",
+      "previewResource": "M3/Selection/Tabby",
+      "delivered": false
+    },
+    {
+      "player": "OrangeWhite",
+      "previewResource": "M3/Selection/OrangeWhite",
+      "delivered": false
+    }
+  ]
+}

@@ -73,7 +73,11 @@ namespace MeowKitchen
             ResolveReferences();
 
             bool intro = introPage;
-            bool pageVisible = intro ? !game.started : game.started && game.menuOpen;
+            // M3-D2：正式开局的首页由 CatSelectionView 承担，旧 Intro 在 formalWorld 一律隐藏；
+            // 缺件诊断（D1 数量 + A1 逐项）也归选猫页，不再显示旧的“正式资源待交付”页。
+            bool pageVisible = intro
+                ? (!game.started && !game.formalWorld)
+                : (game.started && game.menuOpen);
             SetActive(scrim, pageVisible);
             SetActive(frame, pageVisible);
 

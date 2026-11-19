@@ -43,6 +43,10 @@ namespace MeowKitchen
         {
             // 正式门优先于 automated / 旧 smoke 旁路；Awake 未跑时 !world 也会命中。
             if (FormalGateBlocks(command)) return false;
+            // D2：正式模式下“开始营业”与选猫页确认是同一个门，必须经 ConfirmPlayer。
+            // 旧模式的真值表保持原样。
+            if (formalWorld && command == M3UiCommand.StartShift)
+                return UiCommandRules.Accepts(command, CommandState) && CanConfirmPlayer(SelectedPlayerId);
             return UiCommandRules.Accepts(command, CommandState);
         }
 
@@ -76,7 +80,13 @@ namespace MeowKitchen
             switch (command)
             {
                 case M3UiCommand.StartShift:
-                    started = true;
+                    // D2：正式模式的开始营业走选猫确认的唯一入口；失败时无任何副作用。
+                    // 旧开场仍只置 started，便于既有烟测与回归保持原语义。
+                    if (formalWorld)
+                    {
+                        if (!ConfirmPlayer(SelectedPlayerId)) return false;
+                    }
+                    else started = true;
                     break;
                 case M3UiCommand.ResumeShift:
                     menuOpen = false;
@@ -123,6 +133,7 @@ namespace MeowKitchen
                 started = started,
                 menuOpen = menuOpen,
                 tabletOpen = tablet.IsOpen,
+                m3ModalOpen = PlayerSelectionOpen,
                 focused = focusOverride.HasValue ? focusOverride.Value : Application.isFocused,
                 automated = automated,
                 rightButtonHeld = Input.GetMouseButton(1),
