@@ -7,7 +7,7 @@ namespace MeowKitchen
     /// ADR-001 · S3：常驻 HUD 与失焦遮罩的设计矩形、节点名和审计清单唯一真源。
     ///
     /// 坐标空间沿用旧 <c>KitchenHud.OnGUI</c>：1440×900、左上角原点、y 向下。
-    /// <c>S3UiBuilder</c> 按这张表生成两个 prefab，<c>HudView</c> 按节点名取值，
+    /// <c>FocusOverlay.prefab</c> 与 <c>Hud.prefab</c> 按这张表维护，<c>HudView</c> 按节点名取值，
     /// 验收程序再按 <see cref="AuditItems"/> 反查实际世界矩形，避免 prefab 与设计表漂移。
     /// </summary>
     public static class HudLayout

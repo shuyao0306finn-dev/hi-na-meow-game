@@ -49,16 +49,6 @@ namespace MeowKitchen
         /// </summary>
         public PauseInputs Inputs { get { return new PauseInputs { started = started, menuOpen = menuOpen, tabletOpen = tablet.IsOpen, focused = Application.isFocused, automated = automated }; } }
         public bool Paused => PauseGate.IsPaused(Inputs);
-        /// <summary>旧 UI / 冒烟脚本用的兼容开关：读写的是平板的「评价」软件。</summary>
-        public bool reviewOpen
-        {
-            get { return tablet.IsOpen && tablet.Current == TabletApp.Reviews; }
-            set
-            {
-                if (value) tablet.OpenApp(TabletApp.Reviews);
-                else if (tablet.IsOpen) tablet.Back();
-            }
-        }
         void Awake()
         {
             Application.targetFrameRate=60; Application.runInBackground=true;

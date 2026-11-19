@@ -160,7 +160,6 @@ MonoBehaviour:
   world: {fileID: 0}
   started: 0
   menuOpen: 0
-  reviewOpen: 0
   automated: 0
 --- !u!4 &81883216
 Transform:

@@ -137,9 +137,9 @@ namespace MeowKitchen
                 KitchenChecks.Require(model.Finished && model.balance==300 && model.stars==5,"first order still settles correctly without duplicate income");
                 model.Press(Spot.Delivery);
                 KitchenChecks.Require(model.balance==300 && model.book.index==1 && !model.settled,"cash collected once, then the next customer steps up");
-                // V3 黑盒豁免（ADR-001 I-03）：旧烟测故意直接置 model.reviewRead=true，
+                // V3 黑盒豁免（ADR-001 I-03）：旧烟测直接打开平板「评价」页，再置 model.reviewRead=true，
                 // 为 05 取证保留；不得改写成“UI 可见才清未读”，也不得据此声称 V3 已被 UI 层覆盖。
-                reviewOpen=true; model.reviewRead=true; RefreshVisuals(true);
+                tablet.OpenApp(TabletApp.Reviews); model.reviewRead=true; RefreshVisuals(true);
                 File.WriteAllText(Path.Combine(evidence,"运行检查.txt"),"PASS\nUnity "+Application.unityVersion+"\nGraphics: "+SystemInfo.graphicsDeviceType+"\nUpdated scene processing: 2 seconds\nBaking stage: 8 seconds (unchanged)\nNew layout: "+((int)Spot.DishSink+1)+" workstation camera targets PASS\nPlayer collision: PASS\nPan output in hand: PASS\nLoose floor/table cake cannot fill or fold: PASS\nGround/table/plate transfers preserve cake: PASS\nOnly plated cake accepts filling and folding: PASS\nFirst order delivery and one-time collection: PASS\nBalance: "+model.balance+"\nReview stars: "+model.stars+"\n");
             } catch(Exception e) { failure=e.ToString(); }
             if(failure!=null) { FinishSmoke(false,failure); yield break; }

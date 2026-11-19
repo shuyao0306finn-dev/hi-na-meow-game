@@ -79,9 +79,9 @@ namespace MeowKitchen
         /// S2：平板页<b>内部节点</b>的设计矩形与节点名。取值逐个抄自 S2 之前的 IMGUI 版
         /// （<c>KitchenHud.Tablet*</c>），所以 uGUI 版与旧界面对齐、不是重新设计。
         ///
-        /// 放在这里的原因与 <see cref="TabletLayout"/> 本体相同（ADR §5.2）：prefab 由
-        /// <c>S2UiBuilder</c> 按这张表生成，<c>LayoutAudit</c> 又按同一张表反查 prefab，
-        /// 表与 prefab 只能有一处真源。builder 与运行时靠 <see cref="TabletUi"/> 里的节点名对上号，
+        /// 放在这里的原因与 <see cref="TabletLayout"/> 本体相同（ADR §5.2）：这张表描述
+        /// <c>Tablet.prefab</c>，<c>LayoutAudit</c> 又按同一张表反查 prefab，
+        /// 表与 prefab 只能有一处真源。运行时靠 <see cref="TabletUi"/> 里的节点名对上号，
         /// 名字改一处就编不过，不会静默错位。
         /// </summary>
         public static class TabletUi
