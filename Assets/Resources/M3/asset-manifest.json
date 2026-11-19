@@ -1,0 +1,2705 @@
+{
+  "version": "1",
+  "units": "m",
+  "upAxis": "Y",
+  "assets": [
+    {
+      "assetId": "world.room",
+      "roleOrState": "world.room",
+      "sourcePath": "",
+      "guid": "",
+      "prefabOrTexture": "",
+      "pivot": "",
+      "localPosition": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "localEulerAngles": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "colliderNotes": "",
+      "handBonePath": "",
+      "localScale": {
+        "x": 1,
+        "y": 1,
+        "z": 1
+      }
+    },
+    {
+      "assetId": "world.payment",
+      "roleOrState": "world.payment",
+      "sourcePath": "",
+      "guid": "",
+      "prefabOrTexture": "",
+      "pivot": "",
+      "localPosition": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "localEulerAngles": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "colliderNotes": "",
+      "handBonePath": "",
+      "localScale": {
+        "x": 1,
+        "y": 1,
+        "z": 1
+      }
+    },
+    {
+      "assetId": "world.supplyBox",
+      "roleOrState": "world.supplyBox",
+      "sourcePath": "",
+      "guid": "",
+      "prefabOrTexture": "",
+      "pivot": "",
+      "localPosition": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "localEulerAngles": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "colliderNotes": "",
+      "handBonePath": "",
+      "localScale": {
+        "x": 1,
+        "y": 1,
+        "z": 1
+      }
+    },
+    {
+      "assetId": "CAT-P01",
+      "roleOrState": "player.Cow",
+      "sourcePath": "",
+      "guid": "",
+      "prefabOrTexture": "",
+      "pivot": "",
+      "localPosition": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "localEulerAngles": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "colliderNotes": "",
+      "handBonePath": "",
+      "localScale": {
+        "x": 1,
+        "y": 1,
+        "z": 1
+      }
+    },
+    {
+      "assetId": "CAT-P02",
+      "roleOrState": "player.Siamese",
+      "sourcePath": "",
+      "guid": "",
+      "prefabOrTexture": "",
+      "pivot": "",
+      "localPosition": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "localEulerAngles": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "colliderNotes": "",
+      "handBonePath": "",
+      "localScale": {
+        "x": 1,
+        "y": 1,
+        "z": 1
+      }
+    },
+    {
+      "assetId": "CAT-P03",
+      "roleOrState": "player.Tabby",
+      "sourcePath": "",
+      "guid": "",
+      "prefabOrTexture": "",
+      "pivot": "",
+      "localPosition": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "localEulerAngles": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "colliderNotes": "",
+      "handBonePath": "",
+      "localScale": {
+        "x": 1,
+        "y": 1,
+        "z": 1
+      }
+    },
+    {
+      "assetId": "CAT-P04",
+      "roleOrState": "player.OrangeWhite",
+      "sourcePath": "",
+      "guid": "",
+      "prefabOrTexture": "",
+      "pivot": "",
+      "localPosition": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "localEulerAngles": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "colliderNotes": "",
+      "handBonePath": "",
+      "localScale": {
+        "x": 1,
+        "y": 1,
+        "z": 1
+      }
+    },
+    {
+      "assetId": "CAT-C01",
+      "roleOrState": "customer.Customer01",
+      "sourcePath": "",
+      "guid": "",
+      "prefabOrTexture": "",
+      "pivot": "",
+      "localPosition": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "localEulerAngles": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "colliderNotes": "",
+      "handBonePath": "",
+      "localScale": {
+        "x": 1,
+        "y": 1,
+        "z": 1
+      }
+    },
+    {
+      "assetId": "CAT-C02",
+      "roleOrState": "customer.Customer02",
+      "sourcePath": "",
+      "guid": "",
+      "prefabOrTexture": "",
+      "pivot": "",
+      "localPosition": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "localEulerAngles": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "colliderNotes": "",
+      "handBonePath": "",
+      "localScale": {
+        "x": 1,
+        "y": 1,
+        "z": 1
+      }
+    },
+    {
+      "assetId": "CAT-C03",
+      "roleOrState": "customer.Customer03",
+      "sourcePath": "",
+      "guid": "",
+      "prefabOrTexture": "",
+      "pivot": "",
+      "localPosition": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "localEulerAngles": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "colliderNotes": "",
+      "handBonePath": "",
+      "localScale": {
+        "x": 1,
+        "y": 1,
+        "z": 1
+      }
+    },
+    {
+      "assetId": "CAT-N01",
+      "roleOrState": "npc.NpcHammer",
+      "sourcePath": "",
+      "guid": "",
+      "prefabOrTexture": "",
+      "pivot": "",
+      "localPosition": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "localEulerAngles": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "colliderNotes": "",
+      "handBonePath": "",
+      "localScale": {
+        "x": 1,
+        "y": 1,
+        "z": 1
+      }
+    },
+    {
+      "assetId": "station.Flour",
+      "roleOrState": "station.Flour",
+      "sourcePath": "",
+      "guid": "",
+      "prefabOrTexture": "",
+      "pivot": "",
+      "localPosition": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "localEulerAngles": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "colliderNotes": "",
+      "handBonePath": "",
+      "localScale": {
+        "x": 1,
+        "y": 1,
+        "z": 1
+      }
+    },
+    {
+      "assetId": "station.PotatoShelf",
+      "roleOrState": "station.PotatoShelf",
+      "sourcePath": "",
+      "guid": "",
+      "prefabOrTexture": "",
+      "pivot": "",
+      "localPosition": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "localEulerAngles": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "colliderNotes": "",
+      "handBonePath": "",
+      "localScale": {
+        "x": 1,
+        "y": 1,
+        "z": 1
+      }
+    },
+    {
+      "assetId": "station.HamShelf",
+      "roleOrState": "station.HamShelf",
+      "sourcePath": "",
+      "guid": "",
+      "prefabOrTexture": "",
+      "pivot": "",
+      "localPosition": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "localEulerAngles": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "colliderNotes": "",
+      "handBonePath": "",
+      "localScale": {
+        "x": 1,
+        "y": 1,
+        "z": 1
+      }
+    },
+    {
+      "assetId": "station.ChocolateShelf",
+      "roleOrState": "station.ChocolateShelf",
+      "sourcePath": "",
+      "guid": "",
+      "prefabOrTexture": "",
+      "pivot": "",
+      "localPosition": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "localEulerAngles": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "colliderNotes": "",
+      "handBonePath": "",
+      "localScale": {
+        "x": 1,
+        "y": 1,
+        "z": 1
+      }
+    },
+    {
+      "assetId": "station.ToolShelf",
+      "roleOrState": "station.ToolShelf",
+      "sourcePath": "",
+      "guid": "",
+      "prefabOrTexture": "",
+      "pivot": "",
+      "localPosition": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "localEulerAngles": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "colliderNotes": "",
+      "handBonePath": "",
+      "localScale": {
+        "x": 1,
+        "y": 1,
+        "z": 1
+      }
+    },
+    {
+      "assetId": "station.Mixing",
+      "roleOrState": "station.Mixing",
+      "sourcePath": "",
+      "guid": "",
+      "prefabOrTexture": "",
+      "pivot": "",
+      "localPosition": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "localEulerAngles": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "colliderNotes": "",
+      "handBonePath": "",
+      "localScale": {
+        "x": 1,
+        "y": 1,
+        "z": 1
+      }
+    },
+    {
+      "assetId": "station.BowlShelf",
+      "roleOrState": "station.BowlShelf",
+      "sourcePath": "",
+      "guid": "",
+      "prefabOrTexture": "",
+      "pivot": "",
+      "localPosition": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "localEulerAngles": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "colliderNotes": "",
+      "handBonePath": "",
+      "localScale": {
+        "x": 1,
+        "y": 1,
+        "z": 1
+      }
+    },
+    {
+      "assetId": "station.PlateShelf",
+      "roleOrState": "station.PlateShelf",
+      "sourcePath": "",
+      "guid": "",
+      "prefabOrTexture": "",
+      "pivot": "",
+      "localPosition": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "localEulerAngles": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "colliderNotes": "",
+      "handBonePath": "",
+      "localScale": {
+        "x": 1,
+        "y": 1,
+        "z": 1
+      }
+    },
+    {
+      "assetId": "station.Board",
+      "roleOrState": "station.Board",
+      "sourcePath": "",
+      "guid": "",
+      "prefabOrTexture": "",
+      "pivot": "",
+      "localPosition": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "localEulerAngles": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "colliderNotes": "",
+      "handBonePath": "",
+      "localScale": {
+        "x": 1,
+        "y": 1,
+        "z": 1
+      }
+    },
+    {
+      "assetId": "station.Stove",
+      "roleOrState": "station.Stove",
+      "sourcePath": "",
+      "guid": "",
+      "prefabOrTexture": "",
+      "pivot": "",
+      "localPosition": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "localEulerAngles": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "colliderNotes": "",
+      "handBonePath": "",
+      "localScale": {
+        "x": 1,
+        "y": 1,
+        "z": 1
+      }
+    },
+    {
+      "assetId": "station.Spare",
+      "roleOrState": "station.Spare",
+      "sourcePath": "",
+      "guid": "",
+      "prefabOrTexture": "",
+      "pivot": "",
+      "localPosition": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "localEulerAngles": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "colliderNotes": "",
+      "handBonePath": "",
+      "localScale": {
+        "x": 1,
+        "y": 1,
+        "z": 1
+      }
+    },
+    {
+      "assetId": "station.Filling",
+      "roleOrState": "station.Filling",
+      "sourcePath": "",
+      "guid": "",
+      "prefabOrTexture": "",
+      "pivot": "",
+      "localPosition": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "localEulerAngles": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "colliderNotes": "",
+      "handBonePath": "",
+      "localScale": {
+        "x": 1,
+        "y": 1,
+        "z": 1
+      }
+    },
+    {
+      "assetId": "station.Pan",
+      "roleOrState": "station.Pan",
+      "sourcePath": "",
+      "guid": "",
+      "prefabOrTexture": "",
+      "pivot": "",
+      "localPosition": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "localEulerAngles": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "colliderNotes": "",
+      "handBonePath": "",
+      "localScale": {
+        "x": 1,
+        "y": 1,
+        "z": 1
+      }
+    },
+    {
+      "assetId": "station.Delivery",
+      "roleOrState": "station.Delivery",
+      "sourcePath": "",
+      "guid": "",
+      "prefabOrTexture": "",
+      "pivot": "",
+      "localPosition": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "localEulerAngles": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "colliderNotes": "",
+      "handBonePath": "",
+      "localScale": {
+        "x": 1,
+        "y": 1,
+        "z": 1
+      }
+    },
+    {
+      "assetId": "station.Trash",
+      "roleOrState": "station.Trash",
+      "sourcePath": "",
+      "guid": "",
+      "prefabOrTexture": "",
+      "pivot": "",
+      "localPosition": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "localEulerAngles": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "colliderNotes": "",
+      "handBonePath": "",
+      "localScale": {
+        "x": 1,
+        "y": 1,
+        "z": 1
+      }
+    },
+    {
+      "assetId": "station.ExtinguisherShelf",
+      "roleOrState": "station.ExtinguisherShelf",
+      "sourcePath": "",
+      "guid": "",
+      "prefabOrTexture": "",
+      "pivot": "",
+      "localPosition": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "localEulerAngles": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "colliderNotes": "",
+      "handBonePath": "",
+      "localScale": {
+        "x": 1,
+        "y": 1,
+        "z": 1
+      }
+    },
+    {
+      "assetId": "station.Water",
+      "roleOrState": "station.Water",
+      "sourcePath": "",
+      "guid": "",
+      "prefabOrTexture": "",
+      "pivot": "",
+      "localPosition": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "localEulerAngles": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "colliderNotes": "",
+      "handBonePath": "",
+      "localScale": {
+        "x": 1,
+        "y": 1,
+        "z": 1
+      }
+    },
+    {
+      "assetId": "station.Filling2",
+      "roleOrState": "station.Filling2",
+      "sourcePath": "",
+      "guid": "",
+      "prefabOrTexture": "",
+      "pivot": "",
+      "localPosition": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "localEulerAngles": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "colliderNotes": "",
+      "handBonePath": "",
+      "localScale": {
+        "x": 1,
+        "y": 1,
+        "z": 1
+      }
+    },
+    {
+      "assetId": "station.FlossShelf",
+      "roleOrState": "station.FlossShelf",
+      "sourcePath": "",
+      "guid": "",
+      "prefabOrTexture": "",
+      "pivot": "",
+      "localPosition": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "localEulerAngles": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "colliderNotes": "",
+      "handBonePath": "",
+      "localScale": {
+        "x": 1,
+        "y": 1,
+        "z": 1
+      }
+    },
+    {
+      "assetId": "station.StrawberryShelf",
+      "roleOrState": "station.StrawberryShelf",
+      "sourcePath": "",
+      "guid": "",
+      "prefabOrTexture": "",
+      "pivot": "",
+      "localPosition": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "localEulerAngles": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "colliderNotes": "",
+      "handBonePath": "",
+      "localScale": {
+        "x": 1,
+        "y": 1,
+        "z": 1
+      }
+    },
+    {
+      "assetId": "station.CreamShelf",
+      "roleOrState": "station.CreamShelf",
+      "sourcePath": "",
+      "guid": "",
+      "prefabOrTexture": "",
+      "pivot": "",
+      "localPosition": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "localEulerAngles": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "colliderNotes": "",
+      "handBonePath": "",
+      "localScale": {
+        "x": 1,
+        "y": 1,
+        "z": 1
+      }
+    },
+    {
+      "assetId": "station.SupplyWindow",
+      "roleOrState": "station.SupplyWindow",
+      "sourcePath": "",
+      "guid": "",
+      "prefabOrTexture": "",
+      "pivot": "",
+      "localPosition": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "localEulerAngles": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "colliderNotes": "",
+      "handBonePath": "",
+      "localScale": {
+        "x": 1,
+        "y": 1,
+        "z": 1
+      }
+    },
+    {
+      "assetId": "station.DishSink",
+      "roleOrState": "station.DishSink",
+      "sourcePath": "",
+      "guid": "",
+      "prefabOrTexture": "",
+      "pivot": "",
+      "localPosition": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "localEulerAngles": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "colliderNotes": "",
+      "handBonePath": "",
+      "localScale": {
+        "x": 1,
+        "y": 1,
+        "z": 1
+      }
+    },
+    {
+      "assetId": "item.Bowl",
+      "roleOrState": "item.Bowl",
+      "sourcePath": "",
+      "guid": "",
+      "prefabOrTexture": "",
+      "pivot": "",
+      "localPosition": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "localEulerAngles": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "colliderNotes": "",
+      "handBonePath": "",
+      "localScale": {
+        "x": 1,
+        "y": 1,
+        "z": 1
+      }
+    },
+    {
+      "assetId": "item.FlourBowl",
+      "roleOrState": "item.FlourBowl",
+      "sourcePath": "",
+      "guid": "",
+      "prefabOrTexture": "",
+      "pivot": "",
+      "localPosition": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "localEulerAngles": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "colliderNotes": "",
+      "handBonePath": "",
+      "localScale": {
+        "x": 1,
+        "y": 1,
+        "z": 1
+      }
+    },
+    {
+      "assetId": "item.WetBowl",
+      "roleOrState": "item.WetBowl",
+      "sourcePath": "",
+      "guid": "",
+      "prefabOrTexture": "",
+      "pivot": "",
+      "localPosition": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "localEulerAngles": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "colliderNotes": "",
+      "handBonePath": "",
+      "localScale": {
+        "x": 1,
+        "y": 1,
+        "z": 1
+      }
+    },
+    {
+      "assetId": "item.Batter",
+      "roleOrState": "item.Batter",
+      "sourcePath": "",
+      "guid": "",
+      "prefabOrTexture": "",
+      "pivot": "",
+      "localPosition": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "localEulerAngles": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "colliderNotes": "",
+      "handBonePath": "",
+      "localScale": {
+        "x": 1,
+        "y": 1,
+        "z": 1
+      }
+    },
+    {
+      "assetId": "item.Mixer",
+      "roleOrState": "item.Mixer",
+      "sourcePath": "",
+      "guid": "",
+      "prefabOrTexture": "",
+      "pivot": "",
+      "localPosition": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "localEulerAngles": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "colliderNotes": "",
+      "handBonePath": "",
+      "localScale": {
+        "x": 1,
+        "y": 1,
+        "z": 1
+      }
+    },
+    {
+      "assetId": "item.Potato",
+      "roleOrState": "item.Potato",
+      "sourcePath": "",
+      "guid": "",
+      "prefabOrTexture": "",
+      "pivot": "",
+      "localPosition": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "localEulerAngles": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "colliderNotes": "",
+      "handBonePath": "",
+      "localScale": {
+        "x": 1,
+        "y": 1,
+        "z": 1
+      }
+    },
+    {
+      "assetId": "item.CutPotato",
+      "roleOrState": "item.CutPotato",
+      "sourcePath": "",
+      "guid": "",
+      "prefabOrTexture": "",
+      "pivot": "",
+      "localPosition": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "localEulerAngles": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "colliderNotes": "",
+      "handBonePath": "",
+      "localScale": {
+        "x": 1,
+        "y": 1,
+        "z": 1
+      }
+    },
+    {
+      "assetId": "item.CookedPotato",
+      "roleOrState": "item.CookedPotato",
+      "sourcePath": "",
+      "guid": "",
+      "prefabOrTexture": "",
+      "pivot": "",
+      "localPosition": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "localEulerAngles": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "colliderNotes": "",
+      "handBonePath": "",
+      "localScale": {
+        "x": 1,
+        "y": 1,
+        "z": 1
+      }
+    },
+    {
+      "assetId": "item.SmallBowl",
+      "roleOrState": "item.SmallBowl",
+      "sourcePath": "",
+      "guid": "",
+      "prefabOrTexture": "",
+      "pivot": "",
+      "localPosition": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "localEulerAngles": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "colliderNotes": "",
+      "handBonePath": "",
+      "localScale": {
+        "x": 1,
+        "y": 1,
+        "z": 1
+      }
+    },
+    {
+      "assetId": "item.OpenCake",
+      "roleOrState": "item.OpenCake",
+      "sourcePath": "",
+      "guid": "",
+      "prefabOrTexture": "",
+      "pivot": "",
+      "localPosition": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "localEulerAngles": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "colliderNotes": "",
+      "handBonePath": "",
+      "localScale": {
+        "x": 1,
+        "y": 1,
+        "z": 1
+      }
+    },
+    {
+      "assetId": "item.FoldedCake",
+      "roleOrState": "item.FoldedCake",
+      "sourcePath": "",
+      "guid": "",
+      "prefabOrTexture": "",
+      "pivot": "",
+      "localPosition": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "localEulerAngles": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "colliderNotes": "",
+      "handBonePath": "",
+      "localScale": {
+        "x": 1,
+        "y": 1,
+        "z": 1
+      }
+    },
+    {
+      "assetId": "item.Plate",
+      "roleOrState": "item.Plate",
+      "sourcePath": "",
+      "guid": "",
+      "prefabOrTexture": "",
+      "pivot": "",
+      "localPosition": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "localEulerAngles": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "colliderNotes": "",
+      "handBonePath": "",
+      "localScale": {
+        "x": 1,
+        "y": 1,
+        "z": 1
+      }
+    },
+    {
+      "assetId": "item.Extinguisher",
+      "roleOrState": "item.Extinguisher",
+      "sourcePath": "",
+      "guid": "",
+      "prefabOrTexture": "",
+      "pivot": "",
+      "localPosition": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "localEulerAngles": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "colliderNotes": "",
+      "handBonePath": "",
+      "localScale": {
+        "x": 1,
+        "y": 1,
+        "z": 1
+      }
+    },
+    {
+      "assetId": "item.Ham",
+      "roleOrState": "item.Ham",
+      "sourcePath": "",
+      "guid": "",
+      "prefabOrTexture": "",
+      "pivot": "",
+      "localPosition": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "localEulerAngles": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "colliderNotes": "",
+      "handBonePath": "",
+      "localScale": {
+        "x": 1,
+        "y": 1,
+        "z": 1
+      }
+    },
+    {
+      "assetId": "item.ChoppedHam",
+      "roleOrState": "item.ChoppedHam",
+      "sourcePath": "",
+      "guid": "",
+      "prefabOrTexture": "",
+      "pivot": "",
+      "localPosition": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "localEulerAngles": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "colliderNotes": "",
+      "handBonePath": "",
+      "localScale": {
+        "x": 1,
+        "y": 1,
+        "z": 1
+      }
+    },
+    {
+      "assetId": "item.FlossJar",
+      "roleOrState": "item.FlossJar",
+      "sourcePath": "",
+      "guid": "",
+      "prefabOrTexture": "",
+      "pivot": "",
+      "localPosition": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "localEulerAngles": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "colliderNotes": "",
+      "handBonePath": "",
+      "localScale": {
+        "x": 1,
+        "y": 1,
+        "z": 1
+      }
+    },
+    {
+      "assetId": "item.StrawberryJar",
+      "roleOrState": "item.StrawberryJar",
+      "sourcePath": "",
+      "guid": "",
+      "prefabOrTexture": "",
+      "pivot": "",
+      "localPosition": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "localEulerAngles": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "colliderNotes": "",
+      "handBonePath": "",
+      "localScale": {
+        "x": 1,
+        "y": 1,
+        "z": 1
+      }
+    },
+    {
+      "assetId": "item.Chocolate",
+      "roleOrState": "item.Chocolate",
+      "sourcePath": "",
+      "guid": "",
+      "prefabOrTexture": "",
+      "pivot": "",
+      "localPosition": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "localEulerAngles": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "colliderNotes": "",
+      "handBonePath": "",
+      "localScale": {
+        "x": 1,
+        "y": 1,
+        "z": 1
+      }
+    },
+    {
+      "assetId": "item.ChoppedChocolate",
+      "roleOrState": "item.ChoppedChocolate",
+      "sourcePath": "",
+      "guid": "",
+      "prefabOrTexture": "",
+      "pivot": "",
+      "localPosition": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "localEulerAngles": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "colliderNotes": "",
+      "handBonePath": "",
+      "localScale": {
+        "x": 1,
+        "y": 1,
+        "z": 1
+      }
+    },
+    {
+      "assetId": "item.CreamBottle",
+      "roleOrState": "item.CreamBottle",
+      "sourcePath": "",
+      "guid": "",
+      "prefabOrTexture": "",
+      "pivot": "",
+      "localPosition": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "localEulerAngles": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "colliderNotes": "",
+      "handBonePath": "",
+      "localScale": {
+        "x": 1,
+        "y": 1,
+        "z": 1
+      }
+    },
+    {
+      "assetId": "item.WhippedCream",
+      "roleOrState": "item.WhippedCream",
+      "sourcePath": "",
+      "guid": "",
+      "prefabOrTexture": "",
+      "pivot": "",
+      "localPosition": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "localEulerAngles": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "colliderNotes": "",
+      "handBonePath": "",
+      "localScale": {
+        "x": 1,
+        "y": 1,
+        "z": 1
+      }
+    },
+    {
+      "assetId": "item.CreamJar",
+      "roleOrState": "item.CreamJar",
+      "sourcePath": "",
+      "guid": "",
+      "prefabOrTexture": "",
+      "pivot": "",
+      "localPosition": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "localEulerAngles": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "colliderNotes": "",
+      "handBonePath": "",
+      "localScale": {
+        "x": 1,
+        "y": 1,
+        "z": 1
+      }
+    },
+    {
+      "assetId": "cake.wet",
+      "roleOrState": "cake.wet",
+      "sourcePath": "",
+      "guid": "",
+      "prefabOrTexture": "",
+      "pivot": "",
+      "localPosition": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "localEulerAngles": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "colliderNotes": "",
+      "handBonePath": "",
+      "localScale": {
+        "x": 1,
+        "y": 1,
+        "z": 1
+      }
+    },
+    {
+      "assetId": "cake.spread",
+      "roleOrState": "cake.spread",
+      "sourcePath": "",
+      "guid": "",
+      "prefabOrTexture": "",
+      "pivot": "",
+      "localPosition": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "localEulerAngles": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "colliderNotes": "",
+      "handBonePath": "",
+      "localScale": {
+        "x": 1,
+        "y": 1,
+        "z": 1
+      }
+    },
+    {
+      "assetId": "cake.bubble",
+      "roleOrState": "cake.bubble",
+      "sourcePath": "",
+      "guid": "",
+      "prefabOrTexture": "",
+      "pivot": "",
+      "localPosition": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "localEulerAngles": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "colliderNotes": "",
+      "handBonePath": "",
+      "localScale": {
+        "x": 1,
+        "y": 1,
+        "z": 1
+      }
+    },
+    {
+      "assetId": "cake.cooked",
+      "roleOrState": "cake.cooked",
+      "sourcePath": "",
+      "guid": "",
+      "prefabOrTexture": "",
+      "pivot": "",
+      "localPosition": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "localEulerAngles": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "colliderNotes": "",
+      "handBonePath": "",
+      "localScale": {
+        "x": 1,
+        "y": 1,
+        "z": 1
+      }
+    },
+    {
+      "assetId": "cake.burnt",
+      "roleOrState": "cake.burnt",
+      "sourcePath": "",
+      "guid": "",
+      "prefabOrTexture": "",
+      "pivot": "",
+      "localPosition": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "localEulerAngles": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "colliderNotes": "",
+      "handBonePath": "",
+      "localScale": {
+        "x": 1,
+        "y": 1,
+        "z": 1
+      }
+    },
+    {
+      "assetId": "cake.folded",
+      "roleOrState": "cake.folded",
+      "sourcePath": "",
+      "guid": "",
+      "prefabOrTexture": "",
+      "pivot": "",
+      "localPosition": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "localEulerAngles": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "colliderNotes": "",
+      "handBonePath": "",
+      "localScale": {
+        "x": 1,
+        "y": 1,
+        "z": 1
+      }
+    },
+    {
+      "assetId": "filling.Potato",
+      "roleOrState": "filling.Potato",
+      "sourcePath": "",
+      "guid": "",
+      "prefabOrTexture": "",
+      "pivot": "",
+      "localPosition": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "localEulerAngles": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "colliderNotes": "",
+      "handBonePath": "",
+      "localScale": {
+        "x": 1,
+        "y": 1,
+        "z": 1
+      }
+    },
+    {
+      "assetId": "filling.Ham",
+      "roleOrState": "filling.Ham",
+      "sourcePath": "",
+      "guid": "",
+      "prefabOrTexture": "",
+      "pivot": "",
+      "localPosition": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "localEulerAngles": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "colliderNotes": "",
+      "handBonePath": "",
+      "localScale": {
+        "x": 1,
+        "y": 1,
+        "z": 1
+      }
+    },
+    {
+      "assetId": "filling.Floss",
+      "roleOrState": "filling.Floss",
+      "sourcePath": "",
+      "guid": "",
+      "prefabOrTexture": "",
+      "pivot": "",
+      "localPosition": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "localEulerAngles": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "colliderNotes": "",
+      "handBonePath": "",
+      "localScale": {
+        "x": 1,
+        "y": 1,
+        "z": 1
+      }
+    },
+    {
+      "assetId": "filling.Strawberry",
+      "roleOrState": "filling.Strawberry",
+      "sourcePath": "",
+      "guid": "",
+      "prefabOrTexture": "",
+      "pivot": "",
+      "localPosition": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "localEulerAngles": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "colliderNotes": "",
+      "handBonePath": "",
+      "localScale": {
+        "x": 1,
+        "y": 1,
+        "z": 1
+      }
+    },
+    {
+      "assetId": "filling.Chocolate",
+      "roleOrState": "filling.Chocolate",
+      "sourcePath": "",
+      "guid": "",
+      "prefabOrTexture": "",
+      "pivot": "",
+      "localPosition": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "localEulerAngles": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "colliderNotes": "",
+      "handBonePath": "",
+      "localScale": {
+        "x": 1,
+        "y": 1,
+        "z": 1
+      }
+    },
+    {
+      "assetId": "filling.Cream",
+      "roleOrState": "filling.Cream",
+      "sourcePath": "",
+      "guid": "",
+      "prefabOrTexture": "",
+      "pivot": "",
+      "localPosition": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "localEulerAngles": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "colliderNotes": "",
+      "handBonePath": "",
+      "localScale": {
+        "x": 1,
+        "y": 1,
+        "z": 1
+      }
+    },
+    {
+      "assetId": "ingredient.Flour",
+      "roleOrState": "ingredient.Flour",
+      "sourcePath": "",
+      "guid": "",
+      "prefabOrTexture": "",
+      "pivot": "",
+      "localPosition": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "localEulerAngles": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "colliderNotes": "",
+      "handBonePath": "",
+      "localScale": {
+        "x": 1,
+        "y": 1,
+        "z": 1
+      }
+    },
+    {
+      "assetId": "ingredient.Potato",
+      "roleOrState": "ingredient.Potato",
+      "sourcePath": "",
+      "guid": "",
+      "prefabOrTexture": "",
+      "pivot": "",
+      "localPosition": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "localEulerAngles": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "colliderNotes": "",
+      "handBonePath": "",
+      "localScale": {
+        "x": 1,
+        "y": 1,
+        "z": 1
+      }
+    },
+    {
+      "assetId": "ingredient.Ham",
+      "roleOrState": "ingredient.Ham",
+      "sourcePath": "",
+      "guid": "",
+      "prefabOrTexture": "",
+      "pivot": "",
+      "localPosition": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "localEulerAngles": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "colliderNotes": "",
+      "handBonePath": "",
+      "localScale": {
+        "x": 1,
+        "y": 1,
+        "z": 1
+      }
+    },
+    {
+      "assetId": "ingredient.Floss",
+      "roleOrState": "ingredient.Floss",
+      "sourcePath": "",
+      "guid": "",
+      "prefabOrTexture": "",
+      "pivot": "",
+      "localPosition": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "localEulerAngles": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "colliderNotes": "",
+      "handBonePath": "",
+      "localScale": {
+        "x": 1,
+        "y": 1,
+        "z": 1
+      }
+    },
+    {
+      "assetId": "ingredient.Strawberry",
+      "roleOrState": "ingredient.Strawberry",
+      "sourcePath": "",
+      "guid": "",
+      "prefabOrTexture": "",
+      "pivot": "",
+      "localPosition": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "localEulerAngles": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "colliderNotes": "",
+      "handBonePath": "",
+      "localScale": {
+        "x": 1,
+        "y": 1,
+        "z": 1
+      }
+    },
+    {
+      "assetId": "ingredient.Chocolate",
+      "roleOrState": "ingredient.Chocolate",
+      "sourcePath": "",
+      "guid": "",
+      "prefabOrTexture": "",
+      "pivot": "",
+      "localPosition": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "localEulerAngles": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "colliderNotes": "",
+      "handBonePath": "",
+      "localScale": {
+        "x": 1,
+        "y": 1,
+        "z": 1
+      }
+    },
+    {
+      "assetId": "ingredient.Cream",
+      "roleOrState": "ingredient.Cream",
+      "sourcePath": "",
+      "guid": "",
+      "prefabOrTexture": "",
+      "pivot": "",
+      "localPosition": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "localEulerAngles": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "colliderNotes": "",
+      "handBonePath": "",
+      "localScale": {
+        "x": 1,
+        "y": 1,
+        "z": 1
+      }
+    },
+    {
+      "assetId": "effect.smoke",
+      "roleOrState": "effect.smoke",
+      "sourcePath": "",
+      "guid": "",
+      "prefabOrTexture": "",
+      "pivot": "",
+      "localPosition": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "localEulerAngles": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "colliderNotes": "",
+      "handBonePath": "",
+      "localScale": {
+        "x": 1,
+        "y": 1,
+        "z": 1
+      }
+    },
+    {
+      "assetId": "effect.burntSmoke",
+      "roleOrState": "effect.burntSmoke",
+      "sourcePath": "",
+      "guid": "",
+      "prefabOrTexture": "",
+      "pivot": "",
+      "localPosition": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "localEulerAngles": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "colliderNotes": "",
+      "handBonePath": "",
+      "localScale": {
+        "x": 1,
+        "y": 1,
+        "z": 1
+      }
+    },
+    {
+      "assetId": "effect.fire",
+      "roleOrState": "effect.fire",
+      "sourcePath": "",
+      "guid": "",
+      "prefabOrTexture": "",
+      "pivot": "",
+      "localPosition": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "localEulerAngles": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "colliderNotes": "",
+      "handBonePath": "",
+      "localScale": {
+        "x": 1,
+        "y": 1,
+        "z": 1
+      }
+    },
+    {
+      "assetId": "effect.spray",
+      "roleOrState": "effect.spray",
+      "sourcePath": "",
+      "guid": "",
+      "prefabOrTexture": "",
+      "pivot": "",
+      "localPosition": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "localEulerAngles": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "colliderNotes": "",
+      "handBonePath": "",
+      "localScale": {
+        "x": 1,
+        "y": 1,
+        "z": 1
+      }
+    },
+    {
+      "assetId": "world.dirtyPlate.01",
+      "roleOrState": "world.dirtyPlate.01",
+      "sourcePath": "",
+      "guid": "",
+      "prefabOrTexture": "",
+      "pivot": "",
+      "localPosition": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "localEulerAngles": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "colliderNotes": "",
+      "handBonePath": "",
+      "localScale": {
+        "x": 1,
+        "y": 1,
+        "z": 1
+      }
+    },
+    {
+      "assetId": "world.dirtyPlate.02",
+      "roleOrState": "world.dirtyPlate.02",
+      "sourcePath": "",
+      "guid": "",
+      "prefabOrTexture": "",
+      "pivot": "",
+      "localPosition": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "localEulerAngles": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "colliderNotes": "",
+      "handBonePath": "",
+      "localScale": {
+        "x": 1,
+        "y": 1,
+        "z": 1
+      }
+    },
+    {
+      "assetId": "world.dirtyPlate.03",
+      "roleOrState": "world.dirtyPlate.03",
+      "sourcePath": "",
+      "guid": "",
+      "prefabOrTexture": "",
+      "pivot": "",
+      "localPosition": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "localEulerAngles": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "colliderNotes": "",
+      "handBonePath": "",
+      "localScale": {
+        "x": 1,
+        "y": 1,
+        "z": 1
+      }
+    },
+    {
+      "assetId": "world.dirtyPlate.04",
+      "roleOrState": "world.dirtyPlate.04",
+      "sourcePath": "",
+      "guid": "",
+      "prefabOrTexture": "",
+      "pivot": "",
+      "localPosition": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "localEulerAngles": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "colliderNotes": "",
+      "handBonePath": "",
+      "localScale": {
+        "x": 1,
+        "y": 1,
+        "z": 1
+      }
+    }
+  ],
+  "stations": [
+    {
+      "spot": "Flour",
+      "assetId": "station.Flour",
+      "localPosition": {
+        "x": -6.4,
+        "y": 0,
+        "z": 2.7
+      },
+      "localEulerAngles": {
+        "x": 0,
+        "y": -90.0,
+        "z": 0
+      },
+      "stationForward": {
+        "x": -1.0,
+        "y": 0,
+        "z": 0.0
+      },
+      "approachPosition": {
+        "x": -4.6000000000000005,
+        "y": 0,
+        "z": 2.7
+      },
+      "counterHeight": 1.04,
+      "counterDepth": 1.05,
+      "approachDistance": 1.8
+    },
+    {
+      "spot": "PotatoShelf",
+      "assetId": "station.PotatoShelf",
+      "localPosition": {
+        "x": -6.4,
+        "y": 0,
+        "z": 0.9
+      },
+      "localEulerAngles": {
+        "x": 0,
+        "y": -90.0,
+        "z": 0
+      },
+      "stationForward": {
+        "x": -1.0,
+        "y": 0,
+        "z": 0.0
+      },
+      "approachPosition": {
+        "x": -4.6000000000000005,
+        "y": 0,
+        "z": 0.9
+      },
+      "counterHeight": 1.04,
+      "counterDepth": 1.05,
+      "approachDistance": 1.8
+    },
+    {
+      "spot": "HamShelf",
+      "assetId": "station.HamShelf",
+      "localPosition": {
+        "x": -4.55,
+        "y": 0,
+        "z": 4.3
+      },
+      "localEulerAngles": {
+        "x": 0,
+        "y": 0.0,
+        "z": 0
+      },
+      "stationForward": {
+        "x": 0.0,
+        "y": 0,
+        "z": 1.0
+      },
+      "approachPosition": {
+        "x": -4.55,
+        "y": 0,
+        "z": 2.5
+      },
+      "counterHeight": 1.04,
+      "counterDepth": 1.05,
+      "approachDistance": 1.8
+    },
+    {
+      "spot": "ChocolateShelf",
+      "assetId": "station.ChocolateShelf",
+      "localPosition": {
+        "x": -5.35,
+        "y": 0,
+        "z": 4.3
+      },
+      "localEulerAngles": {
+        "x": 0,
+        "y": 0.0,
+        "z": 0
+      },
+      "stationForward": {
+        "x": 0.0,
+        "y": 0,
+        "z": 1.0
+      },
+      "approachPosition": {
+        "x": -5.35,
+        "y": 0,
+        "z": 2.5
+      },
+      "counterHeight": 1.04,
+      "counterDepth": 1.05,
+      "approachDistance": 1.8
+    },
+    {
+      "spot": "ToolShelf",
+      "assetId": "station.ToolShelf",
+      "localPosition": {
+        "x": -6.4,
+        "y": 0,
+        "z": -1.0
+      },
+      "localEulerAngles": {
+        "x": 0,
+        "y": -90.0,
+        "z": 0
+      },
+      "stationForward": {
+        "x": -1.0,
+        "y": 0,
+        "z": 0.0
+      },
+      "approachPosition": {
+        "x": -4.6000000000000005,
+        "y": 0,
+        "z": -1.0
+      },
+      "counterHeight": 1.04,
+      "counterDepth": 1.05,
+      "approachDistance": 1.8
+    },
+    {
+      "spot": "Mixing",
+      "assetId": "station.Mixing",
+      "localPosition": {
+        "x": -6.4,
+        "y": 0,
+        "z": -3.0
+      },
+      "localEulerAngles": {
+        "x": 0,
+        "y": -90.0,
+        "z": 0
+      },
+      "stationForward": {
+        "x": -1.0,
+        "y": 0,
+        "z": 0.0
+      },
+      "approachPosition": {
+        "x": -4.6000000000000005,
+        "y": 0,
+        "z": -3.0
+      },
+      "counterHeight": 1.04,
+      "counterDepth": 1.05,
+      "approachDistance": 1.8
+    },
+    {
+      "spot": "BowlShelf",
+      "assetId": "station.BowlShelf",
+      "localPosition": {
+        "x": -4.6,
+        "y": 0,
+        "z": -3.9
+      },
+      "localEulerAngles": {
+        "x": 0,
+        "y": 180.0,
+        "z": 0
+      },
+      "stationForward": {
+        "x": 0.0,
+        "y": 0,
+        "z": -1.0
+      },
+      "approachPosition": {
+        "x": -4.6,
+        "y": 0,
+        "z": -2.0999999999999996
+      },
+      "counterHeight": 1.04,
+      "counterDepth": 1.05,
+      "approachDistance": 1.8
+    },
+    {
+      "spot": "PlateShelf",
+      "assetId": "station.PlateShelf",
+      "localPosition": {
+        "x": -2.9,
+        "y": 0,
+        "z": -3.9
+      },
+      "localEulerAngles": {
+        "x": 0,
+        "y": 180.0,
+        "z": 0
+      },
+      "stationForward": {
+        "x": 0.0,
+        "y": 0,
+        "z": -1.0
+      },
+      "approachPosition": {
+        "x": -2.9,
+        "y": 0,
+        "z": -2.0999999999999996
+      },
+      "counterHeight": 1.04,
+      "counterDepth": 1.05,
+      "approachDistance": 1.8
+    },
+    {
+      "spot": "Board",
+      "assetId": "station.Board",
+      "localPosition": {
+        "x": -1.2,
+        "y": 0,
+        "z": -3.9
+      },
+      "localEulerAngles": {
+        "x": 0,
+        "y": 180.0,
+        "z": 0
+      },
+      "stationForward": {
+        "x": 0.0,
+        "y": 0,
+        "z": -1.0
+      },
+      "approachPosition": {
+        "x": -1.2,
+        "y": 0,
+        "z": -2.0999999999999996
+      },
+      "counterHeight": 1.04,
+      "counterDepth": 1.05,
+      "approachDistance": 1.8
+    },
+    {
+      "spot": "Stove",
+      "assetId": "station.Stove",
+      "localPosition": {
+        "x": 0.5,
+        "y": 0,
+        "z": -3.9
+      },
+      "localEulerAngles": {
+        "x": 0,
+        "y": 180.0,
+        "z": 0
+      },
+      "stationForward": {
+        "x": 0.0,
+        "y": 0,
+        "z": -1.0
+      },
+      "approachPosition": {
+        "x": 0.5,
+        "y": 0,
+        "z": -2.0999999999999996
+      },
+      "counterHeight": 1.04,
+      "counterDepth": 1.05,
+      "approachDistance": 1.8
+    },
+    {
+      "spot": "Spare",
+      "assetId": "station.Spare",
+      "localPosition": {
+        "x": 2.2,
+        "y": 0,
+        "z": -3.9
+      },
+      "localEulerAngles": {
+        "x": 0,
+        "y": 180.0,
+        "z": 0
+      },
+      "stationForward": {
+        "x": 0.0,
+        "y": 0,
+        "z": -1.0
+      },
+      "approachPosition": {
+        "x": 2.2,
+        "y": 0,
+        "z": -2.0999999999999996
+      },
+      "counterHeight": 1.04,
+      "counterDepth": 1.05,
+      "approachDistance": 1.8
+    },
+    {
+      "spot": "Filling",
+      "assetId": "station.Filling",
+      "localPosition": {
+        "x": 2.2,
+        "y": 0,
+        "z": -2.2
+      },
+      "localEulerAngles": {
+        "x": 0,
+        "y": 90.0,
+        "z": 0
+      },
+      "stationForward": {
+        "x": 1.0,
+        "y": 0,
+        "z": 0.0
+      },
+      "approachPosition": {
+        "x": 0.40000000000000013,
+        "y": 0,
+        "z": -2.2
+      },
+      "counterHeight": 1.04,
+      "counterDepth": 1.05,
+      "approachDistance": 1.8
+    },
+    {
+      "spot": "Pan",
+      "assetId": "station.Pan",
+      "localPosition": {
+        "x": 2.2,
+        "y": 0,
+        "z": -0.4
+      },
+      "localEulerAngles": {
+        "x": 0,
+        "y": 90.0,
+        "z": 0
+      },
+      "stationForward": {
+        "x": 1.0,
+        "y": 0,
+        "z": 0.0
+      },
+      "approachPosition": {
+        "x": 0.40000000000000013,
+        "y": 0,
+        "z": -0.4
+      },
+      "counterHeight": 1.04,
+      "counterDepth": 1.05,
+      "approachDistance": 1.8
+    },
+    {
+      "spot": "Delivery",
+      "assetId": "station.Delivery",
+      "localPosition": {
+        "x": 2.2,
+        "y": 0,
+        "z": 1.4
+      },
+      "localEulerAngles": {
+        "x": 0,
+        "y": 90.0,
+        "z": 0
+      },
+      "stationForward": {
+        "x": 1.0,
+        "y": 0,
+        "z": 0.0
+      },
+      "approachPosition": {
+        "x": 0.40000000000000013,
+        "y": 0,
+        "z": 1.4
+      },
+      "counterHeight": 1.04,
+      "counterDepth": 1.05,
+      "approachDistance": 1.8
+    },
+    {
+      "spot": "Trash",
+      "assetId": "station.Trash",
+      "localPosition": {
+        "x": -3.6,
+        "y": 0,
+        "z": 4.3
+      },
+      "localEulerAngles": {
+        "x": 0,
+        "y": 0.0,
+        "z": 0
+      },
+      "stationForward": {
+        "x": 0.0,
+        "y": 0,
+        "z": 1.0
+      },
+      "approachPosition": {
+        "x": -3.6,
+        "y": 0,
+        "z": 2.5
+      },
+      "counterHeight": 1.04,
+      "counterDepth": 1.05,
+      "approachDistance": 1.8
+    },
+    {
+      "spot": "ExtinguisherShelf",
+      "assetId": "station.ExtinguisherShelf",
+      "localPosition": {
+        "x": -2.2,
+        "y": 0,
+        "z": 4.3
+      },
+      "localEulerAngles": {
+        "x": 0,
+        "y": 0.0,
+        "z": 0
+      },
+      "stationForward": {
+        "x": 0.0,
+        "y": 0,
+        "z": 1.0
+      },
+      "approachPosition": {
+        "x": -2.2,
+        "y": 0,
+        "z": 2.5
+      },
+      "counterHeight": 1.04,
+      "counterDepth": 1.05,
+      "approachDistance": 1.8
+    },
+    {
+      "spot": "Water",
+      "assetId": "station.Water",
+      "localPosition": {
+        "x": -0.2,
+        "y": 0,
+        "z": 4.3
+      },
+      "localEulerAngles": {
+        "x": 0,
+        "y": 0.0,
+        "z": 0
+      },
+      "stationForward": {
+        "x": 0.0,
+        "y": 0,
+        "z": 1.0
+      },
+      "approachPosition": {
+        "x": -0.2,
+        "y": 0,
+        "z": 2.5
+      },
+      "counterHeight": 1.04,
+      "counterDepth": 1.05,
+      "approachDistance": 1.8
+    },
+    {
+      "spot": "Filling2",
+      "assetId": "station.Filling2",
+      "localPosition": {
+        "x": 1.5,
+        "y": 0,
+        "z": 4.3
+      },
+      "localEulerAngles": {
+        "x": 0,
+        "y": 0.0,
+        "z": 0
+      },
+      "stationForward": {
+        "x": 0.0,
+        "y": 0,
+        "z": 1.0
+      },
+      "approachPosition": {
+        "x": 1.5,
+        "y": 0,
+        "z": 2.5
+      },
+      "counterHeight": 1.04,
+      "counterDepth": 1.05,
+      "approachDistance": 1.8
+    },
+    {
+      "spot": "FlossShelf",
+      "assetId": "station.FlossShelf",
+      "localPosition": {
+        "x": -6.85,
+        "y": 0,
+        "z": 4.3
+      },
+      "localEulerAngles": {
+        "x": 0,
+        "y": 0.0,
+        "z": 0
+      },
+      "stationForward": {
+        "x": 0.0,
+        "y": 0,
+        "z": 1.0
+      },
+      "approachPosition": {
+        "x": -6.85,
+        "y": 0,
+        "z": 2.5
+      },
+      "counterHeight": 1.04,
+      "counterDepth": 1.05,
+      "approachDistance": 1.8
+    },
+    {
+      "spot": "StrawberryShelf",
+      "assetId": "station.StrawberryShelf",
+      "localPosition": {
+        "x": -6.15,
+        "y": 0,
+        "z": 4.3
+      },
+      "localEulerAngles": {
+        "x": 0,
+        "y": 0.0,
+        "z": 0
+      },
+      "stationForward": {
+        "x": 0.0,
+        "y": 0,
+        "z": 1.0
+      },
+      "approachPosition": {
+        "x": -6.15,
+        "y": 0,
+        "z": 2.5
+      },
+      "counterHeight": 1.04,
+      "counterDepth": 1.05,
+      "approachDistance": 1.8
+    },
+    {
+      "spot": "CreamShelf",
+      "assetId": "station.CreamShelf",
+      "localPosition": {
+        "x": 2.76,
+        "y": 0,
+        "z": 4.3
+      },
+      "localEulerAngles": {
+        "x": 0,
+        "y": 0.0,
+        "z": 0
+      },
+      "stationForward": {
+        "x": 0.0,
+        "y": 0,
+        "z": 1.0
+      },
+      "approachPosition": {
+        "x": 2.76,
+        "y": 0,
+        "z": 2.5
+      },
+      "counterHeight": 1.04,
+      "counterDepth": 1.05,
+      "approachDistance": 1.8
+    },
+    {
+      "spot": "SupplyWindow",
+      "assetId": "station.SupplyWindow",
+      "localPosition": {
+        "x": 3.6,
+        "y": 0,
+        "z": 4.3
+      },
+      "localEulerAngles": {
+        "x": 0,
+        "y": 0.0,
+        "z": 0
+      },
+      "stationForward": {
+        "x": 0.0,
+        "y": 0,
+        "z": 1.0
+      },
+      "approachPosition": {
+        "x": 3.6,
+        "y": 0,
+        "z": 2.5
+      },
+      "counterHeight": 1.04,
+      "counterDepth": 1.05,
+      "approachDistance": 1.8
+    },
+    {
+      "spot": "DishSink",
+      "assetId": "station.DishSink",
+      "localPosition": {
+        "x": -1.41,
+        "y": 0,
+        "z": 4.3
+      },
+      "localEulerAngles": {
+        "x": 0,
+        "y": 0.0,
+        "z": 0
+      },
+      "stationForward": {
+        "x": 0.0,
+        "y": 0,
+        "z": 1.0
+      },
+      "approachPosition": {
+        "x": -1.41,
+        "y": 0,
+        "z": 2.5
+      },
+      "counterHeight": 1.04,
+      "counterDepth": 1.05,
+      "approachDistance": 1.8
+    }
+  ]
+}

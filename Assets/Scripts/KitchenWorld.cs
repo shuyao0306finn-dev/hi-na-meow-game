@@ -3,7 +3,18 @@ using UnityEngine;
 
 namespace MeowKitchen
 {
-    public class StationTarget : MonoBehaviour { public Spot spot; public string title; public Vector3 position => transform.position; }
+    public class StationTarget : MonoBehaviour
+    {
+        public Spot spot;
+        public string title;
+        public bool formalBinding;
+        public Vector3 approachPosition;
+        public Vector3 stationForward;
+        public float counterHeight;
+        public float counterDepth;
+        public float approachDistance;
+        public Vector3 position => transform.position;
+    }
     public class FloorTarget : MonoBehaviour { public Item item; }
     public class FaceCamera : MonoBehaviour
     {
@@ -15,7 +26,7 @@ namespace MeowKitchen
         }
     }
 
-    public class KitchenWorld : MonoBehaviour
+    public partial class KitchenWorld : MonoBehaviour
     {
         public static readonly Vector3 StartPosition=new Vector3(-1.7f,0,0);
         public readonly Dictionary<Spot, StationTarget> stations = new Dictionary<Spot, StationTarget>();
@@ -239,6 +250,7 @@ namespace MeowKitchen
         /// <summary>M1-D2a：门口那只占位猫和它头上的订单牌跟着当前订单走，不再写死第一单。</summary>
         public void ShowOrder(OrderDef order)
         {
+            if(formalAssets!=null || formalReady) return;
             string who=order==null?"今天没有客人":order.customer;
             string line=order==null?"":order.RequestLine();
             if(orderSignText!=null) orderSignText.text=who+(line==""?"":"\n"+line);
@@ -246,6 +258,7 @@ namespace MeowKitchen
         }
         public GameObject ItemVisual(Item item,Transform parent,Vector3 position)
         {
+            if(formalAssets!=null || formalReady) return null;
             var root=new GameObject(item.Name); root.transform.SetParent(parent,false); root.transform.localPosition=position;
             Color metal=new Color(.69f,.73f,.73f), potato=new Color(.85f,.68f,.29f);
             Color ham=new Color(.86f,.43f,.42f), floss=new Color(.9f,.74f,.48f), jam=new Color(.83f,.2f,.28f), cocoa=new Color(.42f,.26f,.18f), cream=new Color(.99f,.96f,.9f);

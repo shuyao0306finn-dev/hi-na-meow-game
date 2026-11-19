@@ -16,6 +16,11 @@ namespace MeowKitchen
         /// 场景里勾上它、或带 -economy 参数启动，就进正式模式。
         /// </summary>
         public bool economyMode;
+        /// <summary>
+        /// D1 准备期：只走 manifest 正式资源绑定，禁止 Build/Shape/MakeCat 占位回退。
+        /// 默认 false，既有正常模式行为不变。
+        /// </summary>
+        public bool formalWorld;
         public KitchenModel model;
         public KitchenWorld world;
         public bool started, menuOpen, automated;
@@ -53,10 +58,11 @@ namespace MeowKitchen
         {
             Application.targetFrameRate=60; Application.runInBackground=true;
             // M2-U2：-economy 启动参数可覆盖场景里的开关，方便独立播放器验正式模式。
-            bool wantEconomy = economyMode || Array.IndexOf(Environment.GetCommandLineArgs(),"-economy")>=0;
+            bool wantEconomy = formalWorld || economyMode || Array.IndexOf(Environment.GetCommandLineArgs(),"-economy")>=0;
             model=new KitchenModel(settings, null, wantEconomy);
-            world=gameObject.AddComponent<KitchenWorld>(); world.Build();
-            controller=world.cat.GetComponent<CharacterController>();
+            world=gameObject.AddComponent<KitchenWorld>();
+            if(formalWorld) world.BuildDiagnosticHost();
+            else { world.Build(); controller=world.cat.GetComponent<CharacterController>(); }
             audioSource=gameObject.AddComponent<AudioSource>(); audioSource.volume=.25f;
             clickClip=Tone(620,.07f); finishClip=Tone(860,.17f); warningClip=Tone(340,.24f);
             bgmLoop=Tone(196,.5f);
@@ -64,9 +70,11 @@ namespace MeowKitchen
             pref=new LocalSettings();
             ApplyLights(pref.lightsOn);
             ApplyBgm(pref.bgmOn,pref.musicVolume);
-            highlight=new GameObject("Selected workstation outline").transform;
-            for(int i=0;i<4;i++) world.Shape("Edge",PrimitiveType.Cube,new Vector3(i<2?0:(i==2?-.88f:.88f),0,i<2?(i==0?-.57f:.57f):0),new Vector3(i<2?1.8f:.035f,.024f,i<2?.035f:1.16f),new Color(.92f,.7f,.25f),highlight);
-            RefreshVisuals(); MoveCamera(true);
+            if(!formalWorld) {
+                highlight=new GameObject("Selected workstation outline").transform;
+                for(int i=0;i<4;i++) world.Shape("Edge",PrimitiveType.Cube,new Vector3(i<2?0:(i==2?-.88f:.88f),0,i<2?(i==0?-.57f:.57f):0),new Vector3(i<2?1.8f:.035f,.024f,i<2?.035f:1.16f),new Color(.92f,.7f,.25f),highlight);
+                RefreshVisuals(); MoveCamera(true);
+            }
             automated=Array.IndexOf(Environment.GetCommandLineArgs(),"-prototype-smoke")>=0;
             // Q1：M2 全量烟测走自己的开关，和旧烟测并列而不是寄生在上面——
             // 旧烟测只证 M1 的 25 组还在，M2 烟测还要证 16 组判据、两条工位 route 与企业模式。
@@ -78,13 +86,16 @@ namespace MeowKitchen
             // S2：uGUI 骨架由这里拉起来（I-30 —— 场景每次被 Prepare() 重建，prefab 不能摆进场景）。
             // 放在光标逻辑之前：RefreshCursor 依赖 tablet.IsOpen，而 UI 本身不改任何状态。
             tabletView=KitchenUi.Install(this,transform);
-            if(m2Smoke) { automated=true; started=true; StartCoroutine(RunM2Smoke()); }
-            else if(automated) { started=true; StartCoroutine(RunSmoke()); }
+            if(formalWorld) InitializeFormalWorld();
+            // 正式模式的缺件 gate 优先于一切旧 smoke 开关；旧模式分支保持原样。
+            if(!formalWorld && m2Smoke) { automated=true; started=true; StartCoroutine(RunM2Smoke()); }
+            else if(!formalWorld && automated) { started=true; StartCoroutine(RunSmoke()); }
             else RefreshCursor();
         }
         void Update()
         {
             if(automated) return;
+            if(formalWorld && FormalBlocked) { RefreshCursor(); return; }
             // U1：Esc 的优先级固定 —— 重开确认 → 平板（软件内先回桌面，桌面再关）→ 暂停菜单。
             // 平板吃掉的那一次 Esc 不得再传给厨房，避免"关平板同时弹菜单"。
             if(Input.GetKeyDown(KeyCode.Escape)) {
@@ -97,7 +108,7 @@ namespace MeowKitchen
             }
             // U1：Tab 只开关平板；未实现「实际显示才清未读」前不清任何已读状态（那归 U2）。
             if(started && !menuOpen && Input.GetKeyDown(KeyCode.Tab)) { tablet.Toggle(); RefreshCursor(); }
-            if(Paused) { highlight.gameObject.SetActive(false); return; }
+            if(Paused) { if(highlight) highlight.gameObject.SetActive(false); return; }
             bool pointer=Input.GetMouseButton(1);
             RefreshCursor();
             if(!pointer && Cursor.lockState==CursorLockMode.Locked) { yaw+=Input.GetAxis("Mouse X")*2.1f; pitch=Mathf.Clamp(pitch-Input.GetAxis("Mouse Y")*1.6f,8,58); }
@@ -145,9 +156,10 @@ namespace MeowKitchen
             lastPanStage=panStage;
             RefreshVisuals();
         }
-        void LateUpdate() { if(world!=null && !automated) MoveCamera(false); }
+        void LateUpdate() { if(world!=null && world.cat!=null && world.cameraView!=null && !automated) MoveCamera(false); }
         void MovePlayer(float dt)
         {
+            if(controller==null || world==null || world.cat==null) return;
             Vector3 input=new Vector3(Input.GetAxisRaw("Horizontal"),0,Input.GetAxisRaw("Vertical")); input=Vector3.ClampMagnitude(input,1);
             Vector3 move=Quaternion.Euler(0,yaw,0)*input;
             if(move.sqrMagnitude>.01f) world.cat.rotation=Quaternion.Slerp(world.cat.rotation,Quaternion.LookRotation(move),12*dt);
@@ -156,6 +168,7 @@ namespace MeowKitchen
         }
         void MoveCamera(bool immediate)
         {
+            if(world==null || world.cat==null || world.cameraView==null) return;
             Vector3 pivot=world.cat.position+Vector3.up*1.3f;
             Quaternion rotation=Quaternion.Euler(pitch,yaw,0);
             Vector3 offset=rotation*new Vector3(.85f,.15f,-3.7f);
@@ -168,6 +181,7 @@ namespace MeowKitchen
         void FindFocus()
         {
             focus=null; floorFocus=null;
+            if(world==null || world.cat==null || world.cameraView==null) { if(highlight) highlight.gameObject.SetActive(false); return; }
             Ray ray=world.cameraView.ViewportPointToRay(new Vector3(.5f,.5f));
             if(Physics.Raycast(ray,out RaycastHit hit,9,~(1<<2),QueryTriggerInteraction.Collide)) {
                 StationTarget candidate=hit.collider.GetComponentInParent<StationTarget>();
@@ -175,12 +189,13 @@ namespace MeowKitchen
                 FloorTarget floor=hit.collider.GetComponentInParent<FloorTarget>();
                 if(floor && FlatDistance(floor.transform.position,world.cat.position)<2.3f) floorFocus=floor;
             }
-            highlight.gameObject.SetActive(focus!=null);
-            if(focus) { highlight.position=focus.position+Vector3.up*1.115f; highlight.rotation=focus.transform.rotation; highlight.localScale=new Vector3(focus.spot==Spot.Trash || focus.spot==Spot.ExtinguisherShelf?.5f:1,1,1); }
+            if(highlight) highlight.gameObject.SetActive(focus!=null);
+            if(focus && highlight) { highlight.position=focus.position+Vector3.up*(focus.formalBinding?focus.counterHeight+.075f:1.115f); highlight.rotation=focus.transform.rotation; highlight.localScale=new Vector3(focus.spot==Spot.Trash || focus.spot==Spot.ExtinguisherShelf?.5f:1,1,1); }
         }
         static float FlatDistance(Vector3 a,Vector3 b) { a.y=b.y=0; return Vector3.Distance(a,b); }
         public void DropToFloor()
         {
+            if(formalWorld) { DropToFloorFormal(); return; }
             Vector3 p=world.cat.position+world.cat.forward*.85f; p.y=.03f;
             if(Physics.CheckSphere(p+Vector3.up*.4f,.28f,~(1<<2),QueryTriggerInteraction.Ignore)) { model.message="脚前没有安全空位，请换一处放下。"; return; }
             foreach(var other in floorItems) if(FlatDistance(other.transform.position,p)<.65f) { model.message="这里已有物件，换个空位。"; return; }
@@ -195,6 +210,7 @@ namespace MeowKitchen
         void Clear(Transform t) { foreach(Transform c in t) { c.gameObject.SetActive(false); Destroy(c.gameObject); } }
         public void RefreshVisuals(bool force=false)
         {
+            if(formalWorld) { RefreshFormalVisuals(force); return; }
             string key=ItemKey(model.held)+"|"+model.PanStage+"|"+model.moneyOnTable+"|order:"+model.book.index+":"+model.served+":"+model.settled;
             // M2-W1：洗碗演出也要进缓存键，否则烟雾在 2 秒里只画第一帧、散不去。
             key+="|wash:"+(model.wash.Running?model.wash.Elapsed.ToString("0.00"):"-");
@@ -240,8 +256,11 @@ namespace MeowKitchen
         }
         public void Restart()
         {
+            if(formalWorld && FormalBlocked) return;
             model.Reset(); foreach(var f in floorItems) if(f) Destroy(f.gameObject); floorItems.Clear();
-            controller.enabled=false; world.cat.position=KitchenWorld.StartPosition; world.cat.rotation=Quaternion.identity; controller.enabled=true;
+            if(controller!=null) controller.enabled=false;
+            if(world!=null && world.cat!=null) { world.cat.position=KitchenWorld.StartPosition; world.cat.rotation=Quaternion.identity; }
+            if(controller!=null) controller.enabled=true;
             yaw=0; pitch=30; verticalSpeed=0; lastPanStage=0; started=true; menuOpen=confirmRestart=false; tablet.Close(); blockHeldKey=true;
             // M2-U2：重开不清设置，但购物车属于本轮（未下单的数量必须一起清掉）。
             cart.Reset();

@@ -67,7 +67,9 @@ namespace MeowKitchen
 
         public void Refresh()
         {
-            if (game == null || game.model == null) return;
+            if (game == null) return;
+            bool formalBlocked = game.formalWorld && game.FormalBlocked;
+            if (game.model == null && !formalBlocked) return;
             ResolveReferences();
 
             bool intro = introPage;
@@ -78,7 +80,8 @@ namespace MeowKitchen
             if (intro)
             {
                 SetActive(open, pageVisible);
-                RefreshIntroText();
+                if (formalBlocked) RefreshFormalBlockedText();
+                else RefreshIntroText();
                 SetButton(introStartButton, pageVisible && game.CanDispatch(M3UiCommand.StartShift));
                 SetButton(introQuitButton, pageVisible && game.CanDispatch(M3UiCommand.Quit));
             }
@@ -100,6 +103,18 @@ namespace MeowKitchen
 
             // 隐藏块里的按钮仍在 uGUI 树内；清掉只属于本页的失效 selection，避免键盘继续触发。
             ClearHiddenSelection();
+        }
+
+        void RefreshFormalBlockedText()
+        {
+            int count = game.FormalIssues == null ? 0 : game.FormalIssues.Length;
+            SetText(introGuestCount, "正式营业未开始");
+            SetText(introTitle, "正式资源待交付");
+            SetText(introRequest, count > 0
+                ? "正式资源待交付（" + count + " 项），请完成交件后再试。"
+                : "正式资源尚未完成绑定，请完成交件后再试。");
+            SetText(introControls, "完整缺件与原因已写入运行日志。");
+            SetText(introRecipe, "开始营业已停用；请退出后补齐正式资源。");
         }
 
         void RefreshIntroText()

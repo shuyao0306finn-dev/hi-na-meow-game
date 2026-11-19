@@ -31,7 +31,7 @@ namespace MeowKitchen
                 {
                     started = started,
                     menuOpen = menuOpen,
-                    tabletOpen = tablet.IsOpen,
+                    tabletOpen = tablet != null && tablet.IsOpen,
                     confirmRestart = confirmRestart,
                     automated = automated,
                 };
@@ -39,11 +39,17 @@ namespace MeowKitchen
         }
 
         /// <summary>当前这条命令是否会被受理。UI 层用它在按钮置灰前先自查，不必先发一次。</summary>
-        public bool CanDispatch(M3UiCommand command) { return UiCommandRules.Accepts(command, CommandState); }
+        public bool CanDispatch(M3UiCommand command)
+        {
+            // 正式门优先于 automated / 旧 smoke 旁路；Awake 未跑时 !world 也会命中。
+            if (FormalGateBlocks(command)) return false;
+            return UiCommandRules.Accepts(command, CommandState);
+        }
 
         /// <summary>S4：进入现有重开确认展示态；营业始终由 menuOpen 暂停，不执行重开。</summary>
         public bool RequestRestartConfirmation()
         {
+            if (FormalGateBlocks(M3UiCommand.ConfirmRestart)) return false;
             if (!started || !menuOpen || confirmRestart) return false;
             confirmRestart = true;
             return true;
@@ -66,7 +72,7 @@ namespace MeowKitchen
         /// </summary>
         public bool DispatchUiCommand(M3UiCommand command)
         {
-            if (!UiCommandRules.Accepts(command, CommandState)) return false;
+            if (!CanDispatch(command)) return false;
             switch (command)
             {
                 case M3UiCommand.StartShift:
