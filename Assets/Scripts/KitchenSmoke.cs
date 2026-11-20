@@ -34,6 +34,14 @@ namespace MeowKitchen
                 // 这里不再写死 18，而是要求「枚举里的每个 Spot 都有实体工位」，
                 // 否则新工位没落场景时这条断言仍会绿。
                 KitchenChecks.Require(controller!=null && world.stations.Count==(int)Spot.DishSink+1,"runtime kitchen and controller created");
+                KitchenChecks.Require(world.catVisual && world.catVisual.GetComponentsInChildren<SphereCollider>().Length==3,
+                    "new scene cat and its three cloth colliders are present");
+                GameObject art=GameObject.Find("Artist kitchen scene");
+                KitchenChecks.Require(art!=null,"new kitchen art is present");
+                Cloth[] cloths=art.GetComponentsInChildren<Cloth>();
+                KitchenChecks.Require(cloths.Length==15,"all fifteen kitchen cloth panels are present");
+                foreach(Cloth cloth in cloths)
+                    KitchenChecks.Require(cloth.sphereColliders.Length==3,"cloth is linked to the player cat");
                 KitchenChecks.Require(settings.processingSeconds==2 && settings.bakingStageSeconds==8,"scene uses updated two-second processing and unchanged eight-second baking");
                 model.Reset();
                 // 逐点遍历枚举而不是写死 18 个 Spot：加一个工位就自动纳入相机可达性检查。

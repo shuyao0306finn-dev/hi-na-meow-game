@@ -20,11 +20,14 @@ namespace MeowKitchen
         public static readonly Vector3 StartPosition=new Vector3(-1.7f,0,0);
         public readonly Dictionary<Spot, StationTarget> stations = new Dictionary<Spot, StationTarget>();
         readonly Dictionary<string, Material> materials = new Dictionary<string, Material>();
+        readonly List<GameObject> generatedKitchenShapes = new List<GameObject>();
+        bool collectingKitchenShapes;
+        GameObject kitchenArt;
         public Transform cat, heldAnchor, viewRoot, foodRoot, customerRoot;
         /// <summary>M2-W1：洗碗烟雾的父节点；演出结束整段清掉，不留在场景里。</summary>
         public Transform washRoot;
-        /// <summary>玩家猫用的模型预制体（由 BiscuitCatBuilder 烘焙到 Resources 下）。缺失时退回占位猫。</summary>
-        public const string CatPrefabPath = "Cat/BiscuitCat";
+        /// <summary>玩家猫用的新场景模型预制体。缺失时退回旧模型。</summary>
+        public const string CatPrefabPath = "Cat/SceneCat";
         public GameObject catVisual;
         public TextMesh orderSignText;
         public Camera cameraView;
@@ -52,10 +55,12 @@ namespace MeowKitchen
             o.transform.localPosition = position; o.transform.localScale = size;
             o.GetComponent<Renderer>().sharedMaterial = Mat(color);
             if (!solid) { var c = o.GetComponent<Collider>(); c.enabled = false; Destroy(c); }
+            if (collectingKitchenShapes) generatedKitchenShapes.Add(o);
             return o;
         }
         public void Build()
         {
+            collectingKitchenShapes = Resources.Load<GameObject>("Art/KitchenScene") != null;
             chineseFont = Font.CreateDynamicFontFromOSFont(new[] { "Microsoft YaHei", "SimHei", "Arial" }, 30);
             // The generated scene has no skybox bake; use the same ambient fill in every editor version.
             RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
@@ -147,12 +152,17 @@ namespace MeowKitchen
                 Shape("Table leg",PrimitiveType.Cylinder,p+Vector3.up*.4f,new Vector3(.18f,.4f,.18f),wood);
                 for(int j=-1;j<=1;j+=2) Shape("Stool",PrimitiveType.Cylinder,p+new Vector3(0,.3f,j*.95f),new Vector3(.55f,.3f,.55f),sage,null,true);
             }
+            if (collectingKitchenShapes) {
+                collectingKitchenShapes = false;
+                PlaceKitchenArt();
+            }
             Transform customer = MakeCat(Orders.All[0].customer+" · 占位猫",new Vector3(3.4f,0,1.4f),new Color(.57f,.6f,.62f)); customer.rotation=Quaternion.Euler(0,-90,0);
             customerRoot=customer;
             Label(Orders.All[0].customer+"\n"+Orders.All[0].RequestLine(),new Vector3(3.4f,2.2f,1.4f),.065f,new Color(.24f,.32f,.28f),true,true);
             Plant(new Vector3(7.6f,0,4.5f)); Plant(new Vector3(-6.5f,0,4.5f));
             cat = MakeCat("Player · placeholder cat",StartPosition,new Color(.95f,.67f,.32f));
             ReplacePlayerCatVisual(cat);
+            LinkClothToPlayer();
             heldAnchor = new GameObject("Hand anchor").transform; heldAnchor.SetParent(cat,false); heldAnchor.localPosition=new Vector3(.48f,1f,.5f);
             var cc = cat.gameObject.AddComponent<CharacterController>(); cc.height=1.55f; cc.center=Vector3.up*.8f; cc.radius=.28f; cc.stepOffset=.22f;
             cat.gameObject.layer=2; foreach(Transform t in cat.GetComponentsInChildren<Transform>()) t.gameObject.layer=2;
@@ -164,8 +174,59 @@ namespace MeowKitchen
             // M2-W1：洗碗烟雾单独挂一个 root，整段演出结束后只需清这一个节点。
             washRoot=new GameObject("Runtime wash effect").transform;
         }
+        void PlaceKitchenArt()
+        {
+            GameObject prefab = Resources.Load<GameObject>("Art/KitchenScene");
+            if (!prefab) return;
+            kitchenArt = Instantiate(prefab);
+            kitchenArt.name = "Artist kitchen scene";
+            foreach (GameObject shape in generatedKitchenShapes)
+            {
+                if (!shape) continue;
+                Renderer renderer = shape.GetComponent<Renderer>();
+                if (renderer) renderer.enabled = false;
+                Collider collider = shape.GetComponent<Collider>();
+                if (collider && !shape.GetComponentInParent<StationTarget>()) collider.enabled = false;
+            }
+            // Simple solid proxies are kept separate from the imported art. This leaves
+            // station triggers free for the existing ray-based cooking interactions.
+            SolidProxy("Kitchen floor", new Vector3(1f, -.14f, 0f), new Vector3(19.5f, .28f, 11f));
+            SolidProxy("Kitchen west boundary", new Vector3(-8.65f, 1.4f, 0f), new Vector3(.3f, 2.8f, 11f));
+            SolidProxy("Kitchen east boundary", new Vector3(10.6f, 1.4f, 0f), new Vector3(.3f, 2.8f, 11f));
+            SolidProxy("Kitchen rear boundary", new Vector3(1f, 1.4f, -5.4f), new Vector3(19.5f, 2.8f, .3f));
+            SolidProxy("Kitchen front boundary", new Vector3(1f, 1.4f, 5.4f), new Vector3(19.5f, 2.8f, .3f));
+            foreach (Transform child in kitchenArt.transform)
+            {
+                string name = child.name;
+                if (!(name.StartsWith("kitchentable") || name.StartsWith("kitchencabinet") || name.StartsWith("stove_multi") || name.StartsWith("fridge_"))) continue;
+                Renderer[] renderers = child.GetComponentsInChildren<Renderer>(true);
+                if (renderers.Length == 0) continue;
+                Bounds bounds = renderers[0].bounds;
+                for (int i = 1; i < renderers.Length; i++) bounds.Encapsulate(renderers[i].bounds);
+                if (bounds.size.y < .25f || bounds.size.x > 4f || bounds.size.z > 4f) continue;
+                SolidProxy("Art collision · " + name, bounds.center, bounds.size);
+            }
+        }
+        static void SolidProxy(string name, Vector3 center, Vector3 size)
+        {
+            GameObject proxy = new GameObject(name);
+            proxy.layer = 2; // Player collision stays active; camera and focus ray ignore it.
+            proxy.transform.position = center;
+            proxy.AddComponent<BoxCollider>().size = size;
+        }
+        void LinkClothToPlayer()
+        {
+            if (!kitchenArt || !catVisual) return;
+            SphereCollider[] spheres = catVisual.GetComponentsInChildren<SphereCollider>(true);
+            if (spheres.Length == 0) return;
+            var pairs = new ClothSphereColliderPair[spheres.Length];
+            for (int i = 0; i < spheres.Length; i++) pairs[i] = new ClothSphereColliderPair(spheres[i]);
+            foreach (Cloth cloth in kitchenArt.GetComponentsInChildren<Cloth>(true)) cloth.sphereColliders = pairs;
+        }
         void Counter(Spot s,string title,Vector3 pos,Color color,float width=1.65f,float yaw=0)
         {
+            // In the imported kitchen the small bowl sits on the south workbench.
+            if (collectingKitchenShapes && s == Spot.BowlShelf) pos = new Vector3(.2f, 0f, -2.47f);
             GameObject root=new GameObject(title); root.transform.position=pos; root.transform.rotation=Quaternion.Euler(0,yaw,0);
             Shape("Cabinet",PrimitiveType.Cube,new Vector3(0,.51f,0),new Vector3(width,.98f,.95f),color,root.transform,true);
             Shape("Countertop",PrimitiveType.Cube,new Vector3(0,1.04f,0),new Vector3(width+.1f,.12f,1.05f),cream,root.transform,true);
@@ -198,17 +259,18 @@ namespace MeowKitchen
             return root;
         }
         /// <summary>
-        /// 把玩家猫换成烘焙好的饼干模型。根节点 cat 保持不变 —— 位置、朝向、CharacterController、
+        /// 把玩家猫换成新场景模型。根节点 cat 保持不变 —— 位置、朝向、CharacterController、
         /// layer=2 与 HandAnchor 都挂在它上面，换的只是它下面的可见几何。
         /// 预制体缺失时保留占位猫，游戏照常能跑。
         /// </summary>
         void ReplacePlayerCatVisual(Transform root)
         {
             GameObject prefab = Resources.Load<GameObject>(CatPrefabPath);
+            if (prefab == null) prefab = Resources.Load<GameObject>("Cat/BiscuitCat");
             if (prefab == null) return;
             for (int i = root.childCount - 1; i >= 0; i--) root.GetChild(i).gameObject.SetActive(false);
             catVisual = Instantiate(prefab, root, false);
-            catVisual.name = "Biscuit cat model";
+            catVisual.name = "Scene cat model";
             catVisual.transform.localPosition = Vector3.zero;
             catVisual.transform.localRotation = Quaternion.identity;
             catVisual.transform.localScale = Vector3.one;
