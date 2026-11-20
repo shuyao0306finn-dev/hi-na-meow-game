@@ -364,13 +364,45 @@ namespace MeowKitchen
             ApplyFormalPreviewSprites();
         }
 
-        bool TryBindFormalPage(GameObject page, out string issue)
+        struct FormalPageParts
         {
-            var missing = new List<string>();
+            public Button[] cardButtons;
+            public Image[] cardPreviews;
+            public GameObject[] cardSelected;
+            public Button confirm;
+            public Button quit;
+            public Text status;
+            public Text playerName;
+            public Text shopName;
+        }
+
+        /// <summary>
+        /// A1 正式页的只读节点合同。运行时绑定与 Editor 交接检查共用这一入口；
+        /// 本方法不实例化、不绑定监听、不写资源标记。返回 false 时 issues 列出全部问题。
+        /// 规则与既有 <see cref="TryBindFormalPage"/> 的收件条件保持一致：
+        /// 根为 RectTransform、无 Collider、必需节点全页唯一、四卡 Button/Preview 互不共用。
+        /// </summary>
+        public static bool ValidateFormalPage(GameObject page, out string[] issues)
+        {
+            var problems = new List<string>();
+            FormalPageParts ignored;
+            TryReadFormalPage(page, problems, out ignored);
+            issues = problems.ToArray();
+            return issues.Length == 0;
+        }
+
+        static bool TryReadFormalPage(GameObject page, List<string> problems, out FormalPageParts parts)
+        {
+            parts = new FormalPageParts();
+            if (page == null)
+            {
+                problems.Add("A1 正式页面为空。");
+                return false;
+            }
 
             if (!(page.transform is RectTransform))
             {
-                issue = "A1 正式页面根节点缺少 RectTransform，不能作为 uGUI 页面使用。";
+                problems.Add("A1 正式页面根节点缺少 RectTransform，不能作为 uGUI 页面使用。");
                 return false;
             }
 
@@ -378,80 +410,87 @@ namespace MeowKitchen
                 + page.GetComponentsInChildren<Collider2D>(true).Length;
             if (colliders > 0)
             {
-                issue = "A1 正式页面含 " + colliders + " 个 Collider；选猫页整棵子树不得带 Collider。";
+                problems.Add("A1 正式页面含 " + colliders + " 个 Collider；选猫页整棵子树不得带 Collider。");
                 return false;
             }
 
-            var cardButtons = new Button[4];
-            var cardImages = new Image[4];
-            var cardSelected = new GameObject[4];
+            parts.cardButtons = new Button[4];
+            parts.cardPreviews = new Image[4];
+            parts.cardSelected = new GameObject[4];
 
             for (int i = 0; i < 4; i++)
             {
                 PlayerId id = M3SelectionAssets.AllPlayerIds[i];
-                Transform node = FindSingle(page.transform, id.ToString(), missing, "卡片 " + id);
+                Transform node = FindSingle(page.transform, id.ToString(), problems, "卡片 " + id);
                 if (node == null) continue;
 
                 if (node.GetComponent<Button>() != null)
                 {
-                    cardButtons[i] = node.GetComponent<Button>();
+                    parts.cardButtons[i] = node.GetComponent<Button>();
                 }
                 else
                 {
                     Button[] nested = node.GetComponentsInChildren<Button>(true);
-                    if (nested.Length == 1) cardButtons[i] = nested[0];
-                    else if (nested.Length > 1) missing.Add(id + "(Button 不唯一×" + nested.Length + ")");
-                    else missing.Add(id + "(Button)");
+                    if (nested.Length == 1) parts.cardButtons[i] = nested[0];
+                    else if (nested.Length > 1) problems.Add(id + "(Button 不唯一×" + nested.Length + ")");
+                    else problems.Add(id + "(Button)");
                 }
 
-                Transform preview = FindSingle(node, "Preview", missing, id + " 的 Preview");
+                Transform preview = FindSingle(node, "Preview", problems, id + " 的 Preview");
                 if (preview != null)
                 {
-                    cardImages[i] = preview.GetComponent<Image>();
-                    if (cardImages[i] == null) missing.Add(id + "(Preview 缺 Image)");
+                    parts.cardPreviews[i] = preview.GetComponent<Image>();
+                    if (parts.cardPreviews[i] == null) problems.Add(id + "(Preview 缺 Image)");
                 }
 
-                Transform selected = FindSingle(node, "Selected", missing, id + " 的 Selected");
-                if (selected != null) cardSelected[i] = selected.gameObject;
+                Transform selected = FindSingle(node, "Selected", problems, id + " 的 Selected");
+                if (selected != null) parts.cardSelected[i] = selected.gameObject;
             }
 
-            Button confirm = FindSingleComponent<Button>(page.transform, "ConfirmButton", missing);
-            Button quit = FindSingleComponent<Button>(page.transform, "QuitButton", missing);
-            Text status = FindSingleComponent<Text>(page.transform, "Status", missing);
-            Text playerName = FindSingleComponent<Text>(page.transform, "PlayerName", missing);
-            Text shopName = FindSingleComponent<Text>(page.transform, "ShopName", missing);
+            parts.confirm = FindSingleComponent<Button>(page.transform, "ConfirmButton", problems);
+            parts.quit = FindSingleComponent<Button>(page.transform, "QuitButton", problems);
+            parts.status = FindSingleComponent<Text>(page.transform, "Status", problems);
+            parts.playerName = FindSingleComponent<Text>(page.transform, "PlayerName", problems);
+            parts.shopName = FindSingleComponent<Text>(page.transform, "ShopName", problems);
 
             for (int i = 0; i < 4; i++)
             {
-                if (cardButtons[i] == null) continue;
+                if (parts.cardButtons[i] == null) continue;
                 for (int j = i + 1; j < 4; j++)
                 {
-                    if (cardButtons[j] == null || cardButtons[i] != cardButtons[j]) continue;
-                    missing.Add("四卡共用同一 Button：" + M3SelectionAssets.AllPlayerIds[i]
+                    if (parts.cardButtons[j] == null || parts.cardButtons[i] != parts.cardButtons[j]) continue;
+                    problems.Add("四卡共用同一 Button：" + M3SelectionAssets.AllPlayerIds[i]
                         + " / " + M3SelectionAssets.AllPlayerIds[j]);
                 }
-                if (confirm != null && confirm == cardButtons[i])
-                    missing.Add("ConfirmButton 与卡片 " + M3SelectionAssets.AllPlayerIds[i] + " 共用同一 Button");
-                if (quit != null && quit == cardButtons[i])
-                    missing.Add("QuitButton 与卡片 " + M3SelectionAssets.AllPlayerIds[i] + " 共用同一 Button");
+                if (parts.confirm != null && parts.confirm == parts.cardButtons[i])
+                    problems.Add("ConfirmButton 与卡片 " + M3SelectionAssets.AllPlayerIds[i] + " 共用同一 Button");
+                if (parts.quit != null && parts.quit == parts.cardButtons[i])
+                    problems.Add("QuitButton 与卡片 " + M3SelectionAssets.AllPlayerIds[i] + " 共用同一 Button");
             }
-            if (confirm != null && confirm == quit)
-                missing.Add("ConfirmButton 与 QuitButton 共用同一 Button");
+            if (parts.confirm != null && parts.confirm == parts.quit)
+                problems.Add("ConfirmButton 与 QuitButton 共用同一 Button");
 
             for (int i = 0; i < 4; i++)
             {
-                if (cardImages[i] == null) continue;
+                if (parts.cardPreviews[i] == null) continue;
                 for (int j = i + 1; j < 4; j++)
                 {
-                    if (cardImages[j] == null || cardImages[i] != cardImages[j]) continue;
-                    missing.Add("四卡共用同一 Preview Image：" + M3SelectionAssets.AllPlayerIds[i]
+                    if (parts.cardPreviews[j] == null || parts.cardPreviews[i] != parts.cardPreviews[j]) continue;
+                    problems.Add("四卡共用同一 Preview Image：" + M3SelectionAssets.AllPlayerIds[i]
                         + " / " + M3SelectionAssets.AllPlayerIds[j]);
                 }
             }
 
-            if (missing.Count > 0)
+            return problems.Count == 0;
+        }
+
+        bool TryBindFormalPage(GameObject page, out string issue)
+        {
+            var problems = new List<string>();
+            FormalPageParts parts;
+            if (!TryReadFormalPage(page, problems, out parts))
             {
-                issue = "A1 正式页面节点不完整或冲突：" + string.Join("、", missing)
+                issue = "A1 正式页面节点不完整或冲突：" + string.Join("；", problems)
                     + "。需要唯一节点 PlayerName/ShopName/Status/ConfirmButton/QuitButton 与四卡 Button/Preview/Selected。";
                 return false;
             }
@@ -459,23 +498,23 @@ namespace MeowKitchen
             for (int i = 0; i < 4; i++)
             {
                 PlayerId id = M3SelectionAssets.AllPlayerIds[i];
-                Button captured = cardButtons[i];
+                Button captured = parts.cardButtons[i];
                 captured.onClick.RemoveAllListeners();
                 captured.onClick.AddListener(() => SelectCard(id));
-                formalPreviews[i] = cardImages[i];
-                formalSelected[i] = cardSelected[i];
+                formalPreviews[i] = parts.cardPreviews[i];
+                formalSelected[i] = parts.cardSelected[i];
             }
 
-            confirm.onClick.RemoveAllListeners();
-            confirm.onClick.AddListener(OnConfirmClicked);
-            quit.onClick.RemoveAllListeners();
-            quit.onClick.AddListener(OnQuitClicked);
+            parts.confirm.onClick.RemoveAllListeners();
+            parts.confirm.onClick.AddListener(OnConfirmClicked);
+            parts.quit.onClick.RemoveAllListeners();
+            parts.quit.onClick.AddListener(OnQuitClicked);
 
-            formalConfirm = confirm;
-            formalQuit = quit;
-            formalStatus = status;
-            formalPlayerName = playerName;
-            formalShopName = shopName;
+            formalConfirm = parts.confirm;
+            formalQuit = parts.quit;
+            formalStatus = parts.status;
+            formalPlayerName = parts.playerName;
+            formalShopName = parts.shopName;
 
             foreach (Text text in page.GetComponentsInChildren<Text>(true))
             {
