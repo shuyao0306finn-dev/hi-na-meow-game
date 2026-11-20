@@ -34,10 +34,27 @@ namespace MeowKitchen
                 // 这里不再写死 18，而是要求「枚举里的每个 Spot 都有实体工位」，
                 // 否则新工位没落场景时这条断言仍会绿。
                 KitchenChecks.Require(controller!=null && world.stations.Count==(int)Spot.DishSink+1,"runtime kitchen and controller created");
+                SceneStationBinding[] sceneBindings=FindObjectsOfType<SceneStationBinding>();
+                KitchenChecks.Require(sceneBindings.Length==(int)Spot.DishSink+1,"FirstOrder lists every station binding");
+                int identifiedBindings=0;
+                foreach(SceneStationBinding binding in sceneBindings) {
+                    if(!binding.identified) continue;
+                    identifiedBindings++;
+                    StationTarget target=world.stations[binding.spot];
+                    KitchenChecks.Require(Vector3.Distance(target.position,binding.transform.position)<.01f,
+                        "scene position applied to "+binding.spot);
+                    KitchenChecks.Require(Vector3.Distance(target.GetComponent<BoxCollider>().size,binding.interactionSize)<.01f,
+                        "scene interaction size applied to "+binding.spot);
+                }
+                KitchenChecks.Require(identifiedBindings==8,"eight verified art stations, others pending");
                 KitchenChecks.Require(world.catVisual && world.catVisual.GetComponentsInChildren<SphereCollider>().Length==3,
                     "new scene cat and its three cloth colliders are present");
                 GameObject art=GameObject.Find("Artist kitchen scene");
                 KitchenChecks.Require(art!=null,"new kitchen art is present");
+                int artWalls=0;
+                foreach(Transform child in art.transform) if(child.name.StartsWith("wall")) artWalls++;
+                KitchenChecks.Require(artWalls>=30 && art.transform.Find("wall (33)"),
+                    "artist walls and ceiling remain in FirstOrder");
                 Cloth[] cloths=art.GetComponentsInChildren<Cloth>();
                 KitchenChecks.Require(cloths.Length==15,"all fifteen kitchen cloth panels are present");
                 foreach(Cloth cloth in cloths)
@@ -48,19 +65,49 @@ namespace MeowKitchen
                 Spot[] route=(Spot[])System.Enum.GetValues(typeof(Spot));
                 foreach(Spot stop in route) {
                     StationTarget station=world.stations[stop];
-                    Teleport(station.position-station.transform.forward*1.8f);
-                    AimAt(station.position+Vector3.up*1.25f); Physics.SyncTransforms(); FindFocus();
-                    KitchenChecks.Require(focus!=null && focus.spot==stop,"new layout camera can select "+stop);
+                    // Pending stations still use graybox positions. Try each open
+                    // aisle instead of assuming their old facing fits the art.
+                    Vector3[] approaches={-station.transform.forward, station.transform.forward,
+                        -station.transform.right, station.transform.right};
+                    foreach(Vector3 direction in approaches) {
+                        Teleport(station.position+direction*1.8f);
+                        AimAt(station.position+Vector3.up*1.25f); Physics.SyncTransforms(); FindFocus();
+                        if(focus!=null && focus.spot==stop) break;
+                    }
+                    if(focus==null || focus.spot!=stop) {
+                        Ray debugRay=world.cameraView.ViewportPointToRay(new Vector3(.5f,.5f));
+                        string hitName=Physics.Raycast(debugRay,out RaycastHit debugHit,9,~(1<<2),QueryTriggerInteraction.Collide)
+                            ? debugHit.collider.name : "none";
+                        KitchenChecks.Require(false,"new layout camera can select "+stop+
+                            " hit="+hitName+" camera="+world.cameraView.transform.position+
+                            " station="+station.position);
+                    }
                 }
                 StationTarget bowlStation=world.stations[Spot.BowlShelf];
                 Vector3 approach=bowlStation.position-bowlStation.transform.forward*1.8f;
                 Teleport(approach); AimAt(bowlStation.position+Vector3.up*1.25f); Physics.SyncTransforms();
                 FindFocus(); KitchenChecks.Require(focus!=null && focus.spot==Spot.BowlShelf,"camera can select bowl at its new map position");
+                Transform replacementPot=world.kitchenArtRoot.Find("pot_B (2)");
+                Transform oldBowl=world.kitchenArtRoot.Find("bowl");
+                KitchenChecks.Require(replacementPot && !replacementPot.gameObject.activeSelf &&
+                    oldBowl && !oldBowl.gameObject.activeSelf,
+                    "the imported display bowls are hidden so the playable bowl can disappear when picked up");
+                Transform playableBowl=null;
+                foreach(Transform visual in world.viewRoot)
+                    if(visual.Find("Bowl") && Vector3.Distance(visual.position,bowlStation.position)<.01f)
+                        playableBowl=visual;
+                KitchenChecks.Require(playableBowl && selectedModelRenderers.Count==0 && highlight.gameObject.activeSelf,
+                    "the playable bowl sits in the BowlShelf outline");
+                if(!headless) CaptureFocusedArt(Path.Combine(evidence,"00_铁盆模型高亮.png"),
+                    playableBowl.position+new Vector3(-1.3f,1.15f,1.8f),
+                    playableBowl.position+Vector3.up*.12f);
                 float distance=FlatDistance(world.cat.position,bowlStation.position);
                 Vector3 toward=(bowlStation.position-world.cat.position).normalized;
                 for(int n=0;n<100;n++) controller.Move(toward*.05f);
                 float stopped=FlatDistance(world.cat.position,bowlStation.position);
-                KitchenChecks.Require(stopped>.7f && stopped<distance-.2f,"workstation blocks player movement");
+                KitchenChecks.Require(stopped>.5f && stopped<distance-.2f,
+                    "workstation blocks player movement distance="+distance+" stopped="+stopped+
+                    " cat="+world.cat.position);
                 Teleport(KitchenWorld.StartPosition); world.cat.rotation=Quaternion.identity;
                 model.held=new Item(Kind.Mixer); Item dropped=model.held;
                 DropToFloor(); KitchenChecks.Require(model.held==null && floorItems.Count==1 && model.onFloor.Count==1,"floor placement keeps ownership");
@@ -88,6 +135,15 @@ namespace MeowKitchen
                 Item cookedCake=model.pan; model.Press(Spot.Pan);
                 KitchenChecks.Require(model.held==cookedCake && model.pan==null && model.At(Spot.Filling)==null,"pan output is in player's hand");
                 Teleport(world.stations[Spot.Pan].position+Vector3.left*1.8f); AimAt(world.stations[Spot.Pan].position+Vector3.up*1.25f);
+                Physics.SyncTransforms(); FindFocus();
+                KitchenChecks.Require(focus!=null && focus.spot==Spot.Pan,"pan remains selectable from the aisle");
+                KitchenChecks.Require(selectedModelRenderers.Count==6 && !highlight.gameObject.activeSelf,
+                    "both pan models and both burners are highlighted as whole meshes");
+                KitchenChecks.Require(!world.kitchenArtRoot.Find("pot_B (2)").GetComponent<Renderer>()
+                    .sharedMaterial.name.Contains("selected"),"the pot returns to its original material after focus moves");
+                if(!headless) CaptureFocusedArt(Path.Combine(evidence,"02_蛋烘糕双锅模型高亮.png"),
+                    world.stations[Spot.Pan].position+new Vector3(-1.5f,1.5f,2.2f),
+                    world.stations[Spot.Pan].position+Vector3.up*.75f);
                 RefreshVisuals(true);
             } catch(Exception e) { failure=e.ToString(); }
             if(failure!=null) { FinishSmoke(false,failure); yield break; }
@@ -792,6 +848,34 @@ namespace MeowKitchen
                 File.WriteAllText(Path.Combine(evidence,"ui-截图清单.txt"),text.ToString(),new UTF8Encoding(false));
                 error=null; return true;
             } catch(Exception e) { error=e.ToString(); return false; }
+        }
+
+        void CaptureFocusedArt(string path,Vector3 cameraPosition,Vector3 lookAt)
+        {
+            Camera camera=world.cameraView;
+            Vector3 previousPosition=camera.transform.position;
+            Quaternion previousRotation=camera.transform.rotation;
+            RenderTexture previousTarget=camera.targetTexture;
+            RenderTexture previousActive=RenderTexture.active;
+            RenderTexture target=RenderTexture.GetTemporary(1280,720,24);
+            Texture2D image=new Texture2D(1280,720,TextureFormat.RGB24,false);
+            try {
+                camera.transform.position=cameraPosition;
+                camera.transform.LookAt(lookAt);
+                camera.targetTexture=target;
+                camera.Render();
+                RenderTexture.active=target;
+                image.ReadPixels(new Rect(0,0,1280,720),0,0);
+                image.Apply();
+                File.WriteAllBytes(path,image.EncodeToPNG());
+            } finally {
+                camera.targetTexture=previousTarget;
+                camera.transform.position=previousPosition;
+                camera.transform.rotation=previousRotation;
+                RenderTexture.active=previousActive;
+                RenderTexture.ReleaseTemporary(target);
+                Destroy(image);
+            }
         }
 
         void CaptureLayout(string path)

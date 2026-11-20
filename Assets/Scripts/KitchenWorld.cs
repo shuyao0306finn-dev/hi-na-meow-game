@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace MeowKitchen
 {
-    public class StationTarget : MonoBehaviour { public Spot spot; public string title; public Vector3 position => transform.position; }
+    public class StationTarget : MonoBehaviour { public Spot spot; public string title; public SceneStationBinding sceneBinding; public Vector3 position => transform.position; }
     public class FloorTarget : MonoBehaviour { public Item item; }
     public class FaceCamera : MonoBehaviour
     {
@@ -23,6 +23,8 @@ namespace MeowKitchen
         readonly List<GameObject> generatedKitchenShapes = new List<GameObject>();
         bool collectingKitchenShapes;
         GameObject kitchenArt;
+        public bool usingKitchenArt => kitchenArt != null;
+        public Transform kitchenArtRoot => kitchenArt ? kitchenArt.transform : null;
         public Transform cat, heldAnchor, viewRoot, foodRoot, customerRoot;
         /// <summary>M2-W1：洗碗烟雾的父节点；演出结束整段清掉，不留在场景里。</summary>
         public Transform washRoot;
@@ -155,6 +157,7 @@ namespace MeowKitchen
             if (collectingKitchenShapes) {
                 collectingKitchenShapes = false;
                 PlaceKitchenArt();
+                ApplySceneBindings();
             }
             Transform customer = MakeCat(Orders.All[0].customer+" · 占位猫",new Vector3(3.4f,0,1.4f),new Color(.57f,.6f,.62f)); customer.rotation=Quaternion.Euler(0,-90,0);
             customerRoot=customer;
@@ -167,7 +170,7 @@ namespace MeowKitchen
             var cc = cat.gameObject.AddComponent<CharacterController>(); cc.height=1.55f; cc.center=Vector3.up*.8f; cc.radius=.28f; cc.stepOffset=.22f;
             cat.gameObject.layer=2; foreach(Transform t in cat.GetComponentsInChildren<Transform>()) t.gameObject.layer=2;
             cameraView = new GameObject("Main Camera").AddComponent<Camera>(); cameraView.tag="MainCamera";
-            cameraView.fieldOfView=58; cameraView.nearClipPlane=.1f; cameraView.farClipPlane=70;
+            cameraView.fieldOfView=usingKitchenArt ? 72 : 58;
             cameraView.backgroundColor=new Color(.79f,.84f,.79f); cameraView.clearFlags=CameraClearFlags.SolidColor;
             cameraView.gameObject.AddComponent<AudioListener>();
             viewRoot=new GameObject("Runtime item visuals").transform; foodRoot=new GameObject("Runtime pan content").transform;
@@ -178,15 +181,21 @@ namespace MeowKitchen
         {
             GameObject prefab = Resources.Load<GameObject>("Art/KitchenScene");
             if (!prefab) return;
-            kitchenArt = Instantiate(prefab);
-            kitchenArt.name = "Artist kitchen scene";
+            kitchenArt = GameObject.Find("Artist kitchen scene");
+            if (!kitchenArt) {
+                kitchenArt = Instantiate(prefab);
+                kitchenArt.name = "Artist kitchen scene";
+            }
+            // The playable bowl is rendered from the BowlShelf slot. Hide the imported display copy so it disappears when picked up.
+            Transform displayBowl = kitchenArt.transform.Find("pot_B (2)");
+            if (displayBowl) displayBowl.gameObject.SetActive(false);
             foreach (GameObject shape in generatedKitchenShapes)
             {
                 if (!shape) continue;
                 Renderer renderer = shape.GetComponent<Renderer>();
                 if (renderer) renderer.enabled = false;
                 Collider collider = shape.GetComponent<Collider>();
-                if (collider && !shape.GetComponentInParent<StationTarget>()) collider.enabled = false;
+                if (collider) collider.enabled = false;
             }
             // Simple solid proxies are kept separate from the imported art. This leaves
             // station triggers free for the existing ray-based cooking interactions.
@@ -198,7 +207,13 @@ namespace MeowKitchen
             foreach (Transform child in kitchenArt.transform)
             {
                 string name = child.name;
-                if (!(name.StartsWith("kitchentable") || name.StartsWith("kitchencabinet") || name.StartsWith("stove_multi") || name.StartsWith("fridge_"))) continue;
+                // The imported walls stay visible. Keep the prototype's outer
+                // boundaries for movement until the pending spots have real scene
+                // positions; inner wall colliders would trap their old placeholders.
+                if (name.StartsWith("wall")) continue;
+                if (!(name.StartsWith("kitchentable") || name.StartsWith("kitchencabinet") ||
+                      name.StartsWith("kitchencounter_outercorner") || name.StartsWith("stove_multi") ||
+                      name.StartsWith("fridge_"))) continue;
                 Renderer[] renderers = child.GetComponentsInChildren<Renderer>(true);
                 if (renderers.Length == 0) continue;
                 Bounds bounds = renderers[0].bounds;
@@ -207,10 +222,37 @@ namespace MeowKitchen
                 SolidProxy("Art collision · " + name, bounds.center, bounds.size);
             }
         }
-        static void SolidProxy(string name, Vector3 center, Vector3 size)
+        void ApplySceneBindings()
+        {
+            SceneStationBinding[] bindings = FindObjectsOfType<SceneStationBinding>();
+            SceneStationBinding doughRolling = null;
+            foreach (SceneStationBinding candidate in bindings)
+                if (candidate.identified && candidate.spot == Spot.Mixing && candidate.name == "dough rolling")
+                    doughRolling = candidate;
+            foreach (SceneStationBinding binding in bindings)
+            {
+                if (binding.spot == Spot.Mixing && doughRolling != null && binding != doughRolling) continue;
+                if (!binding.identified || !stations.TryGetValue(binding.spot, out StationTarget target)) continue;
+                target.transform.position = binding.transform.position;
+                target.transform.rotation = binding.transform.rotation;
+                target.sceneBinding = binding;
+                BoxCollider hit = target.GetComponent<BoxCollider>();
+                hit.center = binding.interactionCenter;
+                hit.size = binding.interactionSize;
+            }
+            foreach (SceneOrderSheetBinding sheet in FindObjectsOfType<SceneOrderSheetBinding>())
+            {
+                BoxCollider hit = sheet.GetComponent<BoxCollider>();
+                if (!hit) hit = sheet.gameObject.AddComponent<BoxCollider>();
+                hit.isTrigger = true;
+                hit.center = sheet.interactionCenter;
+                hit.size = sheet.interactionSize;
+            }
+        }
+        static void SolidProxy(string name, Vector3 center, Vector3 size, bool cameraSolid = false)
         {
             GameObject proxy = new GameObject(name);
-            proxy.layer = 2; // Player collision stays active; camera and focus ray ignore it.
+            proxy.layer = cameraSolid ? 0 : 2;
             proxy.transform.position = center;
             proxy.AddComponent<BoxCollider>().size = size;
         }
@@ -225,15 +267,13 @@ namespace MeowKitchen
         }
         void Counter(Spot s,string title,Vector3 pos,Color color,float width=1.65f,float yaw=0)
         {
-            // In the imported kitchen the small bowl sits on the south workbench.
-            if (collectingKitchenShapes && s == Spot.BowlShelf) pos = new Vector3(.2f, 0f, -2.47f);
             GameObject root=new GameObject(title); root.transform.position=pos; root.transform.rotation=Quaternion.Euler(0,yaw,0);
             Shape("Cabinet",PrimitiveType.Cube,new Vector3(0,.51f,0),new Vector3(width,.98f,.95f),color,root.transform,true);
             Shape("Countertop",PrimitiveType.Cube,new Vector3(0,1.04f,0),new Vector3(width+.1f,.12f,1.05f),cream,root.transform,true);
             Shape("Handle",PrimitiveType.Cube,new Vector3(0,.7f,-.49f),new Vector3(.4f,.045f,.045f),wood,root.transform);
             var target=root.AddComponent<StationTarget>(); target.spot=s; target.title=title; stations[s]=target;
             var hit=root.AddComponent<BoxCollider>(); hit.center=new Vector3(0,1.25f,0); hit.size=new Vector3(width+.05f,.55f,1.15f); hit.isTrigger=true;
-            Label(title,pos+Vector3.up*1.92f,.052f,new Color(.25f,.34f,.29f));
+            if (!collectingKitchenShapes) Label(title,pos+Vector3.up*1.92f,.052f,new Color(.25f,.34f,.29f));
         }
         void PanVisual(Vector3 pos)
         {
@@ -306,6 +346,38 @@ namespace MeowKitchen
             if(orderSignText!=null) orderSignText.text=who+(line==""?"":"\n"+line);
             if(customerRoot!=null) customerRoot.name=who+" · 占位猫";
         }
+        GameObject bowlArtSource;
+        bool bowlArtChecked;
+        GameObject BowlVisual(Transform parent, bool small, Color fallbackColor, out float rimHeight)
+        {
+            if (!bowlArtChecked) {
+                bowlArtChecked = true;
+                GameObject sceneArt = Resources.Load<GameObject>("Art/KitchenScene");
+                Transform pot = sceneArt ? sceneArt.transform.Find("pot_B (2)") : null;
+                if (pot) bowlArtSource = pot.gameObject;
+            }
+            MeshFilter sourceMesh = bowlArtSource ? bowlArtSource.GetComponent<MeshFilter>() : null;
+            if (sourceMesh && sourceMesh.sharedMesh && bowlArtSource.GetComponent<MeshRenderer>()) {
+                Bounds bounds = sourceMesh.sharedMesh.bounds;
+                float diameter = Mathf.Max(bounds.size.x, bounds.size.z);
+                if (diameter > .001f) {
+                    GameObject bowl = Instantiate(bowlArtSource, parent, false);
+                    bowl.name = "Bowl";
+                    float scale = (small ? .55f : .72f) / diameter;
+                    bowl.transform.localRotation = Quaternion.identity;
+                    bowl.transform.localScale = Vector3.one * scale;
+                    bowl.transform.localPosition = new Vector3(
+                        -bounds.center.x * scale, -bounds.min.y * scale, -bounds.center.z * scale);
+                    rimHeight = bounds.size.y * scale;
+                    foreach (Collider collider in bowl.GetComponentsInChildren<Collider>())
+                        collider.enabled = false;
+                    return bowl;
+                }
+            }
+            rimHeight = .24f;
+            return Shape("Bowl", PrimitiveType.Cylinder, Vector3.up * .12f,
+                new Vector3(.55f, .12f, .55f), fallbackColor, parent);
+        }
         public GameObject ItemVisual(Item item,Transform parent,Vector3 position)
         {
             var root=new GameObject(item.Name); root.transform.SetParent(parent,false); root.transform.localPosition=position;
@@ -313,14 +385,15 @@ namespace MeowKitchen
             Color ham=new Color(.86f,.43f,.42f), floss=new Color(.9f,.74f,.48f), jam=new Color(.83f,.2f,.28f), cocoa=new Color(.42f,.26f,.18f), cream=new Color(.99f,.96f,.9f);
             switch(item.kind) {
                 case Kind.Bowl: case Kind.FlourBowl: case Kind.WetBowl: case Kind.Batter: case Kind.SmallBowl: case Kind.CutPotato: case Kind.CookedPotato: case Kind.ChoppedHam: case Kind.ChoppedChocolate:
-                    Shape("Bowl",PrimitiveType.Cylinder,Vector3.up*.12f,new Vector3(.55f,.12f,.55f),metal,root.transform);
+                    BowlVisual(root.transform, item.kind==Kind.SmallBowl, metal, out float bowlRim);
+                    float contentY = bowlRim + .01f;
                     if(item.kind!=Kind.Bowl && item.kind!=Kind.SmallBowl) {
                         Color content=item.kind==Kind.CookedPotato ? new Color(.86f,.65f,.25f) : item.kind==Kind.CutPotato ? potato
                             : item.kind==Kind.ChoppedHam ? ham : item.kind==Kind.ChoppedChocolate ? cocoa : new Color(1,.92f,.66f);
-                        Shape("Contents",PrimitiveType.Cylinder,Vector3.up*.25f,new Vector3(.48f,.016f,.48f),content,root.transform);
+                        Shape("Contents",PrimitiveType.Cylinder,Vector3.up*contentY,new Vector3(item.kind==Kind.SmallBowl?.34f:.4f,.016f,item.kind==Kind.SmallBowl?.34f:.4f),content,root.transform);
                     }
-                    if(item.kind==Kind.CutPotato || item.kind==Kind.CookedPotato) for(int i=0;i<8;i++) { var strip=Shape("Potato strip",PrimitiveType.Cube,new Vector3((i%3-1)*.12f,.28f,(i/3-1)*.1f),new Vector3(.05f,.04f,.29f),potato,root.transform); strip.transform.localRotation=Quaternion.Euler(0,i*23,0); }
-                    if(item.kind==Kind.ChoppedHam || item.kind==Kind.ChoppedChocolate) { Color bits=item.kind==Kind.ChoppedHam?ham:cocoa; for(int i=0;i<7;i++) { var cube=Shape("Bits",PrimitiveType.Cube,new Vector3(Mathf.Sin(i*2.1f)*.16f,.29f,Mathf.Cos(i*2.1f)*.15f),new Vector3(.07f,.05f,.07f),bits,root.transform); cube.transform.localRotation=Quaternion.Euler(0,i*31f,0); } }
+                    if(item.kind==Kind.CutPotato || item.kind==Kind.CookedPotato) for(int i=0;i<8;i++) { var strip=Shape("Potato strip",PrimitiveType.Cube,new Vector3((i%3-1)*.12f,contentY+.03f,(i/3-1)*.1f),new Vector3(.05f,.04f,.29f),potato,root.transform); strip.transform.localRotation=Quaternion.Euler(0,i*23,0); }
+                    if(item.kind==Kind.ChoppedHam || item.kind==Kind.ChoppedChocolate) { Color bits=item.kind==Kind.ChoppedHam?ham:cocoa; for(int i=0;i<7;i++) { var cube=Shape("Bits",PrimitiveType.Cube,new Vector3(Mathf.Sin(i*2.1f)*.16f,contentY+.04f,Mathf.Cos(i*2.1f)*.15f),new Vector3(.07f,.05f,.07f),bits,root.transform); cube.transform.localRotation=Quaternion.Euler(0,i*31f,0); } }
                     break;
                 case Kind.Potato: Shape("Potato",PrimitiveType.Sphere,Vector3.up*.18f,new Vector3(.4f,.32f,.28f),potato,root.transform); break;
                 case Kind.Ham:

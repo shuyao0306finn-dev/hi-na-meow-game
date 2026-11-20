@@ -31,9 +31,13 @@ public static class PrototypeBuild
         PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.StandaloneWindows64,false);
         PlayerSettings.SetGraphicsAPIs(BuildTarget.StandaloneWindows64,new[]{UnityEngine.Rendering.GraphicsDeviceType.Direct3D11});
         EditorSettings.serializationMode=SerializationMode.ForceText;
-        var scene=EditorSceneManager.NewScene(NewSceneSetup.EmptyScene,NewSceneMode.Single);
-        var root=new GameObject("First order · runtime kitchen"); root.AddComponent<KitchenGame>();
-        EditorSceneManager.SaveScene(scene,ScenePath);
+        // FirstOrder now contains inspectable art and station bindings. Rebuilding
+        // the preview must preserve the owner's scene edits and binding sizes.
+        var scene=EditorSceneManager.OpenScene(ScenePath,OpenSceneMode.Single);
+        if(!UnityEngine.Object.FindObjectOfType<KitchenGame>()) {
+            var root=new GameObject("First order · runtime kitchen"); root.AddComponent<KitchenGame>();
+            EditorSceneManager.SaveScene(scene,ScenePath);
+        }
         EditorBuildSettings.scenes=new[]{new EditorBuildSettingsScene(ScenePath,true)};
         AssetDatabase.SaveAssets(); Debug.Log("PROTOTYPE_PREPARED: "+checks.Length+" checks passed");
     }

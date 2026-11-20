@@ -40,9 +40,17 @@ namespace MeowKitchen
         bool blockHeldKey;
         string visualKey="";
         Transform highlight;
+        SceneStationBinding activeModelBinding;
+        SceneOrderSheetBinding sheetFocus;
+        readonly List<Renderer> selectedModelRenderers = new List<Renderer>();
+        readonly Dictionary<Renderer, Material[]> modelBaseMaterials = new Dictionary<Renderer, Material[]>();
+        readonly Dictionary<Material, Material> modelHighlightMaterials = new Dictionary<Material, Material>();
         AudioSource audioSource, bgmSource;
         AudioClip clickClip, finishClip, warningClip, bgmLoop;
         int lastPanStage;
+        Animation catMotion;
+        string currentCatMotion = "Idle";
+        float catActionUntil;
         /// <summary>
         /// U1：整局唯一的暂停判定。四条营业时钟（待客 / 烘饼 / 加工 / 洗碗）都靠这一个值停，
         /// 不许在别处再写第二份 `timeScale` 或 `if(paused)`。公式见冻结点③ / PauseGate。
@@ -57,6 +65,7 @@ namespace MeowKitchen
             model=new KitchenModel(settings, null, wantEconomy);
             world=gameObject.AddComponent<KitchenWorld>(); world.Build();
             controller=world.cat.GetComponent<CharacterController>();
+            catMotion=world.catVisual ? world.catVisual.GetComponentInChildren<Animation>(true) : null;
             audioSource=gameObject.AddComponent<AudioSource>(); audioSource.volume=.25f;
             clickClip=Tone(620,.07f); finishClip=Tone(860,.17f); warningClip=Tone(340,.24f);
             bgmLoop=Tone(196,.5f);
@@ -97,7 +106,7 @@ namespace MeowKitchen
             }
             // U1：Tab 只开关平板；未实现「实际显示才清未读」前不清任何已读状态（那归 U2）。
             if(started && !menuOpen && Input.GetKeyDown(KeyCode.Tab)) { tablet.Toggle(); RefreshCursor(); }
-            if(Paused) { highlight.gameObject.SetActive(false); return; }
+            if(Paused) { highlight.gameObject.SetActive(false); SetModelHighlight(null); return; }
             bool pointer=Input.GetMouseButton(1);
             RefreshCursor();
             if(!pointer && Cursor.lockState==CursorLockMode.Locked) { yaw+=Input.GetAxis("Mouse X")*2.1f; pitch=Mathf.Clamp(pitch-Input.GetAxis("Mouse Y")*1.6f,8,58); }
@@ -108,9 +117,14 @@ namespace MeowKitchen
             bool working=false;
             if(!pointer && !model.Pouring) {
                 if(down && !blockHeldKey) {
+                    if(focus!=null || sheetFocus!=null || floorFocus!=null || model.held!=null) TriggerCatAction();
                     // M2-W1：水槽走独立的短按入口。StartWash 自己判断手里有没有东西、
                     // 是否正在洗，所以这里只需要把这一次按键消费掉。
-                    if(focus!=null && focus.spot==Spot.DishSink) {
+                    if(sheetFocus!=null) {
+                        tablet.OpenApp(TabletApp.Supply);
+                        RefreshCursor();
+                        blockHeldKey=true;
+                    } else if(focus!=null && focus.spot==Spot.DishSink) {
                         if(model.StartWash()) Sound(clickClip);
                         blockHeldKey=true;
                     } else if(focus!=null) {
@@ -135,10 +149,12 @@ namespace MeowKitchen
                 }
                 if(Input.GetKeyDown(KeyCode.E)) {
                     bool folded=focus!=null ? model.Fold(focus.spot) : model.FoldPlate(floorFocus!=null ? floorFocus.item : model.held);
-                    if(folded) Sound(clickClip);
+                    if(folded) { Sound(clickClip); TriggerCatAction(); }
                 }
                 if(!working) MovePlayer(dt);
+                else SetCatMotion("Idle");
             }
+            if(pointer || model.Pouring) SetCatMotion("Idle");
             model.Tick(PauseGate.BusinessDelta(dt,Paused),false);
             int panStage=model.pan==null?0:Math.Min(4,(int)(model.bakeTime/settings.bakingStageSeconds));
             if(panStage>=2 && panStage!=lastPanStage) Sound(panStage>=3?warningClip:finishClip);
@@ -150,15 +166,34 @@ namespace MeowKitchen
         {
             Vector3 input=new Vector3(Input.GetAxisRaw("Horizontal"),0,Input.GetAxisRaw("Vertical")); input=Vector3.ClampMagnitude(input,1);
             Vector3 move=Quaternion.Euler(0,yaw,0)*input;
+            bool running=Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift);
+            bool slow=Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl);
+            float speed=running ? 4.5f : slow ? 1.7f : 3.1f;
+            SetCatMotion(move.sqrMagnitude<.01f ? "Idle" : running ? "Run" : slow ? "SlowWalk" : "Walk");
             if(move.sqrMagnitude>.01f) world.cat.rotation=Quaternion.Slerp(world.cat.rotation,Quaternion.LookRotation(move),12*dt);
             verticalSpeed=controller.isGrounded?-2:verticalSpeed-20*dt;
-            controller.Move((move*3.1f+Vector3.up*verticalSpeed)*dt);
+            controller.Move((move*speed+Vector3.up*verticalSpeed)*dt);
+        }
+        void SetCatMotion(string state)
+        {
+            if (!catMotion || Time.time < catActionUntil || currentCatMotion == state) return;
+            if (catMotion.GetClip(state) == null) return;
+            catMotion.CrossFade(state, .14f);
+            currentCatMotion = state;
+        }
+        void TriggerCatAction()
+        {
+            if (!catMotion || catMotion.GetClip("Use") == null) return;
+            catMotion.CrossFade("Use", .08f);
+            currentCatMotion = "Use";
+            catActionUntil = Time.time + Mathf.Min(catMotion.GetClip("Use").length, .9f);
         }
         void MoveCamera(bool immediate)
         {
             Vector3 pivot=world.cat.position+Vector3.up*1.3f;
             Quaternion rotation=Quaternion.Euler(pitch,yaw,0);
-            Vector3 offset=rotation*new Vector3(.85f,.15f,-3.7f);
+            // Stay below the artist's ceiling; the old graybox has no roof.
+            Vector3 offset=rotation*new Vector3(.85f,.15f,world.usingKitchenArt?-2.2f:-3.7f);
             float length=offset.magnitude;
             if(Physics.SphereCast(pivot,.18f,offset.normalized,out RaycastHit hit,length,~(1<<2),QueryTriggerInteraction.Ignore)) length=Mathf.Max(.5f,hit.distance-.1f);
             Vector3 desired=pivot+offset.normalized*length;
@@ -167,16 +202,82 @@ namespace MeowKitchen
         }
         void FindFocus()
         {
-            focus=null; floorFocus=null;
+            focus=null; floorFocus=null; sheetFocus=null;
             Ray ray=world.cameraView.ViewportPointToRay(new Vector3(.5f,.5f));
             if(Physics.Raycast(ray,out RaycastHit hit,9,~(1<<2),QueryTriggerInteraction.Collide)) {
                 StationTarget candidate=hit.collider.GetComponentInParent<StationTarget>();
                 if(candidate && FlatDistance(candidate.position,world.cat.position)<2.6f) focus=candidate;
                 FloorTarget floor=hit.collider.GetComponentInParent<FloorTarget>();
                 if(floor && FlatDistance(floor.transform.position,world.cat.position)<2.3f) floorFocus=floor;
+                SceneOrderSheetBinding sheet=hit.collider.GetComponentInParent<SceneOrderSheetBinding>();
+                if(sheet && FlatDistance(sheet.transform.position,world.cat.position)<2.6f) sheetFocus=sheet;
             }
-            highlight.gameObject.SetActive(focus!=null);
-            if(focus) { highlight.position=focus.position+Vector3.up*1.115f; highlight.rotation=focus.transform.rotation; highlight.localScale=new Vector3(focus.spot==Spot.Trash || focus.spot==Spot.ExtinguisherShelf?.5f:1,1,1); }
+            SetModelHighlight(focus ? focus.sceneBinding : null);
+            bool useModelHighlight=selectedModelRenderers.Count>0;
+            highlight.gameObject.SetActive(focus!=null && !useModelHighlight);
+            if(focus && !useModelHighlight) {
+                SceneStationBinding binding=focus.sceneBinding;
+                bool customOutline=binding && binding.overrideHighlight;
+                Material outlineMaterial=world.Mat(customOutline?binding.highlightColor:new Color(.92f,.7f,.25f));
+                for(int i=0;i<highlight.childCount;i++) {
+                    Transform edge=highlight.GetChild(i);
+                    edge.GetComponent<Renderer>().sharedMaterial=outlineMaterial;
+                    Vector3 size=edge.localScale;
+                    if(i<2) size.z=customOutline ? .08f : .035f;
+                    else size.x=customOutline ? .08f : .035f;
+                    edge.localScale=size;
+                }
+                if(binding && binding.overrideHighlight) {
+                    highlight.position=binding.transform.TransformPoint(binding.highlightCenter);
+                    highlight.rotation=binding.transform.rotation;
+                    highlight.localScale=new Vector3(binding.highlightSize.x/1.8f,1f,binding.highlightSize.y/1.16f);
+                } else {
+                    highlight.position=focus.position+Vector3.up*1.115f;
+                    highlight.rotation=focus.transform.rotation;
+                    highlight.localScale=new Vector3(focus.spot==Spot.Trash || focus.spot==Spot.ExtinguisherShelf?.5f:1,1,1);
+                }
+            }
+        }
+        void SetModelHighlight(SceneStationBinding binding)
+        {
+            if(activeModelBinding==binding) return;
+            foreach(Renderer renderer in selectedModelRenderers)
+                if(renderer) renderer.sharedMaterials=modelBaseMaterials[renderer];
+            selectedModelRenderers.Clear();
+            modelBaseMaterials.Clear();
+            activeModelBinding=binding;
+            if(!binding || binding.highlightModels==null || world.kitchenArtRoot==null) return;
+            foreach(string modelName in binding.highlightModels)
+            {
+                Transform model=world.kitchenArtRoot.Find(modelName);
+                if(!model) { Debug.LogWarning("Highlight model missing: "+modelName); continue; }
+                foreach(Renderer renderer in model.GetComponentsInChildren<Renderer>(true))
+                {
+                    if(!renderer.enabled || modelBaseMaterials.ContainsKey(renderer)) continue;
+                    Material[] originals=renderer.sharedMaterials;
+                    var glowing=new Material[originals.Length];
+                    for(int i=0;i<originals.Length;i++)
+                        glowing[i]=HighlightMaterial(originals[i],binding.highlightColor);
+                    modelBaseMaterials.Add(renderer,originals);
+                    renderer.sharedMaterials=glowing;
+                    selectedModelRenderers.Add(renderer);
+                }
+            }
+        }
+        Material HighlightMaterial(Material original,Color tint)
+        {
+            if(!original) return null;
+            if(!modelHighlightMaterials.TryGetValue(original,out Material glowing))
+            {
+                glowing=new Material(original);
+                glowing.name=original.name+" · selected";
+                glowing.EnableKeyword("_EMISSION");
+                modelHighlightMaterials.Add(original,glowing);
+            }
+            if(glowing.HasProperty("_EmissionColor")) glowing.SetColor("_EmissionColor",tint*1.5f);
+            if(glowing.HasProperty("_Color"))
+                glowing.SetColor("_Color",Color.Lerp(original.GetColor("_Color"),tint,.45f));
+            return glowing;
         }
         static float FlatDistance(Vector3 a,Vector3 b) { a.y=b.y=0; return Vector3.Distance(a,b); }
         public void DropToFloor()
@@ -203,7 +304,13 @@ namespace MeowKitchen
             if(!force && key==visualKey) return; visualKey=key;
             world.ShowOrder(model.book.Current);
             Clear(world.viewRoot); Clear(world.heldAnchor); Clear(world.foodRoot); Clear(world.washRoot);
-            foreach(var pair in model.slots) if(pair.Value!=null) world.ItemVisual(pair.Value,world.viewRoot,world.stations[pair.Key].position+Vector3.up*1.13f);
+            foreach(var pair in model.slots) if(pair.Value!=null) {
+                Vector3 stationPosition = world.stations[pair.Key].position;
+                // BowlShelf binding sits on the counter surface; the bowl visual is bottom-aligned.
+                Vector3 itemPosition = pair.Key==Spot.BowlShelf && world.usingKitchenArt
+                    ? stationPosition : stationPosition+Vector3.up*1.13f;
+                world.ItemVisual(pair.Value,world.viewRoot,itemPosition);
+            }
             foreach(var f in floorItems) { Clear(f.transform); world.ItemVisual(f.item,f.transform,Vector3.zero); f.name=f.item.Name; }
             if(model.held!=null) { var obj=world.ItemVisual(model.held,world.heldAnchor,Vector3.zero); obj.transform.localScale=Vector3.one*.8f; }
             if(model.pan!=null) {
@@ -287,12 +394,12 @@ namespace MeowKitchen
         {
             var state = new HudState { interactionVisible = started && !Paused };
             if(model==null) return state;
-            state.target = focus ? focus.title : floorFocus ? floorFocus.item.Name : "对准台面或物件";
+            state.target = sheetFocus ? "订货板" : focus ? focus.title : floorFocus ? floorFocus.item.Name : "对准台面或物件";
             if(floorFocus && floorFocus.item.kind==Kind.Plate && floorFocus.item.cakes.Count>1) {
                 int index=KitchenModel.TargetIndex(floorFocus.item);
                 state.target+="　·　"+(index>0?"目标第 "+index+" / "+floorFocus.item.cakes.Count+" 份":"两份都已对折");
             }
-            state.hint = focus ? model.Hint(focus.spot) : floorFocus ? model.ItemHint(floorFocus.item)
+            state.hint = sheetFocus ? "F · 打开订货" : focus ? model.Hint(focus.spot) : floorFocus ? model.ItemHint(floorFocus.item)
                 : model.held!=null ? "F · 放到脚前空地（也可以放到空台面）" : "靠近物件，把画面中央的小点对准它";
             if(focus && model.CanHold(focus.spot)) {
                 state.workVisible=true;
@@ -303,7 +410,11 @@ namespace MeowKitchen
             }
             return state;
         }
-        void OnDestroy() { Cursor.lockState=CursorLockMode.None; Cursor.visible=true; }
+        void OnDestroy() {
+            SetModelHighlight(null);
+            foreach(Material material in modelHighlightMaterials.Values) if(material) Destroy(material);
+            Cursor.lockState=CursorLockMode.None; Cursor.visible=true;
+        }
         void Sound(AudioClip clip) { if(audioSource && clip) audioSource.PlayOneShot(clip); }
         AudioClip Tone(float frequency,float duration)
         {
