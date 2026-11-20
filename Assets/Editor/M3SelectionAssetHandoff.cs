@@ -35,9 +35,9 @@ public static class M3SelectionAssetHandoff
     const float PageWidth = 1440f;
     const float PageHeight = 900f;
     const float CardWidth = 310f;
-    const float CardHeight = 430f;
+    const float CardHeight = 360f;
     const float CardRowLeft = 46f;
-    const float CardRowTop = 155f;
+    const float CardRowTop = 220f;
     const float CardGap = 15f;
 
     static readonly Color Paper = new Color(0.99f, 0.97f, 0.90f, 1f);
