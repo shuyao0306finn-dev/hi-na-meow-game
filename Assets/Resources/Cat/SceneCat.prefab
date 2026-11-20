@@ -1635,6 +1635,7 @@ GameObject:
   m_Component:
   - component: {fileID: 4281973393687436735}
   - component: {fileID: 1208875262187612118}
+  - component: {fileID: 508053524060435266}
   m_Layer: 0
   m_Name: Cat model and cloth colliders
   m_TagString: Untagged
@@ -1715,6 +1716,26 @@ SkinnedMeshRenderer:
     m_Center: {x: 0, y: 0, z: 0}
     m_Extent: {x: 0, y: 0, z: 0}
   m_DirtyAABB: 0
+--- !u!111 &508053524060435266
+Animation:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7873458642638278102}
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Animation: {fileID: 7400000, guid: 5049eb9c97e0bad4e9a6897f659b4d41, type: 2}
+  m_Animations:
+  - {fileID: 7400000, guid: 5049eb9c97e0bad4e9a6897f659b4d41, type: 2}
+  - {fileID: 7400000, guid: dc67a49789ebedb4a81c4f237503cc58, type: 2}
+  - {fileID: 7400000, guid: 5ac3a4790a71598459baa36f1e1ef8f7, type: 2}
+  - {fileID: 7400000, guid: b2ef40515fb4f3044ae229ac6c8f19fd, type: 2}
+  - {fileID: 7400000, guid: 8325b1fdb5690384bbc89d2e9802be1d, type: 2}
+  m_WrapMode: 0
+  m_PlayAutomatically: 1
+  m_AnimatePhysics: 0
+  m_CullingType: 0
 --- !u!1 &8043876114722371251
 GameObject:
   m_ObjectHideFlags: 0
