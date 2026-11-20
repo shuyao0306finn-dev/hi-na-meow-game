@@ -155,13 +155,14 @@ namespace MeowKitchen
                 }
                 if(!working) MovePlayer(dt);
             }
+            RecordBusinessVisualWork(working);
             model.Tick(PauseGate.BusinessDelta(dt,Paused),false);
             int panStage=model.pan==null?0:Math.Min(4,(int)(model.bakeTime/settings.bakingStageSeconds));
             if(panStage>=2 && panStage!=lastPanStage) Sound(panStage>=3?warningClip:finishClip);
             lastPanStage=panStage;
             RefreshVisuals();
         }
-        void LateUpdate() { if(world!=null && world.cat!=null && world.cameraView!=null && !automated) MoveCamera(false); }
+        void LateUpdate() { RefreshBusinessVisualReceivers(); if(world!=null && world.cat!=null && world.cameraView!=null && !automated) MoveCamera(false); }
         void MovePlayer(float dt)
         {
             if(controller==null || world==null || world.cat==null) return;
