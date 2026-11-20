@@ -29,6 +29,8 @@ namespace MeowKitchen
         public const string HudResource = "UI/Hud";
         public const string IntroResource = "UI/Intro";
         public const string PauseResource = "UI/Pause";
+        /// <summary>选猫页回退按钮使用的共享按钮 prefab；与 Intro/Pause 同一套样式。</summary>
+        public const string ButtonResource = "UI/Button";
 
         /// <summary>
         /// 装 UI。参数无效，或缺少 Canvas / Tablet prefab 时返回 null；其他已读取的 prefab 缺失时跳过安装，不抛异常。
@@ -95,6 +97,31 @@ namespace MeowKitchen
             // S4：开场、暂停菜单位于平板之上，沿用旧 OnGUI 的页面优先级。
             game.introView = InstallShiftMenu(IntroResource, "Intro", game, canvas, scaler, uiLayer);
             game.pauseView = InstallShiftMenu(PauseResource, "Pause", game, canvas, scaler, uiLayer);
+
+            // M3-D3：结束两态只装在 formalWorld 的同一 Canvas 下。结束层插在 Pause 之前，
+            // 让正式暂停/重开确认在结束时仍保持最高优先级；旧模式不创建、层级不变。
+            if (game.formalWorld)
+            {
+                GameObject endGo = new GameObject(EndShiftView.RootName, typeof(RectTransform));
+                endGo.transform.SetParent(canvas.transform, false);
+                if (game.pauseView != null)
+                    endGo.transform.SetSiblingIndex(game.pauseView.transform.GetSiblingIndex());
+                if (uiLayer >= 0) SetLayerRecursive(endGo, uiLayer);
+                EndShiftView endView = endGo.AddComponent<EndShiftView>();
+                game.endShiftView = endView;
+                endView.Bind(game, canvas, scaler);
+
+                // M3-D2：四卡选猫页仍是正式开局的唯一首页；最后装配，盖在结束层与暂停页之上。
+                // A2 结束页与选猫页都挂在同一 Canvas 下，不另建 Canvas 或 Collider。
+                GameObject catGo = new GameObject(CatSelectionView.RootName, typeof(RectTransform));
+                catGo.transform.SetParent(canvas.transform, false);
+                if (uiLayer >= 0) SetLayerRecursive(catGo, uiLayer);
+                CatSelectionView selection = catGo.AddComponent<CatSelectionView>();
+                // 先挂到 game 再 Bind：Bind 内的首次 Refresh 会立即走核心的 Owner/PresentationReady 门。
+                game.catSelectionView = selection;
+                selection.Bind(game, canvas, scaler);
+            }
+
             return view;
         }
 

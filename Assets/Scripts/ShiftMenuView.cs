@@ -67,23 +67,38 @@ namespace MeowKitchen
 
         public void Refresh()
         {
-            if (game == null || game.model == null) return;
+            if (game == null) return;
+            bool formalBlocked = game.formalWorld && game.FormalBlocked;
+            if (game.model == null && !formalBlocked) return;
             ResolveReferences();
 
             bool intro = introPage;
-            bool pageVisible = intro ? !game.started : game.started && game.menuOpen;
+            // M3-D2：正式开局的首页由 CatSelectionView 承担，旧 Intro 在 formalWorld 一律隐藏；
+            // 缺件诊断（D1 数量 + A1 逐项）也归选猫页，不再显示旧的“正式资源待交付”页。
+            bool pageVisible = intro
+                ? (!game.started && !game.formalWorld)
+                : (game.started && game.menuOpen);
             SetActive(scrim, pageVisible);
             SetActive(frame, pageVisible);
 
             if (intro)
             {
                 SetActive(open, pageVisible);
-                RefreshIntroText();
+                if (formalBlocked) RefreshFormalBlockedText();
+                else RefreshIntroText();
                 SetButton(introStartButton, pageVisible && game.CanDispatch(M3UiCommand.StartShift));
                 SetButton(introQuitButton, pageVisible && game.CanDispatch(M3UiCommand.Quit));
             }
             else
             {
+                // M3-D3：正式结束层显示时，暂停/重开确认仍必须是最上层。
+                // 只调正式 Pause 的层级；旧模式保持原层级与刷新语义。
+                if (game.formalWorld && pageVisible && transform.parent != null)
+                {
+                    int lastSibling = transform.parent.childCount - 1;
+                    if (transform.GetSiblingIndex() != lastSibling) transform.SetAsLastSibling();
+                }
+
                 bool menuVisible = pageVisible && !game.confirmRestart;
                 bool confirmVisible = pageVisible && game.confirmRestart;
                 SetActive(menu, menuVisible);
@@ -100,6 +115,18 @@ namespace MeowKitchen
 
             // 隐藏块里的按钮仍在 uGUI 树内；清掉只属于本页的失效 selection，避免键盘继续触发。
             ClearHiddenSelection();
+        }
+
+        void RefreshFormalBlockedText()
+        {
+            int count = game.FormalIssues == null ? 0 : game.FormalIssues.Length;
+            SetText(introGuestCount, "正式营业未开始");
+            SetText(introTitle, "正式资源待交付");
+            SetText(introRequest, count > 0
+                ? "正式资源待交付（" + count + " 项），请完成交件后再试。"
+                : "正式资源尚未完成绑定，请完成交件后再试。");
+            SetText(introControls, "完整缺件与原因已写入运行日志。");
+            SetText(introRecipe, "开始营业已停用；请退出后补齐正式资源。");
         }
 
         void RefreshIntroText()

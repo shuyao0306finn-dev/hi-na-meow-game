@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 namespace MeowKitchen
@@ -117,6 +118,52 @@ namespace MeowKitchen
             ApplyFonts();
             WireCallbacks();
             Refresh(true);
+        }
+
+        /// <summary>
+        /// M3-D3：正式重开时清掉上一回合的评价行缓存。只复位本视图的显示状态：
+        /// 销毁旧行与 reviewRowIds、把行数缓存置为 -1、要求下次打开时重建、滚动停惯性归顶、
+        /// 隐藏平板与遮罩，并清掉只属于本平板子树的键盘选择。这里不读模型、不标已读、
+        /// 不写保存，也不改正常 <see cref="Refresh(bool)"/> 的语义。旧模式的重开不调用本方法。
+        /// </summary>
+        public void ResetRoundView()
+        {
+            for (int i = 0; i < reviewRows.Count; i++)
+            {
+                if (reviewRows[i] == null) continue;
+                reviewRows[i].gameObject.SetActive(false);
+                Destroy(reviewRows[i].gameObject);
+            }
+            reviewRows.Clear();
+            reviewRowIds.Clear();
+            lastReviewCount = -1;
+            reviewsDirty = true;
+
+            if (content != null)
+            {
+                // 内容高度先回到初始值；下次重建评价行时会按实际条目重新加高。
+                float minHeight = viewport != null ? viewport.rect.height : 0f;
+                content.sizeDelta = new Vector2(0f, Mathf.Max(0f, minHeight));
+            }
+            if (scroll != null)
+            {
+                scroll.StopMovement();
+                scroll.velocity = Vector2.zero;
+                scroll.horizontalNormalizedPosition = 0f;
+                scroll.verticalNormalizedPosition = 1f;
+            }
+
+            if (frame != null) frame.gameObject.SetActive(false);
+            if (scrimRoot != null) scrimRoot.gameObject.SetActive(false);
+
+            // 只在焦点位于平板子树内时清 selection；别的页面的键盘焦点保持不动。
+            EventSystem events = EventSystem.current;
+            if (events != null)
+            {
+                GameObject selected = events.currentSelectedGameObject;
+                if (selected != null && selected.transform.IsChildOf(transform))
+                    events.SetSelectedGameObject(null);
+            }
         }
 
         void CacheNodes()

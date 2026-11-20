@@ -31,7 +31,7 @@ namespace MeowKitchen
                 {
                     started = started,
                     menuOpen = menuOpen,
-                    tabletOpen = tablet.IsOpen,
+                    tabletOpen = tablet != null && tablet.IsOpen,
                     confirmRestart = confirmRestart,
                     automated = automated,
                 };
@@ -39,11 +39,21 @@ namespace MeowKitchen
         }
 
         /// <summary>当前这条命令是否会被受理。UI 层用它在按钮置灰前先自查，不必先发一次。</summary>
-        public bool CanDispatch(M3UiCommand command) { return UiCommandRules.Accepts(command, CommandState); }
+        public bool CanDispatch(M3UiCommand command)
+        {
+            // 正式门优先于 automated / 旧 smoke 旁路；Awake 未跑时 !world 也会命中。
+            if (FormalGateBlocks(command)) return false;
+            // D2：正式模式下“开始营业”与选猫页确认是同一个门，必须经 ConfirmPlayer。
+            // 旧模式的真值表保持原样。
+            if (formalWorld && command == M3UiCommand.StartShift)
+                return UiCommandRules.Accepts(command, CommandState) && CanConfirmPlayer(SelectedPlayerId);
+            return UiCommandRules.Accepts(command, CommandState);
+        }
 
         /// <summary>S4：进入现有重开确认展示态；营业始终由 menuOpen 暂停，不执行重开。</summary>
         public bool RequestRestartConfirmation()
         {
+            if (FormalGateBlocks(M3UiCommand.ConfirmRestart)) return false;
             if (!started || !menuOpen || confirmRestart) return false;
             confirmRestart = true;
             return true;
@@ -66,11 +76,17 @@ namespace MeowKitchen
         /// </summary>
         public bool DispatchUiCommand(M3UiCommand command)
         {
-            if (!UiCommandRules.Accepts(command, CommandState)) return false;
+            if (!CanDispatch(command)) return false;
             switch (command)
             {
                 case M3UiCommand.StartShift:
-                    started = true;
+                    // D2：正式模式的开始营业走选猫确认的唯一入口；失败时无任何副作用。
+                    // 旧开场仍只置 started，便于既有烟测与回归保持原语义。
+                    if (formalWorld)
+                    {
+                        if (!ConfirmPlayer(SelectedPlayerId)) return false;
+                    }
+                    else started = true;
                     break;
                 case M3UiCommand.ResumeShift:
                     menuOpen = false;
@@ -79,8 +95,12 @@ namespace MeowKitchen
                     tablet.Close();
                     break;
                 case M3UiCommand.ConfirmRestart:
-                    // Restart() 自己会把 confirmRestart 与 menuOpen 一起清掉，也会重设光标。
-                    Restart();
+                    // 正式确认重开与直接 Restart 共用 Replay；旧模式保留原 Restart 语义。
+                    if (formalWorld)
+                    {
+                        if (!Replay()) return false;
+                    }
+                    else RestartLegacy();
                     LastUiCommand = command;
                     UiCommandsAccepted++;
                     return true;
@@ -117,6 +137,7 @@ namespace MeowKitchen
                 started = started,
                 menuOpen = menuOpen,
                 tabletOpen = tablet.IsOpen,
+                m3ModalOpen = M3ModalOpen,
                 focused = focusOverride.HasValue ? focusOverride.Value : Application.isFocused,
                 automated = automated,
                 rightButtonHeld = Input.GetMouseButton(1),
