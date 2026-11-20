@@ -222,7 +222,7 @@ namespace MeowKitchen
             yaw = 0f;
             pitch = 30f;
             verticalSpeed = 0f;
-            lastPanStage = 0;
+            Array.Clear(lastPanStage, 0, lastPanStage.Length);
         }
 
         void RaiseRoundResetCompleted(RoundResetFacts facts)

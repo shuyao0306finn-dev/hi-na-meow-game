@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using MeowKitchen;
 using UnityEditor;
@@ -11,7 +11,7 @@ using UnityEngine.SceneManagement;
 public static class PrototypeBuild
 {
     const string ScenePath="Assets/Scenes/FirstOrder.unity";
-    static string Output => Path.GetFullPath(Path.Combine(Application.dataPath,"../../outputs/第一单试玩_v0.2.1"));
+    static string Output => Path.GetFullPath(Path.Combine(Application.dataPath,"../../outputs/厨房整合试玩"));
     [MenuItem("Meow Kitchen/Prepare First Order")]
     public static void Prepare()
     {
@@ -23,7 +23,7 @@ public static class PrototypeBuild
         var checks=KitchenChecks.Run();
         Directory.CreateDirectory(Path.Combine(Output,"验证记录"));
         File.WriteAllText(Path.Combine(Output,"验证记录/规则检查.txt"),"PASS\n"+string.Join("\n",checks));
-        PlayerSettings.companyName="HiNaMeow"; PlayerSettings.productName="Meow Kitchen - First Order v0.2.4"; PlayerSettings.bundleVersion="0.2.4";
+        PlayerSettings.companyName="HiNaMeow"; PlayerSettings.productName="Meow Kitchen - Integrated Kitchen Preview"; PlayerSettings.bundleVersion="0.2.4-integrated.1";
         PlayerSettings.defaultScreenWidth=1440; PlayerSettings.defaultScreenHeight=900; PlayerSettings.fullScreenMode=FullScreenMode.Windowed;
         PlayerSettings.resizableWindow=true; PlayerSettings.runInBackground=true; PlayerSettings.colorSpace=ColorSpace.Linear;
         PlayerSettings.SplashScreen.show=false;
@@ -71,3 +71,4 @@ public static class PrototypeBuild
         EditorApplication.ExecuteMenuItem("Window/General/Game"); EditorApplication.EnterPlaymode();
     }
 }
+

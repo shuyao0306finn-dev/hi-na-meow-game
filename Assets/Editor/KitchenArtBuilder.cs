@@ -23,7 +23,9 @@ public static class KitchenArtBuilder
         Directory.CreateDirectory("Assets/Resources/Cat");
         BuildCat(sourceCat);
         BuildKitchen(scene.GetRootGameObjects());
+        KitchenInteractionAuthoring.Bind();
         BuildFirstOrder();
+        CatAnimationBinder.Build();
         AssetDatabase.SaveAssets();
         Debug.Log("KITCHEN_ART_DONE kitchen=" + KitchenPath + " cat=" + CatPath);
     }
@@ -218,3 +220,4 @@ public static class KitchenArtBuilder
         return bounds;
     }
 }
+

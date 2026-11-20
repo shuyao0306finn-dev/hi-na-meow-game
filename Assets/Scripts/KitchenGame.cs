@@ -52,7 +52,8 @@ namespace MeowKitchen
         readonly Dictionary<Material, Material> modelHighlightMaterials = new Dictionary<Material, Material>();
         AudioSource audioSource, bgmSource;
         AudioClip clickClip, finishClip, warningClip, bgmLoop;
-        int lastPanStage;
+        readonly int[] lastPanStage = new int[KitchenModel.BakingSpots.Length];
+        public Spot? FocusedBakingSpot => focus && KitchenModel.IsBakingSpot(focus.spot) ? focus.spot : (Spot?)null;
         Animation catMotion;
         string currentCatMotion = "Idle";
         float catActionUntil;
@@ -73,6 +74,7 @@ namespace MeowKitchen
             else { world.Build(); controller=world.cat.GetComponent<CharacterController>(); }
             // 诊断宿主不生成 catVisual，此时 catMotion 保持 null，动作调用处均已判空。
             catMotion=world.catVisual ? world.catVisual.GetComponentInChildren<Animation>(true) : null;
+            if(!formalWorld) yaw=world.SpawnRotation.eulerAngles.y;
             audioSource=gameObject.AddComponent<AudioSource>(); audioSource.volume=.25f;
             clickClip=Tone(620,.07f); finishClip=Tone(860,.17f); warningClip=Tone(340,.24f);
             bgmLoop=Tone(196,.5f);
@@ -98,7 +100,8 @@ namespace MeowKitchen
             tabletView=KitchenUi.Install(this,transform);
             if(formalWorld) InitializeFormalWorld();
             // 正式模式的缺件 gate 优先于一切旧 smoke 开关；旧模式分支保持原样。
-            if(!formalWorld && m2Smoke) { automated=true; started=true; StartCoroutine(RunM2Smoke()); }
+            if(!formalWorld && Array.IndexOf(Environment.GetCommandLineArgs(),"-art-interaction-check")>=0) { automated=true; started=true; StartCoroutine(RunArtInteractionCheck()); }
+            else if(!formalWorld && m2Smoke) { automated=true; started=true; StartCoroutine(RunM2Smoke()); }
             else if(!formalWorld && automated) { started=true; StartCoroutine(RunSmoke()); }
             else RefreshCursor();
         }
@@ -125,7 +128,7 @@ namespace MeowKitchen
             if(Paused) { if(highlight) highlight.gameObject.SetActive(false); SetModelHighlight(null); return; }
             bool pointer=Input.GetMouseButton(1);
             RefreshCursor();
-            if(!pointer && Cursor.lockState==CursorLockMode.Locked) { yaw+=Input.GetAxis("Mouse X")*2.1f; pitch=Mathf.Clamp(pitch-Input.GetAxis("Mouse Y")*1.6f,8,58); }
+            if(!pointer && Cursor.lockState==CursorLockMode.Locked) { yaw+=Input.GetAxis("Mouse X")*2.1f; pitch=ClampCameraPitch(pitch-Input.GetAxis("Mouse Y")*1.6f); }
             float dt=Time.deltaTime;
             FindFocus();
             bool f=Input.GetKey(KeyCode.F), down=Input.GetKeyDown(KeyCode.F);
@@ -133,64 +136,78 @@ namespace MeowKitchen
             if(!f) blockHeldKey=false;
             bool working=false;
             if(!pointer && !model.Pouring) {
-                if(down && !blockHeldKey) {
-                    if(focus!=null || sheetFocus!=null || floorFocus!=null || model.held!=null) TriggerCatAction();
-                    // M2-W1：水槽走独立的短按入口。StartWash 自己判断手里有没有东西、
-                    // 是否正在洗，所以这里只需要把这一次按键消费掉。
-                    if(sheetFocus!=null) {
-                        tablet.OpenApp(TabletApp.Supply);
-                        RefreshCursor();
-                        blockHeldKey=true;
-                    } else if(focus!=null && focus.spot==Spot.DishSink) {
-                        if(model.StartWash()) Sound(clickClip);
-                        blockHeldKey=true;
-                    } else if(focus!=null) {
-                        if(!model.CanHold(focus.spot)) { if(model.Press(focus.spot)) Sound(clickClip); blockHeldKey=true; }
-                    } else if(floorFocus!=null) {
-                        if(!model.CanWorkPlate(floorFocus.item)) {
-                            if(model.held==null) PickFloor();
-                            else if(model.PutInPlate(floorFocus.item)) Sound(clickClip);
-                            else model.message="先空出手，或把饼放进方盘；散饼不能直接加料。";
-                            blockHeldKey=true;
-                        }
-                    } else if(model.held!=null) { DropToFloor(); blockHeldKey=true; }
-                }
-                if(f && !blockHeldKey && focus!=null && model.CanHold(focus.spot)) {
-                    string before=model.held!=null?model.held.Name:""; bool can=model.CanHold(focus.spot);
-                    model.Work(focus.spot,dt); working=can;
-                    if(!model.CanHold(focus.spot) || (model.held!=null && before!=model.held.Name)) { blockHeldKey=true; Sound(finishClip); }
-                }
-                if(f && !blockHeldKey && floorFocus!=null && model.CanWorkPlate(floorFocus.item)) {
-                    model.WorkPlate(floorFocus.item,dt); working=true;
-                    if(!model.CanWorkPlate(floorFocus.item)) { blockHeldKey=true; Sound(finishClip); }
-                }
-                if(!startInputHold && Input.GetKeyDown(KeyCode.E)) {
-                    bool folded=focus!=null ? model.Fold(focus.spot) : model.FoldPlate(floorFocus!=null ? floorFocus.item : model.held);
-                    if(folded) { Sound(clickClip); TriggerCatAction(); }
-                }
+                working=ApplyInteraction(f,down,!startInputHold && Input.GetKeyDown(KeyCode.E),dt);
                 if(!working) MovePlayer(dt);
                 else SetCatMotion("Idle");
             }
             if(pointer || model.Pouring) SetCatMotion("Idle");
             model.Tick(PauseGate.BusinessDelta(dt,Paused),false);
-            int panStage=model.pan==null?0:Math.Min(4,(int)(model.bakeTime/settings.bakingStageSeconds));
-            if(panStage>=2 && panStage!=lastPanStage) Sound(panStage>=3?warningClip:finishClip);
-            lastPanStage=panStage;
+            for (int i=0; i<KitchenModel.BakingSpots.Length; i++) {
+                int phase=model.PanPhase(KitchenModel.BakingSpots[i]);
+                if(phase>=2 && phase!=lastPanStage[i]) Sound(phase>=3?warningClip:finishClip);
+                lastPanStage[i]=phase;
+            }
             RefreshVisuals();
+        }
+        bool ApplyInteraction(bool f, bool down, bool foldDown, float dt)
+        {
+            bool working=false;
+            if(down && !blockHeldKey) {
+                if(focus!=null || sheetFocus!=null || floorFocus!=null || model.held!=null) TriggerCatAction();
+                // M2-W1：水槽走独立的短按入口。StartWash 自己判断手里有没有东西、
+                // 是否正在洗，所以这里只需要把这一次按键消费掉。
+                if(sheetFocus!=null) {
+                    tablet.OpenApp(TabletApp.Supply);
+                    RefreshCursor();
+                    blockHeldKey=true;
+                } else if(focus!=null && focus.spot==Spot.DishSink) {
+                    if(model.StartWash()) Sound(clickClip);
+                    blockHeldKey=true;
+                } else if(focus!=null) {
+                    if(!model.CanHold(focus.spot)) { if(model.Press(focus.spot)) Sound(clickClip); blockHeldKey=true; }
+                } else if(floorFocus!=null) {
+                    if(!model.CanWorkPlate(floorFocus.item)) {
+                        if(model.held==null) PickFloor();
+                        else if(model.PutInPlate(floorFocus.item)) Sound(clickClip);
+                        else model.message="先空出手，或把饼放进圆盘；散饼不能直接加料。";
+                        blockHeldKey=true;
+                    }
+                } else if(model.held!=null) { DropToFloor(); blockHeldKey=true; }
+            }
+            if(f && !blockHeldKey && focus!=null && model.CanHold(focus.spot)) {
+                string before=model.held!=null?model.held.Name:""; bool can=model.CanHold(focus.spot);
+                model.Work(focus.spot,dt); working=can;
+                if(!model.CanHold(focus.spot) || (model.held!=null && before!=model.held.Name)) { blockHeldKey=true; Sound(finishClip); }
+            }
+            if(f && !blockHeldKey && floorFocus!=null && model.CanWorkPlate(floorFocus.item)) {
+                model.WorkPlate(floorFocus.item,dt); working=true;
+                if(!model.CanWorkPlate(floorFocus.item)) { blockHeldKey=true; Sound(finishClip); }
+            }
+            if(foldDown) {
+                bool folded=focus!=null ? model.Fold(focus.spot) : model.FoldPlate(floorFocus!=null ? floorFocus.item : model.held);
+                if(folded) { Sound(clickClip); TriggerCatAction(); }
+            }
+            return working;
         }
         void LateUpdate() { if(world!=null && world.cat!=null && world.cameraView!=null && !automated) MoveCamera(false); }
         void MovePlayer(float dt)
         {
-            if(controller==null || world==null || world.cat==null) return;
             Vector3 input=new Vector3(Input.GetAxisRaw("Horizontal"),0,Input.GetAxisRaw("Vertical")); input=Vector3.ClampMagnitude(input,1);
-            Vector3 move=Quaternion.Euler(0,yaw,0)*input;
             bool running=Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift);
             bool slow=Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl);
+            DrivePlayer(input, running, slow, dt);
+        }
+        void DrivePlayer(Vector3 input, bool running, bool slow, float dt)
+        {
+            if(controller==null || world==null || world.cat==null) return;
+            Vector3 move=Quaternion.Euler(0,yaw,0)*input;
             float speed=running ? 4.5f : slow ? 1.7f : 3.1f;
             SetCatMotion(move.sqrMagnitude<.01f ? "Idle" : running ? "Run" : slow ? "SlowWalk" : "Walk");
             if(move.sqrMagnitude>.01f) world.cat.rotation=Quaternion.Slerp(world.cat.rotation,Quaternion.LookRotation(move),12*dt);
             verticalSpeed=controller.isGrounded?-2:verticalSpeed-20*dt;
-            controller.Move((move*speed+Vector3.up*verticalSpeed)*dt);
+            Vector3 horizontal=move*(speed*dt);
+            if(world.usingKitchenArt && !world.TryArtFloor(world.cat.position+horizontal,out _)) horizontal=Vector3.zero;
+            controller.Move(horizontal+Vector3.up*(verticalSpeed*dt));
         }
         void SetCatMotion(string state)
         {
@@ -219,6 +236,13 @@ namespace MeowKitchen
             world.cameraView.transform.position=immediate?desired:Vector3.Lerp(world.cameraView.transform.position,desired,16*Time.unscaledDeltaTime);
             world.cameraView.transform.rotation=rotation;
         }
+        float ClampCameraPitch(float value) => Mathf.Clamp(value, 8f, world.usingKitchenArt ? 74f : 58f);
+        bool ClearInteractionLine(Vector3 target)
+        {
+            Vector3 eye=world.cat.position+Vector3.up*1.05f;
+            Vector3 delta=target-eye;
+            return !Physics.Raycast(eye,delta.normalized,Mathf.Max(0,delta.magnitude-.025f),~(1<<2),QueryTriggerInteraction.Ignore);
+        }
         void FindFocus()
         {
             focus=null; floorFocus=null; sheetFocus=null;
@@ -226,11 +250,11 @@ namespace MeowKitchen
             Ray ray=world.cameraView.ViewportPointToRay(new Vector3(.5f,.5f));
             if(Physics.Raycast(ray,out RaycastHit hit,9,~(1<<2),QueryTriggerInteraction.Collide)) {
                 StationTarget candidate=hit.collider.GetComponentInParent<StationTarget>();
-                if(candidate && FlatDistance(candidate.position,world.cat.position)<2.6f) focus=candidate;
+                if(candidate && FlatDistance(candidate.position,world.cat.position)<2.6f && (!candidate.binding || ClearInteractionLine(candidate.AimPosition))) focus=candidate;
                 FloorTarget floor=hit.collider.GetComponentInParent<FloorTarget>();
                 if(floor && FlatDistance(floor.transform.position,world.cat.position)<2.3f) floorFocus=floor;
                 SceneOrderSheetBinding sheet=hit.collider.GetComponentInParent<SceneOrderSheetBinding>();
-                if(sheet && FlatDistance(sheet.transform.position,world.cat.position)<2.6f) sheetFocus=sheet;
+                if(sheet && FlatDistance(hit.point,world.cat.position)<2.6f && ClearInteractionLine(hit.point)) sheetFocus=sheet;
             }
             SetModelHighlight(focus ? focus.sceneBinding : null);
             bool useModelHighlight=selectedModelRenderers.Count>0;
@@ -248,7 +272,11 @@ namespace MeowKitchen
                     else size.x=customOutline ? .08f : .035f;
                     edge.localScale=size;
                 }
-                if(binding && binding.overrideHighlight) {
+                if(focus.binding) {
+                    highlight.position=focus.Placement();
+                    highlight.rotation=focus.transform.rotation;
+                    highlight.localScale=new Vector3(focus.binding.outlineSize.x/1.8f,1f,focus.binding.outlineSize.y/1.16f);
+                } else if(binding && binding.overrideHighlight) {
                     highlight.position=binding.transform.TransformPoint(binding.highlightCenter);
                     highlight.rotation=binding.transform.rotation;
                     highlight.localScale=new Vector3(binding.highlightSize.x/1.8f,1f,binding.highlightSize.y/1.16f);
@@ -268,22 +296,32 @@ namespace MeowKitchen
             selectedModelRenderers.Clear();
             modelBaseMaterials.Clear();
             activeModelBinding=binding;
-            if(!binding || binding.highlightModels==null || world.kitchenArtRoot==null) return;
+            if(!binding || world.kitchenArtRoot==null) return;
+            if ((binding.spot == Spot.BowlShelf || binding.spot == Spot.PlateShelf) &&
+                world.placedVisuals.TryGetValue(binding.spot, out var placed))
+            {
+                HighlightRenderers(placed.transform, binding.highlightColor);
+                return;
+            }
+            if(binding.highlightModels==null) return;
             foreach(string modelName in binding.highlightModels)
             {
-                Transform model=world.kitchenArtRoot.Find(modelName);
-                if(!model) { Debug.LogWarning("Highlight model missing: "+modelName); continue; }
-                foreach(Renderer renderer in model.GetComponentsInChildren<Renderer>(true))
-                {
-                    if(!renderer.enabled || modelBaseMaterials.ContainsKey(renderer)) continue;
-                    Material[] originals=renderer.sharedMaterials;
-                    var glowing=new Material[originals.Length];
-                    for(int i=0;i<originals.Length;i++)
-                        glowing[i]=HighlightMaterial(originals[i],binding.highlightColor);
-                    modelBaseMaterials.Add(renderer,originals);
-                    renderer.sharedMaterials=glowing;
-                    selectedModelRenderers.Add(renderer);
-                }
+                Transform source = world.kitchenArtRoot.Find(modelName);
+                if(source) HighlightRenderers(source, binding.highlightColor);
+            }
+        }
+        void HighlightRenderers(Transform source, Color tint)
+        {
+            foreach(Renderer renderer in source.GetComponentsInChildren<Renderer>(true))
+            {
+                if(!renderer.enabled || modelBaseMaterials.ContainsKey(renderer)) continue;
+                Material[] originals=renderer.sharedMaterials;
+                var glowing=new Material[originals.Length];
+                for(int i=0;i<originals.Length;i++)
+                    glowing[i]=HighlightMaterial(originals[i],tint);
+                modelBaseMaterials.Add(renderer,originals);
+                renderer.sharedMaterials=glowing;
+                selectedModelRenderers.Add(renderer);
             }
         }
         Material HighlightMaterial(Material original,Color tint)
@@ -305,7 +343,9 @@ namespace MeowKitchen
         public void DropToFloor()
         {
             if(formalWorld) { DropToFloorFormal(); return; }
-            Vector3 p=world.cat.position+world.cat.forward*.85f; p.y=.03f;
+            Vector3 p=world.cat.position+world.cat.forward*.85f;
+            if (!world.TryArtFloor(p,out Vector3 ground)) { model.message="脚前没有可放置的地面。"; return; }
+            p=ground+Vector3.up*.025f;
             if(Physics.CheckSphere(p+Vector3.up*.4f,.28f,~(1<<2),QueryTriggerInteraction.Ignore)) { model.message="脚前没有安全空位，请换一处放下。"; return; }
             foreach(var other in floorItems) if(FlatDistance(other.transform.position,p)<.65f) { model.message="这里已有物件，换个空位。"; return; }
             GameObject visual=world.ItemVisual(model.held,null,p); var floor=visual.AddComponent<FloorTarget>(); floor.item=model.held;
@@ -320,44 +360,37 @@ namespace MeowKitchen
         public void RefreshVisuals(bool force=false)
         {
             if(formalWorld) { RefreshFormalVisuals(force); return; }
-            string key=ItemKey(model.held)+"|"+model.PanStage+"|"+model.moneyOnTable+"|order:"+model.book.index+":"+model.served+":"+model.settled;
+            string key=ItemKey(model.held)+"|"+model.moneyOnTable+"|order:"+model.book.index+":"+model.served+":"+model.settled;
             // M2-W1：洗碗演出也要进缓存键，否则烟雾在 2 秒里只画第一帧、散不去。
+            foreach (Spot spot in KitchenModel.BakingSpots) key+="|pan:"+model.PanPhase(spot);
+            key+="|box:"+model.commerce.BoxWaiting;
             key+="|wash:"+(model.wash.Running?model.wash.Elapsed.ToString("0.00"):"-");
             foreach(var s in model.slots) key+="|"+s.Key+":"+ItemKey(s.Value);
             foreach(var f in floorItems) key+="|floor:"+ItemKey(f.item);
             if(!force && key==visualKey) return; visualKey=key;
             world.ShowOrder(model.book.Current);
+            var selection = focus ? focus.sceneBinding : null;
+            SetModelHighlight(null);
             Clear(world.viewRoot); Clear(world.heldAnchor); Clear(world.foodRoot); Clear(world.washRoot);
-            foreach(var pair in model.slots) if(pair.Value!=null) {
-                Vector3 stationPosition = world.stations[pair.Key].position;
-                // BowlShelf binding sits on the counter surface; the bowl visual is bottom-aligned.
-                Vector3 itemPosition = pair.Key==Spot.BowlShelf && world.usingKitchenArt
-                    ? stationPosition : stationPosition+Vector3.up*1.13f;
-                world.ItemVisual(pair.Value,world.viewRoot,itemPosition);
-            }
+            world.placedVisuals.Clear();
+            foreach(var pair in model.slots)
+                if(pair.Value!=null) world.placedVisuals[pair.Key]=world.ItemVisual(pair.Value,world.viewRoot,world.stations[pair.Key].Placement());
+            SetModelHighlight(selection);
             foreach(var f in floorItems) { Clear(f.transform); world.ItemVisual(f.item,f.transform,Vector3.zero); f.name=f.item.Name; }
             if(model.held!=null) { var obj=world.ItemVisual(model.held,world.heldAnchor,Vector3.zero); obj.transform.localScale=Vector3.one*.8f; }
-            if(model.pan!=null) {
-                Vector3 p=world.stations[Spot.Pan].position+Vector3.up*1.35f;
-                world.ItemVisual(model.pan,world.foodRoot,p);
-                if(model.IsFire) for(int i=0;i<7;i++) world.Shape("Fire placeholder",PrimitiveType.Sphere,p+new Vector3(Mathf.Sin(i*2)*.2f,.2f+i*.05f,Mathf.Cos(i*2)*.2f),new Vector3(.2f,.4f,.2f),i%2==0?new Color(1,.43f,.09f):new Color(1,.77f,.2f),world.foodRoot);
+            foreach (Spot spot in KitchenModel.BakingSpots) {
+                Item cake=model.CakeInPan(spot);
+                if(cake==null) continue;
+                var visual=world.ItemVisual(cake,world.foodRoot,world.stations[spot].Placement());
+                visual.transform.localScale=Vector3.one*.56f;
+                if(model.FireAt(spot)) world.StatusMarker("起火",visual.transform,Vector3.up*.42f);
             }
-            // M2-W1：洗碗的 2 秒烟雾。用一串逐渐升高的半透明球体表示，纯占位表现，
-            // 不给它碰撞体（Shape 默认 solid=false），所以永远不会挡住选中射线。
-            if(model.wash.Running) {
-                Vector3 sink=world.stations[Spot.DishSink].position+Vector3.up*1.2f;
-                int puffs=6;
-                for(int i=0;i<puffs;i++) {
-                    float rise=model.wash.Progress*(.55f+i*.06f);
-                    float sway=Mathf.Sin((model.wash.Elapsed*3.2f)+i*1.7f)*.06f;
-                    float fade=Mathf.Clamp01(model.wash.Progress*1.6f);
-                    world.Shape("Dish soap steam",PrimitiveType.Sphere,sink+new Vector3(sway,rise,.02f*i),
-                        Vector3.one*(.16f+fade*.12f),new Color(.92f,.95f,.96f,.55f),world.washRoot);
-                }
-            }
+            if (model.commerce.BoxWaiting)
+                world.DrawArtProp("deliiver_box1",world.viewRoot,.46f,world.stations[Spot.SupplyWindow].Placement(),Vector3.one);
+            if(model.wash.Running) world.StatusMarker("洗碗中",world.washRoot,world.stations[Spot.DishSink].Placement()+Vector3.up*.18f);
             if(model.moneyOnTable>0) {
-                Vector3 p=world.stations[Spot.Delivery].position+Vector3.up*1.18f;
-                for(int i=0;i<5;i++) world.Shape("Golden fish payment",PrimitiveType.Sphere,p+new Vector3((i%3-1)*.23f,(i/3)*.1f,0),new Vector3(.25f,.07f,.12f),new Color(.95f,.67f,.21f),world.viewRoot);
+                Vector3 p=world.stations[Spot.Delivery].Placement();
+                world.StatusMarker(model.moneyOnTable+" 小鱼干",world.viewRoot,p+Vector3.up*.18f);
             }
         }
         static string ItemKey(Item item)
@@ -379,9 +412,9 @@ namespace MeowKitchen
         {
             model.Reset(); foreach(var f in floorItems) if(f) Destroy(f.gameObject); floorItems.Clear();
             if(controller!=null) controller.enabled=false;
-            if(world!=null && world.cat!=null) { world.cat.position=KitchenWorld.StartPosition; world.cat.rotation=Quaternion.identity; }
+            if(world!=null && world.cat!=null) { world.cat.SetPositionAndRotation(world.SpawnPosition,world.SpawnRotation); }
             if(controller!=null) controller.enabled=true;
-            yaw=0; pitch=30; verticalSpeed=0; lastPanStage=0; started=true; menuOpen=confirmRestart=false; tablet.Close(); blockHeldKey=true;
+            yaw=world.SpawnRotation.eulerAngles.y; pitch=30; verticalSpeed=0; Array.Clear(lastPanStage,0,lastPanStage.Length); started=true; menuOpen=confirmRestart=false; tablet.Close(); blockHeldKey=true;
             // M2-U2：重开不清设置，但购物车属于本轮（未下单的数量必须一起清掉）。
             cart.Reset();
             RefreshVisuals(true); MoveCamera(true); RefreshCursor();
@@ -456,3 +489,5 @@ namespace MeowKitchen
         }
     }
 }
+
+
