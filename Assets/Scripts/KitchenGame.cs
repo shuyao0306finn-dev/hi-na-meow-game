@@ -143,6 +143,7 @@ namespace MeowKitchen
             }
             if (model.Pouring) SetCatMotion("TurnPan");
             else if (pointer) SetCatMotion("Idle");
+            RecordBusinessVisualWork(working);
             model.Tick(PauseGate.BusinessDelta(dt,Paused),false);
             for (int i=0; i<KitchenModel.BakingSpots.Length; i++) {
                 int phase=model.PanPhase(KitchenModel.BakingSpots[i]);
@@ -220,6 +221,7 @@ namespace MeowKitchen
         }
         void LateUpdate()
         {
+            RefreshBusinessVisualReceivers();
             if (world == null || world.cat == null || world.cameraView == null || automated) return;
             if (!formalWorld) world.UpdateHeldAnchorPose();
             MoveCamera(false);
