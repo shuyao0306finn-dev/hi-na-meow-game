@@ -1,0 +1,6 @@
+start.png
+size:464,141
+filter:Linear,Linear
+go
+bounds:2,2,460,137
+offsets:0,0,460,138
