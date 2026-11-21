@@ -179,11 +179,11 @@ public static class M3HandoffChecks
             M3BusinessVisualState state = M3BusinessVisualState.Sample(model, false, false, null, false);
             Check("VIS-STAGE-" + i, state.Baking && state.PanStage == stages[i] && state.OnFire == (i == 7), "bakeTime=" + times[i] + " stage=" + state.PanStage);
         }
-        model.pan = null; model.bakeTime = 0; model.held = new Item(Kind.Bowl);
-        model.Work(Spot.Flour, 0.5f);
+        model.pan = null; model.bakeTime = 0; model.held = new Item(Kind.FlourBowl);
+        model.Work(Spot.Water, 0.5f);
         float progress = model.held.progress;
-        var work = M3BusinessVisualState.Sample(model, false, false, Spot.Flour, true);
-        var pausedWork = M3BusinessVisualState.Sample(model, true, false, Spot.Flour, true);
+        var work = M3BusinessVisualState.Sample(model, false, false, Spot.Water, true);
+        var pausedWork = M3BusinessVisualState.Sample(model, true, false, Spot.Water, true);
         Check("VIS-WORK", work.Working && Mathf.Abs(work.WorkProgress - 0.25f) < 0.001f, "Configured two-second progress=" + work.WorkProgress);
         Check("VIS-READONLY", model.held.progress == progress && model.balance == balance && model.flourStock == flour && pausedWork.Paused, "Sampling paused facts leaves rules untouched");
         model.held = null; model.StartWash(); model.Tick(0.5f, false);

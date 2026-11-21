@@ -908,14 +908,15 @@ namespace MeowKitchen
             // 加工：进度只能吃营业 dt
             m = M2Fixture.Legacy();
             m.Press(Spot.BowlShelf);
-            m.Work(Spot.Flour, 1f);
+            m.Press(Spot.Flour);
+            m.Work(Spot.Water, 1f);
             float progressBefore = m.held.progress;
-            m.Work(Spot.Flour, PauseGate.BusinessDelta(60f, true));
+            m.Work(Spot.Water, PauseGate.BusinessDelta(60f, true));
             Case("V4", "C-work-frozen", "加工时钟：1 秒后暂停 60 秒", progressBefore.ToString("0.###"),
                 m.held.progress.ToString("0.###"));
-            m.Work(Spot.Flour, PauseGate.BusinessDelta(0.99f, false));
-            m.Work(Spot.Flour, PauseGate.BusinessDelta(0.01f, false));
-            Case("V4", "C-work-resume", "恢复后 1 秒内完成且只扣一次面粉", "FlourBowl|7",
+            m.Work(Spot.Water, PauseGate.BusinessDelta(0.99f, false));
+            m.Work(Spot.Water, PauseGate.BusinessDelta(0.01f, false));
+            Case("V4", "C-work-resume", "恢复后 1 秒完成接水且不另扣面粉", "WetBowl|7",
                 m.held.kind + "|" + m.flourStock);
 
             // 洗碗：W1 落地后补齐第四条时钟，进度只能吃营业 dt

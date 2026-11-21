@@ -56,8 +56,8 @@ namespace MeowKitchen
             try
             {
                 KitchenChecks.Require(controller != null, "controller exists");
-                KitchenChecks.Require(world.stations.Count == (int)Spot.DishSink + 1,
-                    "station count: " + world.stations.Count + " != " + ((int)Spot.DishSink + 1));
+                KitchenChecks.Require(world.stations.Count == 25,
+                    "station count: " + world.stations.Count + " != " + 25);
                 KitchenChecks.Require(settings.processingSeconds == 2f && settings.bakingStageSeconds == 8f,
                     "processing 2s / baking 8s unchanged");
             }
@@ -205,7 +205,7 @@ namespace MeowKitchen
                 FinishM2Smoke(false, m2UiCaptureMessage);
                 yield break;
             }
-            FinishM2Smoke(true, "m2 smoke: 23 stations, 16 groups, 72-case ledger, economy in player; "
+            FinishM2Smoke(true, "m2 smoke: " + world.stations.Count + " stations, 16 groups, 72-case ledger, economy in player; "
                 + m2UiCaptureMessage);
         }
 
@@ -220,9 +220,9 @@ namespace MeowKitchen
                 StationTarget station;
                 if (!world.stations.TryGetValue(stop, out station) || station == null)
                     return routeName + " missing station: " + stop;
-                Vector3 approach = station.position - station.transform.forward * 1.8f;
+                Vector3 approach = station.ApproachPosition;
                 Teleport(approach);
-                AimAt(station.position + Vector3.up * 1.25f);
+                AimAt(station.AimPosition);
                 Physics.SyncTransforms();
                 FindFocus();
                 string hit = focus != null ? focus.spot.ToString() : "none";
@@ -234,11 +234,11 @@ namespace MeowKitchen
                 if (dist > worst) { worst = dist; worstStation = stop.ToString(); }
                 if (!ok)
                 {
-                    Teleport(KitchenWorld.StartPosition);
+                    Teleport(world.SpawnPosition);
                     return routeName + " camera cannot select " + stop + "（实际命中 " + hit + "）";
                 }
             }
-            Teleport(KitchenWorld.StartPosition);
+            Teleport(world.SpawnPosition);
             File.AppendAllText(Path.Combine(dir, "camera-route-summary.txt"),
                 routeName + ": " + route.Length + " stations, worst approach distance " +
                 worst.ToString("0.000") + "m at " + worstStation + "\n");
@@ -279,3 +279,6 @@ namespace MeowKitchen
         }
     }
 }
+
+
+

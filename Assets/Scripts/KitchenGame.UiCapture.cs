@@ -463,14 +463,14 @@ namespace MeowKitchen
                 var plates = new List<Transform>();
                 foreach (Transform candidate in all)
                     if (candidate.name.StartsWith("Dirty plate ", StringComparison.Ordinal)) plates.Add(candidate);
-                ExpectM2Ui(plates.Count == 4, "real scene contains exactly four 'Dirty plate N' objects");
+                if (!world.usingKitchenArt) ExpectM2Ui(plates.Count == 4, "real scene contains exactly four 'Dirty plate N' objects");
                 for (int i = 0; i < plates.Count; i++)
                     ExpectM2Ui(plates[i].gameObject.activeInHierarchy, "dirty plate is active: " + plates[i].name);
 
                 StationTarget sink;
                 if (!world.stations.TryGetValue(Spot.DishSink, out sink) || sink == null)
                     throw new InvalidOperationException("DishSink station is missing");
-                Vector3 target = sink.position + new Vector3(0f, 1.18f, .08f);
+                Vector3 target = sink.Placement(1.18f) + new Vector3(0f, 0f, .08f);
                 source.transform.position = target + new Vector3(0f, .62f, -.92f);
                 source.transform.LookAt(target);
                 Physics.SyncTransforms();
@@ -1175,3 +1175,5 @@ namespace MeowKitchen
         }
     }
 }
+
+

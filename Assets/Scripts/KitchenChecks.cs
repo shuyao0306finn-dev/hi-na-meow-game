@@ -8,7 +8,7 @@ namespace MeowKitchen
         public static void Require(bool condition,string message) { if(!condition) throw new Exception("Prototype check failed: "+message); }
         public static void Batter(KitchenModel m)
         {
-            m.Press(Spot.BowlShelf); m.Work(Spot.Flour,m.config.processingSeconds); m.Work(Spot.Water,m.config.processingSeconds); m.Press(Spot.Mixing);
+            m.Press(Spot.BowlShelf); m.Press(Spot.Flour); m.Work(Spot.Water,m.config.processingSeconds); m.Press(Spot.Mixing);
             m.Press(Spot.ToolShelf); m.Work(Spot.Mixing,m.config.processingSeconds); m.Press(Spot.ToolShelf); m.Press(Spot.Mixing);
         }
         public static void Potato(KitchenModel m)
@@ -42,6 +42,7 @@ namespace MeowKitchen
             if (Ingredients.ShelfOf(id,out shelf)) Require(m.Press(shelf),"take raw material: "+def.name);
             // 淡奶油没有货架（采购与冷藏归 M2）：试作期直接注入生料，只验加工与成品形态。
             else m.held=new Item(def.rawKind);
+            if (m.held.kind == def.readyKind) return m.held;
             for(int i=0;i<def.prepPath.Length;i++)
             {
                 Spot step=def.prepPath[i];
@@ -122,11 +123,17 @@ namespace MeowKitchen
         public static string[] Run()
         {
             var passed=new List<string>();
-            var m=new KitchenModel(); m.Press(Spot.BowlShelf); m.Work(Spot.Flour,1.99f);
-            Require(m.held.kind==Kind.Bowl && m.flourStock==8,"processing must not finish before two seconds");
+            var m=new KitchenModel();
+            Require(!m.Press(Spot.Flour) && m.flourStock==8,"flour requires an empty bowl");
+            m.Press(Spot.BowlShelf);
+            Require(!m.CanHold(Spot.Flour) && m.Press(Spot.Flour) && m.held.kind==Kind.FlourBowl && m.flourStock==7,"one tap fills the bowl with flour");
+            Require(!m.Press(Spot.Flour) && m.flourStock==7,"a filled bowl cannot consume more flour");
+            m.Work(Spot.Water,1.99f);
+            Require(m.held.kind==Kind.FlourBowl,"water processing must not finish before two seconds");
             m.Tick(60,true); Require(m.waitingTime==0,"pause must freeze business time");
-            m.Work(Spot.Flour,.01f); Require(m.held.kind==Kind.FlourBowl && m.flourStock==7,"two seconds completes processing once");
-            m.Work(Spot.Flour,m.config.processingSeconds); Require(m.flourStock==7,"finished processing cannot consume twice");
+            m.Work(Spot.Water,.01f); Require(m.held.kind==Kind.WetBowl && m.flourStock==7,"two seconds completes water processing");
+            m.held=new Item(Kind.Bowl); m.flourStock=0;
+            Require(!m.Press(Spot.Flour) && m.held.kind==Kind.Bowl && m.flourStock==0,"an empty flour bin preserves the bowl");
             passed.Add("锅外加工2秒、中断保留、原料只扣一次");
 
             m=new KitchenModel(); Batter(m); m.Press(Spot.Pan); Item cake=m.pan; m.Press(Spot.BowlShelf);
@@ -227,9 +234,9 @@ namespace MeowKitchen
             passed.Add("D-G01 单订单等价：5星、200→300、不重复入账");
 
             var slow=new PrototypeConfig(); slow.processingSeconds=5;
-            m=new KitchenModel(slow); m.Press(Spot.BowlShelf); m.Work(Spot.Flour,4.99f);
-            Require(m.held.kind==Kind.Bowl,"five-second config is not finished at 4.99s");
-            m.Work(Spot.Flour,.02f); Require(m.held.kind==Kind.FlourBowl && m.flourStock==7,"five-second config completes at 5s");
+            m=new KitchenModel(slow); m.Press(Spot.BowlShelf); m.Press(Spot.Flour); m.Work(Spot.Water,4.99f);
+            Require(m.held.kind==Kind.FlourBowl,"five-second config is not finished at 4.99s");
+            m.Work(Spot.Water,.02f); Require(m.held.kind==Kind.WetBowl && m.flourStock==7,"five-second config completes at 5s");
             passed.Add("D-G02 秒数来自配置而非硬编码");
 
             m=new KitchenModel(); Potato(m); Batter(m); BakeAndPlate(m); Serve(m); m.Press(Spot.Delivery);
