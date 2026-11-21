@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Text.RegularExpressions;
 using MeowKitchen;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -17,42 +18,14 @@ public static class KitchenArtBuilder
     public static void Build()
     {
         var scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
-        GameObject sourceCat = Array.Find(scene.GetRootGameObjects(), x => x.name == "饼干骨骼新");
-        if (!sourceCat) throw new InvalidOperationException("Missing cat in " + ScenePath);
         Directory.CreateDirectory("Assets/Resources/Art");
         Directory.CreateDirectory("Assets/Resources/Cat");
-        BuildCat(sourceCat);
         BuildKitchen(scene.GetRootGameObjects());
+        CatAnimationBinder.Build();
         KitchenInteractionAuthoring.Bind();
         BuildFirstOrder();
-        CatAnimationBinder.Build();
         AssetDatabase.SaveAssets();
         Debug.Log("KITCHEN_ART_DONE kitchen=" + KitchenPath + " cat=" + CatPath);
-    }
-
-    static void BuildCat(GameObject source)
-    {
-        var root = new GameObject("SceneCat");
-        try
-        {
-            GameObject cat = UnityEngine.Object.Instantiate(source, root.transform);
-            cat.name = "Cat model and cloth colliders";
-            cat.transform.localPosition = Vector3.zero;
-            // The scene model faces +X; gameplay movement and hand anchor use +Z.
-            cat.transform.localRotation = Quaternion.Euler(0f, -90f, 0f) * source.transform.rotation;
-            cat.transform.localScale = source.transform.localScale;
-            foreach (Cloth c in cat.GetComponentsInChildren<Cloth>(true)) UnityEngine.Object.DestroyImmediate(c);
-            foreach (Camera c in cat.GetComponentsInChildren<Camera>(true)) UnityEngine.Object.DestroyImmediate(c.gameObject);
-            foreach (Light l in cat.GetComponentsInChildren<Light>(true)) UnityEngine.Object.DestroyImmediate(l.gameObject);
-            Bounds before = RenderBounds(root);
-            float scale = 1.8f / before.size.y;
-            cat.transform.localScale *= scale;
-            Bounds after = RenderBounds(root);
-            cat.transform.localPosition = new Vector3(-after.center.x, -after.min.y, -after.center.z);
-            if (!PrefabUtility.SaveAsPrefabAsset(root, CatPath)) throw new InvalidOperationException("Could not save " + CatPath);
-            Debug.Log("KITCHEN_CAT_BOUNDS height=" + RenderBounds(root).size.y + " spheres=" + root.GetComponentsInChildren<SphereCollider>(true).Length);
-        }
-        finally { UnityEngine.Object.DestroyImmediate(root); }
     }
 
     static void BuildKitchen(GameObject[] roots)
@@ -74,6 +47,7 @@ public static class KitchenArtBuilder
                 // kitchen. Only the distant staging pieces above are excluded.
                 GameObject copy = UnityEngine.Object.Instantiate(source, root.transform, true);
                 copy.name = source.name;
+                ResizeDisplayPlate(copy.transform);
                 foreach (Collider collider in copy.GetComponentsInChildren<Collider>(true)) UnityEngine.Object.DestroyImmediate(collider);
                 foreach (Camera camera in copy.GetComponentsInChildren<Camera>(true)) UnityEngine.Object.DestroyImmediate(camera.gameObject);
                 clothCount += copy.GetComponentsInChildren<Cloth>(true).Length;
@@ -85,6 +59,12 @@ public static class KitchenArtBuilder
             Debug.Log("KITCHEN_SCENE_BOUNDS roots=" + count + " cloth=" + clothCount + " bounds=" + RenderBounds(root));
         }
         finally { UnityEngine.Object.DestroyImmediate(root); }
+    }
+
+    static void ResizeDisplayPlate(Transform plate)
+    {
+        if (!Regex.IsMatch(plate.name, @"^plate(?: \(\d+\))?$")) return;
+        plate.localScale = Vector3.Scale(plate.localScale, new Vector3(1.30f, 1f, 1.30f));
     }
 
     static void BuildFirstOrder()

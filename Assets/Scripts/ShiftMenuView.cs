@@ -140,7 +140,7 @@ namespace MeowKitchen
                 : current.customer + "想要" + UiText.OrderRequest(current) + "。";
             SetText(introRequest, request + "\n先熟悉厨房，照着左上角提示慢慢做。");
             SetText(introControls, "WASD 走动，鼠标看四周。\n对准物件按 F 拿放；加工要按住 F，松开可以接着做。");
-            SetText(introRecipe, "出锅先拿在手上，装进圆盘后才能加料、对折。\n锅外加工 "
+            SetText(introRecipe, "出锅先拿在手上，装进圆盘后才能加料、对折。\n按 F 取面粉；其他锅外加工 "
                 + game.settings.processingSeconds.ToString("0.#") + " 秒；烘饼计时保持原样。");
         }
 

@@ -4,131 +4,149 @@ using System.IO;
 using System.Linq;
 using UnityEditor;
 using UnityEngine;
+using Object = UnityEngine.Object;
 
-[InitializeOnLoad]
 public static class CatAnimationBinder
 {
-    const string PrefabPath = "Assets/Resources/Cat/SceneCat.prefab";
+    const string SourceDir = "Assets/Art/Biscuit/Optimized";
     const string OutputDir = "Assets/Resources/Cat/Animations";
+    const string ModelPath = "Assets/Resources/Cat/BiscuitCat.prefab";
+    const string SceneCatPath = "Assets/Resources/Cat/SceneCat.prefab";
     static readonly (string source, string state, bool loop)[] Clips = {
-        ("待机", "Idle", true),
-        ("慢慢走", "SlowWalk", true),
-        ("走路", "Walk", true),
-        ("跑起来", "Run", true),
-        ("拿小料放小料", "Use", false)
+        ("闲置待机", "Idle", true),
+        ("开始走", "WalkStart", false),
+        ("走", "Walk", true),
+        ("慢跑", "Run", true),
+        ("端东西跑步", "CarryRun", true),
+        ("转头拿取高度放下", "Use", false),
+        ("剁菜", "Chop", true),
+        ("加料", "AddFilling", false),
+        ("转锅", "TurnPan", true),
+        ("烹饪时转头", "CookingLook", true),
+        ("思考待机", "Think", false),
+        ("快乐跳舞", "Celebrate", false)
     };
-
-    static CatAnimationBinder()
-    {
-        EditorApplication.delayCall += BuildIfNeeded;
-    }
-
-    static void BuildIfNeeded()
-    {
-        if (EditorApplication.isCompiling || EditorApplication.isUpdating || EditorApplication.isPlaying)
-        {
-            EditorApplication.delayCall += BuildIfNeeded;
-            return;
-        }
-        var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(PrefabPath);
-        if (prefab == null) return;
-        Transform cat = prefab.transform.Find("Cat model and cloth colliders");
-        var slowClip = AssetDatabase.LoadAssetAtPath<AnimationClip>(OutputDir + "/SlowWalk.anim");
-        bool rootMotionRemains = slowClip == null || AnimationUtility.GetCurveBindings(slowClip)
-            .Any(b => b.path == "metarig");
-        if (cat != null && cat.GetComponent<Animation>() != null && !rootMotionRemains) return;
-        Build();
-    }
 
     [MenuItem("Meow Kitchen/Bind cat animations")]
     public static void Build()
     {
-        var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(PrefabPath);
-        if (prefab == null) throw new InvalidOperationException("Missing cat prefab: " + PrefabPath);
-        var sourceClips = new List<(string state, bool loop, AnimationClip source)>();
-        foreach (var entry in Clips)
-        {
-            string path = "Assets/export/动作行止-饼干/" + entry.source + ".fbx";
-            AnimationClip clip = AssetDatabase.LoadAllAssetsAtPath(path).OfType<AnimationClip>()
-                .Where(c => !c.name.StartsWith("__preview__") && AnimationUtility.GetCurveBindings(c).Length > 0)
-                .OrderByDescending(c => AnimationUtility.GetCurveBindings(c).Length).FirstOrDefault();
-            if (clip == null) throw new InvalidOperationException("No animated clip in " + path);
-            sourceClips.Add((entry.state, entry.loop, clip));
-        }
-
-        GameObject instance = PrefabUtility.LoadPrefabContents(PrefabPath);
+        var source = AssetDatabase.LoadAssetAtPath<GameObject>(SourceDir + "/饼干骨.fbx");
+        if (!source) throw new InvalidOperationException("Missing the optimized Biscuit rig.");
+        var root = new GameObject("BiscuitCat");
         try
         {
-            Transform cat = instance.transform.Find("Cat model and cloth colliders");
-            if (cat == null) throw new InvalidOperationException("Cat rig root missing from prefab");
-            var mapped = new Dictionary<string, AnimationClip>();
-            Directory.CreateDirectory(OutputDir);
-            foreach (var entry in sourceClips)
-            {
-                string targetPath = OutputDir + "/" + entry.state + ".anim";
-                var clip = AssetDatabase.LoadAssetAtPath<AnimationClip>(targetPath);
-                if (clip != null)
-                {
-                    foreach (EditorCurveBinding oldBinding in AnimationUtility.GetCurveBindings(clip))
-                        AnimationUtility.SetEditorCurve(clip, oldBinding, null);
-                    clip.legacy = true;
-                    clip.wrapMode = entry.loop ? WrapMode.Loop : WrapMode.Once;
-                }
-                else
-                {
-                    clip = new AnimationClip { name = entry.state, legacy = true,
-                        frameRate = entry.source.frameRate,
-                        wrapMode = entry.loop ? WrapMode.Loop : WrapMode.Once };
-                }
-                {
-                    int matched = 0, unmatched = 0;
-                    var missingPaths = new List<string>();
-                    foreach (EditorCurveBinding binding in AnimationUtility.GetCurveBindings(entry.source))
-                    {
-                        // Keep the gameplay model root fixed; only animate the imported rig below it.
-                        if (string.IsNullOrEmpty(binding.path)) continue;
-                        string path = binding.path;
-                        int rigIndex = path.IndexOf("metarig", StringComparison.Ordinal);
-                        if (rigIndex >= 0) path = path.Substring(rigIndex);
-                        if (path == "metarig") continue; // keep the imported model root in place
-                        if (cat.Find(path) == null)
-                        {
-                            // Unity can strip the FBX armature root from clip paths. Match the same named bone in the scene rig.
-                            string boneName = path.Substring(path.LastIndexOf('/') + 1);
-                            Transform bone = cat.GetComponentsInChildren<Transform>(true)
-                                .FirstOrDefault(t => t.name == boneName);
-                            if (bone != null) path = AnimationUtility.CalculateTransformPath(bone, cat);
-                        }
-                        if (cat.Find(path) == null) { unmatched++; if (missingPaths.Count < 6) missingPaths.Add(binding.path); continue; }
-                        AnimationCurve curve = AnimationUtility.GetEditorCurve(entry.source, binding);
-                        EditorCurveBinding targetBinding = binding;
-                        targetBinding.path = path;
-                        AnimationUtility.SetEditorCurve(clip, targetBinding, curve);
-                        matched++;
-                    }
-                    if (matched == 0 || unmatched > matched)
-                        throw new InvalidOperationException(entry.state + " rig mismatch: matched=" + matched + " unmatched=" + unmatched + " paths=" + string.Join("|", missingPaths));
-                    if (AssetDatabase.LoadAssetAtPath<AnimationClip>(targetPath) == null) AssetDatabase.CreateAsset(clip, targetPath);
-                    else EditorUtility.SetDirty(clip);
-                    Debug.Log("CAT_ANIM_BIND " + entry.state + " curves=" + matched + " skipped=" + unmatched);
-                }
-                mapped.Add(entry.state, clip);
-            }
-            Animation animation = cat.GetComponent<Animation>();
-            if (animation == null) animation = cat.gameObject.AddComponent<Animation>();
+            var rig = (GameObject)PrefabUtility.InstantiatePrefab(source, root.transform);
+            rig.name = "Biscuit rig";
+            var skin = rig.GetComponentInChildren<SkinnedMeshRenderer>();
+            if (!skin || !rig.transform.Find("metarig"))
+                throw new InvalidOperationException("The optimized model is missing its skinned rig.");
+            skin.updateWhenOffscreen = true;
+            // Keep the delivered texture assignments when Unity locates the linked images in this project.
+            foreach (var material in skin.sharedMaterials)
+                if (!material || !material.mainTexture)
+                    throw new InvalidOperationException("The Biscuit material is missing its linked texture: " + material?.name);
+
+            var motion = rig.AddComponent<Animation>();
+            motion.cullingType = AnimationCullingType.AlwaysAnimate;
             foreach (var entry in Clips)
             {
-                if (animation.GetClip(entry.state) != null) animation.RemoveClip(entry.state);
-                animation.AddClip(mapped[entry.state], entry.state);
+                AnimationClip clip = Bake(rig.transform, entry.source, entry.state, entry.loop);
+                motion.AddClip(clip, entry.state);
+                if (entry.state == "Idle") motion.clip = clip;
             }
-            animation.clip = mapped["Idle"];
-            animation.playAutomatically = true;
-            animation.cullingType = AnimationCullingType.AlwaysAnimate;
-            if (!PrefabUtility.SaveAsPrefabAsset(instance, PrefabPath))
-                throw new InvalidOperationException("Failed to save " + PrefabPath);
-            AssetDatabase.SaveAssets();
-            Debug.Log("CAT_ANIM_BIND_DONE prefab=" + PrefabPath);
+            motion.playAutomatically = true;
+            // Fit the standing animation, since the FBX bind pose is offset from the floor.
+            motion.clip.SampleAnimation(rig, 0f);
+            Bounds before = StandingBounds(skin);
+            float scale = 1.8f / before.size.y;
+            rig.transform.localScale *= scale;
+            rig.transform.localPosition -= new Vector3(before.center.x, before.min.y, before.center.z) * scale;
+            Debug.Log("BISCUIT_FIT " + StandingBounds(skin) + " scale=" + scale);
+            if (!PrefabUtility.SaveAsPrefabAsset(root, ModelPath))
+                throw new InvalidOperationException("Failed to save " + ModelPath);
         }
-        finally { PrefabUtility.UnloadPrefabContents(instance); }
+        finally { Object.DestroyImmediate(root); }
+
+        GameObject sceneCat = PrefabUtility.LoadPrefabContents(SceneCatPath);
+        try
+        {
+            Transform original = sceneCat.transform.Find("Cat model and cloth colliders");
+            if (original)
+            {
+                // Keep the existing apron/head cloth collision spheres at the same world transforms.
+                foreach (SphereCollider sphere in original.GetComponentsInChildren<SphereCollider>(true))
+                    sphere.transform.SetParent(sceneCat.transform, true);
+                Object.DestroyImmediate(original.gameObject);
+            }
+            Transform previous = sceneCat.transform.Find("BiscuitCat");
+            if (previous) Object.DestroyImmediate(previous.gameObject);
+            PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(ModelPath), sceneCat.transform);
+            if (!PrefabUtility.SaveAsPrefabAsset(sceneCat, SceneCatPath))
+                throw new InvalidOperationException("Failed to save " + SceneCatPath);
+        }
+        finally { PrefabUtility.UnloadPrefabContents(sceneCat); }
+        AssetDatabase.SaveAssets();
+    }
+
+    static AnimationClip Bake(Transform rig, string source, string state, bool loop)
+    {
+        string path = SourceDir + "/" + source + ".fbx";
+        AnimationClip original = AssetDatabase.LoadAllAssetsAtPath(path).OfType<AnimationClip>()
+            .Where(c => !c.name.StartsWith("__preview__") && c.length > .2f)
+            .OrderByDescending(c => c.length).FirstOrDefault();
+        if (!original) throw new InvalidOperationException("No usable motion in " + path);
+        var clip = new AnimationClip { name = state, legacy = true, frameRate = original.frameRate,
+            wrapMode = loop ? WrapMode.Loop : WrapMode.Once };
+        var bindings = AnimationUtility.GetCurveBindings(original);
+        foreach (EditorCurveBinding binding in bindings)
+        {
+            if (string.IsNullOrEmpty(binding.path)) continue;
+            if (!rig.Find(binding.path))
+                throw new InvalidOperationException(source + " has an unknown bone: " + binding.path);
+            var curve = AnimationUtility.GetEditorCurve(original, binding);
+            // The controller already translates the cat. Preserve the rig's vertical bob and rotation.
+            if (binding.path == "metarig" &&
+                (binding.propertyName == "m_LocalPosition.x" || binding.propertyName == "m_LocalPosition.z"))
+                curve = AnimationCurve.Constant(0f, original.length, 0f);
+            AnimationUtility.SetEditorCurve(clip, binding, curve);
+        }
+        if (bindings.Length == 0) throw new InvalidOperationException("No curves in " + path);
+        clip.EnsureQuaternionContinuity();
+        Directory.CreateDirectory(OutputDir);
+        string target = OutputDir + "/" + state + ".anim";
+        var existing = AssetDatabase.LoadAssetAtPath<AnimationClip>(target);
+        if (!existing) AssetDatabase.CreateAsset(clip, target);
+        else
+        {
+            EditorUtility.CopySerialized(clip, existing);
+            Object.DestroyImmediate(clip);
+            clip = existing;
+            EditorUtility.SetDirty(clip);
+        }
+        Debug.Log("BISCUIT_MOTION " + state + " " + original.length + "s " + bindings.Length + " curves");
+        return clip;
+    }
+
+    static Bounds StandingBounds(SkinnedMeshRenderer skin)
+    {
+        Mesh mesh = skin.sharedMesh;
+        Vector3[] points = mesh.vertices;
+        BoneWeight[] weights = mesh.boneWeights;
+        Matrix4x4[] bindPoses = mesh.bindposes;
+        Transform[] bones = skin.bones;
+        Matrix4x4[] world = bones.Select((bone, i) => bone.localToWorldMatrix * bindPoses[i]).ToArray();
+        if (points.Length == 0 || weights.Length != points.Length)
+            throw new InvalidOperationException("Biscuit has an empty skin.");
+        Bounds bounds = default;
+        for (int i = 0; i < points.Length; i++)
+        {
+            BoneWeight w = weights[i];
+            Vector3 point = world[w.boneIndex0].MultiplyPoint3x4(points[i]) * w.weight0 +
+                world[w.boneIndex1].MultiplyPoint3x4(points[i]) * w.weight1 +
+                world[w.boneIndex2].MultiplyPoint3x4(points[i]) * w.weight2 +
+                world[w.boneIndex3].MultiplyPoint3x4(points[i]) * w.weight3;
+            if (i == 0) bounds = new Bounds(point, Vector3.zero); else bounds.Encapsulate(point);
+        }
+        return bounds;
     }
 }

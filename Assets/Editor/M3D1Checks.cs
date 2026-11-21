@@ -1351,7 +1351,7 @@ public static class M3D1Checks
         sb.AppendLine("internal_check_failure=" + gate.InternalFailure);
         sb.AppendLine("manifest=" + gate.manifestStatus);
         sb.AppendLine("requirements_rows=" + M3AssetRequirements.All.Length);
-        sb.AppendLine("only_formal_cat=Assets/Resources/Cat/BiscuitCat.prefab (non-skeletal; not V1/V2 evidence)");
+        sb.AppendLine("biscuit_preview_cat=Assets/Resources/Cat/BiscuitCat.prefab (skeletal; not V1/V2 evidence)");
         sb.AppendLine("started_at=" + gate.startedAt);
         sb.AppendLine("unity=" + Application.unityVersion);
         sb.AppendLine("issue_count=" + gate.issues.Count);
@@ -1383,7 +1383,7 @@ public static class M3D1Checks
         sb.AppendLine("  \"v2\": \"NOT_EXECUTED\",");
         sb.AppendLine("  \"v4\": \"NOT_EXECUTED\",");
         sb.AppendLine("  \"caseCount\": " + gate.cases.Count + ",");
-        sb.AppendLine("  \"onlyFormalCat\": { \"path\": \"Assets/Resources/Cat/BiscuitCat.prefab\", \"skeletal\": false, \"formalEvidence\": false },");
+        sb.AppendLine("  \"onlyFormalCat\": { \"path\": \"Assets/Resources/Cat/BiscuitCat.prefab\", \"skeletal\": true, \"formalEvidence\": false },");
         sb.AppendLine("  \"cases\": [");
         for (int i = 0; i < gate.cases.Count; i++)
         {

@@ -22,7 +22,7 @@ namespace MeowKitchen
         public Vector3 ApproachPosition => binding ? binding.approach.position : formalBinding ? approachPosition : position - transform.forward * 1.8f;
         public Vector3 Placement(float fallbackHeight = 1.13f) => binding ? binding.placement.position : position + Vector3.up * fallbackHeight;
     }
-    public class FloorTarget : MonoBehaviour { public Item item; }
+    public class FloorTarget : MonoBehaviour { public Item item; public bool onCountertop; }
     public class FaceCamera : MonoBehaviour
     {
         void LateUpdate() {
@@ -48,6 +48,7 @@ namespace MeowKitchen
         public Transform washRoot;
         /// <summary>玩家猫用的新场景模型预制体。缺失时退回旧模型。</summary>
         public const string CatPrefabPath = "Cat/SceneCat";
+        const float PlayerCatScale = .83f;
         public GameObject catVisual;
         public TextMesh orderSignText;
         public Camera cameraView;
@@ -91,6 +92,7 @@ namespace MeowKitchen
             sun.color = new Color(1,.94f,.83f);
             sunLight = sun;
             BindIntegratedKitchen();
+            Countertops = new KitchenCountertops(kitchenArtRoot);
             cat = new GameObject("Player").transform;
             cat.SetPositionAndRotation(SpawnPosition, SpawnRotation);
             ReplacePlayerCatVisual(cat);
@@ -120,6 +122,11 @@ namespace MeowKitchen
             for (int i = 0; i < spheres.Length; i++) pairs[i] = new ClothSphereColliderPair(spheres[i]);
             foreach (Cloth cloth in kitchenArt.GetComponentsInChildren<Cloth>(true)) cloth.sphereColliders = pairs;
         }
+        public void UpdateHeldAnchorPose()
+        {
+            Transform hand = heldAnchor.parent;
+            heldAnchor.SetPositionAndRotation(hand.position + cat.forward * .14f + Vector3.up * .065f, cat.rotation);
+        }
         /// <summary>
         /// 把玩家猫换成新场景模型。根节点 cat 保持不变 —— 位置、朝向、CharacterController、
         /// layer=2 与 HandAnchor 都挂在它上面，换的只是它下面的可见几何。
@@ -134,7 +141,7 @@ namespace MeowKitchen
             catVisual.name = "Scene cat model";
             catVisual.transform.localPosition = Vector3.zero;
             catVisual.transform.localRotation = Quaternion.identity;
-            catVisual.transform.localScale = Vector3.one;
+            catVisual.transform.localScale = Vector3.one * PlayerCatScale;
             // 模型挂在 layer=2（IgnoreRaycast），否则相机 SphereCast 会撞到自己。
             foreach (Transform t in catVisual.GetComponentsInChildren<Transform>())
                 t.gameObject.layer = 2;
@@ -157,6 +164,8 @@ namespace MeowKitchen
             if(customerRoot!=null) customerRoot.name=who+" · 占位猫";
         }
         GameObject bowlArtSource;
+        GameObject whiskArt;
+        GameObject extinguisherArt;
         bool bowlArtChecked;
         GameObject BowlVisual(Transform parent, bool small, out float rimHeight)
         {
@@ -187,31 +196,54 @@ namespace MeowKitchen
             }
             throw new System.InvalidOperationException("The authored iron bowl mesh is missing.");
         }
-        public GameObject ItemVisual(Item item,Transform parent,Vector3 position)
+        public GameObject ItemVisual(Item item,Transform parent,Vector3 position, Spot? station = null)
         {
             if(formalAssets!=null || formalReady) return null;
             var root=new GameObject(item.Name); root.transform.SetParent(parent,false); root.transform.localPosition=position;
             switch(item.kind) {
                 case Kind.Bowl: case Kind.SmallBowl:
                 case Kind.FlourBowl: case Kind.WetBowl: case Kind.Batter:
-                case Kind.CutPotato: case Kind.CookedPotato: case Kind.ChoppedHam: case Kind.ChoppedChocolate:
-                case Kind.WhippedCream:
-                    BowlVisual(root.transform, item.kind==Kind.SmallBowl, out float rim);
-                    if(item.kind==Kind.CutPotato || item.kind==Kind.CookedPotato)
-                        DrawArtProp("food_ingredient_potato_chopped",root.transform,.28f,Vector3.up*(rim*.63f),Vector3.one);
-                    else if(item.kind==Kind.ChoppedHam)
-                        DrawArtProp("food_ingredient_pepperoni_chopped",root.transform,.28f,Vector3.up*(rim*.63f),Vector3.one);
-                    else if(item.kind!=Kind.Bowl && item.kind!=Kind.SmallBowl)
-                        DrawArtProp("food_ingredient_dough_base",root.transform,.31f,Vector3.up*(rim*.7f),Vector3.one);
+                    if (item.kind == Kind.SmallBowl) { DrawFood("SmallBowl", root.transform, .43f, Vector3.zero); break; }
+                    BowlVisual(root.transform, false, out float rim);
+                    if(item.kind!=Kind.Bowl)
+                        DrawArtProp(doughArt.transform,root.transform,.31f,Vector3.up*(rim*.7f),Vector3.one);
+                    break;
+                case Kind.CutPotato: case Kind.CookedPotato:
+                    bool cut = item.kind == Kind.CutPotato;
+                    bool onFixture = station == Spot.Board || station == Spot.Stove || station == Spot.Stove2;
+                    string potato = cut ? "RawPotato" : "CookedPotato";
+                    DrawFood(potato + (onFixture ? "Pieces" : "Bowl"), root.transform, onFixture ? .30f : .43f,
+                        onFixture && station != Spot.Board ? Vector3.down * .05f : Vector3.zero);
+                    break;
+                case Kind.ChoppedHam: case Kind.Chocolate: case Kind.ChoppedChocolate:
+                    bool ham = item.kind == Kind.ChoppedHam;
+                    if (station == Spot.Board) DrawFood(ham ? "HamPieces" : "ChocolatePieces", root.transform, .25f, Vector3.zero);
+                    else
+                    {
+                        DrawFood("SmallBowl", root.transform, .43f, Vector3.zero);
+                        DrawFood(ham ? "HamPieces" : "ChocolatePieces", root.transform, .24f, Vector3.up * .075f);
+                    }
+                    break;
+                case Kind.Mixer:
+                    if (!whiskArt) whiskArt = Resources.Load<GameObject>("Art/HandWhisk");
+                    Transform whisk = Instantiate(whiskArt, root.transform, false).transform;
+                    whisk.localScale *= 1.25f;
+                    whisk.localPosition *= 1.25f;
+                    if (parent == heldAnchor)
+                        whisk.SetLocalPositionAndRotation(Vector3.zero, Quaternion.Euler(66f, -18f, 0f));
+                    break;
+                case Kind.Extinguisher:
+                    if (!extinguisherArt) extinguisherArt = Resources.Load<GameObject>("Art/FireExtinguisher");
+                    Instantiate(extinguisherArt, root.transform, false);
                     break;
                 case Kind.Potato:
-                    DrawArtProp("food_ingredient_potato",root.transform,.35f,Vector3.zero,Vector3.one); break;
+                    DrawFood("WholePotato",root.transform,.31f,Vector3.zero); break;
                 case Kind.Ham:
-                    DrawArtProp("food_ingredient_pepperoni (2)",root.transform,.32f,Vector3.zero,Vector3.one); break;
-                case Kind.FlossJar: case Kind.StrawberryJar: case Kind.CreamJar: case Kind.CreamBottle:
-                    string jar=item.kind==Kind.FlossJar?"jar_A_medium":item.kind==Kind.StrawberryJar?"jar_C_small":"jar_B_large (1)";
-                    if (!DrawArtProp(jar,root.transform,.28f,Vector3.zero,Vector3.one)) StatusMarker(item.Name,root.transform,Vector3.up*.13f);
-                    break;
+                    DrawFood("WholeHam",root.transform,.36f,Vector3.zero); break;
+                case Kind.FlossJar: DrawFood("PorkFlossBowl",root.transform,.43f,Vector3.zero); break;
+                case Kind.StrawberryJar: DrawFood("StrawberryBowl",root.transform,.43f,Vector3.zero); break;
+                case Kind.CreamBottle: DrawFood("LiquidCreamBowl",root.transform,.43f,Vector3.zero); break;
+                case Kind.CreamJar: case Kind.WhippedCream: DrawFood("WhippedCreamBowl",root.transform,.43f,Vector3.zero); break;
                 case Kind.Plate:
                     GameObject plate = Instantiate(RoundPlateArt, root.transform, false);
                     plate.name = "White round plate";
@@ -221,7 +253,8 @@ namespace MeowKitchen
                     }
                     break;
                 case Kind.OpenCake: case Kind.FoldedCake:
-                    DrawArtProp("food_ingredient_dough_base",root.transform,.7f,Vector3.zero,
+                    if (DrawFinishedCake(item, root.transform)) break;
+                    DrawArtProp(doughArt.transform,root.transform,.7f,Vector3.zero,
                         item.kind==Kind.OpenCake?Vector3.one:new Vector3(.55f,1f,1f));
                     if (item.burnt)
                         foreach (var renderer in root.GetComponentsInChildren<Renderer>()) {
@@ -229,7 +262,7 @@ namespace MeowKitchen
                             tint.SetColor("_Color",new Color(.31f,.17f,.09f));
                             renderer.SetPropertyBlock(tint);
                         }
-                    if (item.contents.Count>0) StatusMarker(item.contents.Count+" 份料",root.transform,Vector3.up*.23f);
+                    DrawCakeFillings(item, root.transform);
                     break;
                 default:
                     StatusMarker(item.Name,root.transform,Vector3.up*.13f);

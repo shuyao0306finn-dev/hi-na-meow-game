@@ -7,6 +7,9 @@ namespace MeowKitchen
     public partial class KitchenWorld
     {
         public GameObject RoundPlateArt { get; private set; }
+        internal KitchenCountertops Countertops { get; private set; }
+        GameObject doughArt;
+        GameObject supplyCartonArt;
         public readonly Dictionary<Spot, GameObject> placedVisuals = new Dictionary<Spot, GameObject>();
 
         void BindIntegratedKitchen()
@@ -26,6 +29,10 @@ namespace MeowKitchen
             }
             RoundPlateArt = Resources.Load<GameObject>("Art/RoundPlate");
             if (!RoundPlateArt) throw new InvalidOperationException("Missing the authored round plate.");
+            doughArt = Resources.Load<GameObject>("Art/DoughVisual");
+            if (!doughArt) throw new InvalidOperationException("Missing the dough used for cooking visuals.");
+            supplyCartonArt = Resources.Load<GameObject>("Art/SupplyCarton");
+            if (!supplyCartonArt) throw new InvalidOperationException("Missing the supply carton artwork.");
             Transform spawn = kitchenArt.transform.Find("Gameplay · Player spawn");
             if (!spawn) throw new InvalidOperationException("The kitchen has no player spawn marker.");
             SpawnPosition = spawn.position;
@@ -76,6 +83,8 @@ namespace MeowKitchen
             return true;
         }
 
+        void OnDestroy() => Countertops?.Dispose();
+
         public void StatusMarker(string text, Transform parent, Vector3 offset)
         {
             var marker = new GameObject(text);
@@ -93,13 +102,15 @@ namespace MeowKitchen
         }
 
         // Reuse the delivered meshes without copying their colliders or station components.
-        public bool DrawArtProp(string source, Transform parent, float diameter, Vector3 offset, Vector3 proportions)
+        internal void DrawSupplyCarton() =>
+            DrawArtProp(supplyCartonArt.transform, viewRoot, .46f, stations[Spot.SupplyWindow].Placement(), Vector3.one);
+
+        bool DrawArtProp(Transform original, Transform parent, float diameter, Vector3 offset, Vector3 proportions)
         {
-            Transform original = kitchenArtRoot ? kitchenArtRoot.Find(source) : null;
             MeshFilter mesh = original ? original.GetComponentInChildren<MeshFilter>(true) : null;
             MeshRenderer renderer = mesh ? mesh.GetComponent<MeshRenderer>() : null;
             if (!renderer || !mesh.sharedMesh) return false;
-            var prop = new GameObject(source);
+            var prop = new GameObject(original.name);
             prop.transform.SetParent(parent,false);
             var bounds = mesh.sharedMesh.bounds;
             float width = Mathf.Max(bounds.size.x, bounds.size.z);

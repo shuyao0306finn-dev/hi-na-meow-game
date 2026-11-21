@@ -193,13 +193,14 @@ namespace MeowKitchen
             SetActive(unreadLabel, hasUnread);
             if (hasUnread) SetText(unreadLabel, "Tab · 新评价");
 
-            // 6/7/8：交互、手持、底部说明统一由冻结的 HudState 快照驱动。
             SetActive(crosshair, interaction);
-            SetActive(interactionCard, interaction);
-            SetActive(interactionCardShadow, interaction);
-            SetActive(interactionTarget, interaction);
-            SetActive(interactionHint, interaction);
-            if (interaction)
+            // The artist kitchen is waiting for replacement bottom HUD art.
+            bool bottomHud = interaction && !game.world.usingKitchenArt;
+            SetActive(interactionCard, bottomHud);
+            SetActive(interactionCardShadow, bottomHud);
+            SetActive(interactionTarget, bottomHud);
+            SetActive(interactionHint, bottomHud);
+            if (bottomHud)
             {
                 SetText(interactionTarget, hud.target);
                 SetText(interactionHint, hud.hint);
@@ -210,19 +211,19 @@ namespace MeowKitchen
             SetActive(workFill, workVisible);
             if (workVisible) SetFill(workFill, Mathf.Clamp01(hud.workProgress));
 
-            SetActive(heldCard, interaction);
-            SetActive(heldCardShadow, interaction);
-            SetActive(heldCaption, interaction);
-            SetActive(heldName, interaction);
-            if (interaction)
+            SetActive(heldCard, bottomHud);
+            SetActive(heldCardShadow, bottomHud);
+            SetActive(heldCaption, bottomHud);
+            SetActive(heldName, bottomHud);
+            if (bottomHud)
             {
                 SetText(heldCaption, "手里拿着");
                 SetText(heldName, model.held == null ? "空手" : model.held.Name);
             }
 
-            SetActive(controls, interaction);
-            SetActive(message, interaction);
-            if (interaction)
+            SetActive(controls, bottomHud);
+            SetActive(message, bottomHud);
+            if (bottomHud)
             {
                 SetText(controls, "WASD 移动   鼠标转视角   F 拿放 / 按住加工   E 对折   Tab 平板（设置 / 评价 / 上新 / 订货 / 排行）   Esc 暂停   按住右键显示指针");
                 SetText(message, model.message);
