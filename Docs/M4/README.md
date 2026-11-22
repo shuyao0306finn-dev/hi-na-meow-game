@@ -24,3 +24,12 @@ C2 边界：新 6 个 ID 的实际 `IsTriggered/IsCompleted` 由 T1/T2 接入 `F
 - `Assets/Editor/M4I1Checks.cs`：只跑冷柜库存与正式货架收窄检查，不跑 M2/M3 全量，不启动 Play Mode。
 
 I1 边界：只落模型库存与货架表；订货路由、冷柜页、UI 和取放命令分别留给 I2/S1。
+
+
+## I2
+
+- `Assets/Scripts/CommerceState.cs`：`StockOf/SetStock` 把冷料路由到 `coldStock`，常温料仍走 `shelfStock`；`CanSubmit` 与 `TryReceiveBox` 按 10 份上限和待收预留做原子校验。
+- `Assets/Scripts/TutorialState.cs`：供给提示改为经 `CommerceState.StockOfIngredient` 读库存，避免冷料只看 `shelfStock`。
+- `Assets/Editor/M4I2Checks.cs`：只跑订货/收箱/库存路由检查，不跑 M2/M3 全量，不启动 Play Mode。
+
+I2 边界：不改价格、包规格、解锁价格；冷柜页与取放 UI 留给 S1/I3。

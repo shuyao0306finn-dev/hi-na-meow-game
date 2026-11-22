@@ -101,6 +101,20 @@ namespace MeowKitchen
             }
         }
 
+        /// <summary>M4-I2：食材反查订货 SKU；Flour 不是 Ingredient，返回 false。</summary>
+        public static bool TrySkuOf(Ingredient id, out SupplySku sku)
+        {
+            switch (id) {
+                case Ingredient.Potato: sku = SupplySku.Potato; return true;
+                case Ingredient.Ham: sku = SupplySku.Ham; return true;
+                case Ingredient.Floss: sku = SupplySku.Floss; return true;
+                case Ingredient.Strawberry: sku = SupplySku.Strawberry; return true;
+                case Ingredient.Chocolate: sku = SupplySku.Chocolate; return true;
+                case Ingredient.Cream: sku = SupplySku.Cream; return true;
+                default: sku = SupplySku.Flour; return false;
+            }
+        }
+
         public static string NameOf(SupplySku sku)
         {
             Ingredient id;
@@ -162,12 +176,30 @@ namespace MeowKitchen
             string why;
             long total = TotalPriceOf(cart, out why);
             if (total < 0) { reason = why; return false; }
+            var coldPacks = new Dictionary<SupplySku, int>();
             for (int i = 0; i < cart.Count; i++) {
                 Ingredient id;
                 if (!TryIngredientOf(cart[i].sku, out id)) continue;  // 面粉不需要解锁
                 if (!unlocked.Contains(id)) { reason = UsesLockedName(cart[i].sku) + "还没解锁，先去平板上新里学。"; return false; }
+                if (IntroduceAndFridgeContract.IsCold(id)) {
+                    int n;
+                    coldPacks.TryGetValue(cart[i].sku, out n);
+                    coldPacks[cart[i].sku] = n + cart[i].packs;
+                }
             }
             if (box != null) { reason = "先收取现有箱子，再下新的单。"; return false; }
+            foreach (KeyValuePair<SupplySku, int> pair in coldPacks) {
+                Ingredient id;
+                if (!TryIngredientOf(pair.Key, out id)) continue;
+                long reserved = model.ColdReservedOf(id);
+                long add = (long)pair.Value * UnitsPerPack(pair.Key);
+                if (model.ColdStockOf(id) + add + reserved > KitchenModel.ColdCapacityPerItem) {
+                    reason = NameOf(pair.Key) + "冷冻柜放不下：现有 " + model.ColdStockOf(id)
+                        + " 份，待收占 " + reserved + " 份，这单还要 " + add + " 份，上限 "
+                        + KitchenModel.ColdCapacityPerItem + " 份。";
+                    return false;
+                }
+            }
             if (model.balance < total) { reason = "余额不足：这单要 " + total + "，现在只有 " + model.balance + "。"; return false; }
             reason = "";
             return true;
@@ -216,6 +248,15 @@ namespace MeowKitchen
                 long add = (long)pair.Value * UnitsPerPack(pair.Key);
                 long have = StockOf(pair.Key);
                 if (have + add > int.MaxValue) { reason = NameOf(pair.Key) + "补货后数量超出上限。"; return false; }
+                Ingredient coldId;
+                if (TryIngredientOf(pair.Key, out coldId) && IntroduceAndFridgeContract.IsCold(coldId)) {
+                    // 收箱时这只箱子的预留会同时释放，容量只按当前实物 + 本箱增量判断。
+                    if (model.ColdStockOf(coldId) + add > KitchenModel.ColdCapacityPerItem) {
+                        reason = NameOf(pair.Key) + "冷冻柜放不下：现有 " + model.ColdStockOf(coldId)
+                            + " 份，本箱 " + add + " 份，上限 " + KitchenModel.ColdCapacityPerItem + " 份。";
+                        return false;
+                    }
+                }
                 pending[pair.Key] = have + add;
             }
             foreach (KeyValuePair<SupplySku, long> pair in pending) SetStock(pair.Key, (int)pair.Value);
@@ -229,21 +270,34 @@ namespace MeowKitchen
 
         // ── 库存 ───────────────────────────────────────────────────────────────
 
-        /// <summary>库存真值：面粉走 KitchenModel.flourStock，其余走 shelfStock。只读，不建键。</summary>
+        /// <summary>
+        /// 库存真值：面粉走 flourStock；冷料走 coldStock；其余常温料走 shelfStock。
+        /// 只读，不建键。M4-I2 起冷料不再读写 shelfStock。
+        /// </summary>
         public int StockOf(SupplySku sku)
         {
             if (sku == SupplySku.Flour) return model.flourStock;
             Ingredient id;
             if (!TryIngredientOf(sku, out id)) return 0;
+            if (enabled && IntroduceAndFridgeContract.IsCold(id)) return model.ColdStockOf(id);
             int n;
             return model.shelfStock.TryGetValue(id, out n) ? n : 0;
+        }
+
+        /// <summary>按食材读库存；供教程/UI 只读消费者使用，避免各自判断冷/常温。</summary>
+        public int StockOfIngredient(Ingredient id)
+        {
+            SupplySku sku;
+            return TrySkuOf(id, out sku) ? StockOf(sku) : 0;
         }
 
         void SetStock(SupplySku sku, int value)
         {
             if (sku == SupplySku.Flour) { model.flourStock = value; return; }
             Ingredient id;
-            if (TryIngredientOf(sku, out id)) model.shelfStock[id] = value;
+            if (!TryIngredientOf(sku, out id)) return;
+            if (enabled && IntroduceAndFridgeContract.IsCold(id)) model.coldStock[id] = value;
+            else model.shelfStock[id] = value;
         }
 
         /// <summary>

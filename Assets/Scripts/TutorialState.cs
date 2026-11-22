@@ -869,9 +869,7 @@ namespace MeowKitchen
             foreach (KeyValuePair<Ingredient, int> pair in need)
             {
                 if (!model.commerce.Unlocked(pair.Key)) return false;
-                int stock;
-                if (!model.shelfStock.TryGetValue(pair.Key, out stock)) stock = 0;
-                if (stock < pair.Value) return false;
+                if (model.commerce.StockOfIngredient(pair.Key) < pair.Value) return false;
             }
             return true;
         }
@@ -883,9 +881,7 @@ namespace MeowKitchen
             foreach (KeyValuePair<Ingredient, int> pair in need)
             {
                 if (!model.commerce.Unlocked(pair.Key)) return true;
-                int stock;
-                if (!model.shelfStock.TryGetValue(pair.Key, out stock)) stock = 0;
-                if (stock < pair.Value) return true;
+                if (model.commerce.StockOfIngredient(pair.Key) < pair.Value) return true;
             }
             return false;
         }
