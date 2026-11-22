@@ -42,6 +42,7 @@ namespace MeowKitchen
         Font font;
         ScrollRect scroll;
         Text footer;
+        Text status;
         bool built;
 
         public bool IsOpen { get { return gameObject.activeSelf; } }
@@ -59,6 +60,7 @@ namespace MeowKitchen
         {
             if (!gameObject.activeSelf) gameObject.SetActive(true);
             RefreshCards();
+            SetDefaultStatus();
             if (scroll != null) scroll.verticalNormalizedPosition = 1f;
             if (game != null) game.NotifyColdStorageOpened();
         }
@@ -78,10 +80,84 @@ namespace MeowKitchen
             {
                 Card card = cards[i];
                 int have = game != null && game.model != null ? game.model.ColdStockOf(card.ingredient) : 0;
-                if (card.stock != null) card.stock.text = "剩余 " + have + " / " + KitchenModel.ColdCapacityPerItem;
-                if (card.take != null) card.take.interactable = false;
-                if (card.put != null) card.put.interactable = false;
+                int reserved = game != null && game.model != null ? game.model.ColdReservedOf(card.ingredient) : 0;
+                if (card.stock != null)
+                    card.stock.text = "剩余 " + have + " / " + KitchenModel.ColdCapacityPerItem
+                        + (reserved > 0 ? "　·　待收 " + reserved : "");
+
+                string reason;
+                bool canTake = game != null && game.model != null && game.model.commerce != null
+                    && game.model.commerce.CanTakeCold(card.ingredient, out reason);
+                if (card.take != null) card.take.interactable = canTake;
+
+                bool canPut = false;
+                if (game != null && game.model != null && game.model.commerce != null && game.model.held != null)
+                {
+                    Ingredient heldId;
+                    if (Ingredients.TryFromKind(game.model.held.kind, out heldId) && heldId == card.ingredient)
+                        canPut = game.model.commerce.CanPutBackCold(game.model.held, out reason);
+                }
+                if (card.put != null) card.put.interactable = canPut;
             }
+        }
+
+        public void SetStatus(string message)
+        {
+            if (status != null) status.text = message ?? string.Empty;
+        }
+
+        void SetDefaultStatus()
+        {
+            if (game == null || game.model == null)
+            {
+                SetStatus("冷柜尚未就绪。");
+                return;
+            }
+            if (game.model.held == null)
+            {
+                SetStatus("选择要拿取的原料；淡奶油需要先拿空小碗。");
+                return;
+            }
+            Ingredient heldId;
+            if (Ingredients.TryFromKind(game.model.held.kind, out heldId) && IntroduceAndFridgeContract.IsCold(heldId))
+                SetStatus("手持 " + game.model.held.Name + "；可放回对应货位。");
+            else
+                SetStatus("手里拿着非冷柜原料；先放下再取料。");
+        }
+
+        void OnTake(ColdSku sku)
+        {
+            if (game == null) return;
+            string reason;
+            if (!game.TryTakeColdFromStorage(sku, out reason))
+            {
+                SetStatus(reason);
+                RefreshCards();
+                return;
+            }
+            SetStatus("已取出" + LabelOf(sku) + "。");
+            RefreshCards();
+        }
+
+        void OnPut()
+        {
+            if (game == null) return;
+            string reason;
+            if (!game.TryPutBackColdFromStorage(out reason))
+            {
+                SetStatus(reason);
+                RefreshCards();
+                return;
+            }
+            SetStatus("已放回冷柜。");
+            RefreshCards();
+        }
+
+        static string LabelOf(ColdSku sku)
+        {
+            for (int i = 0; i < Skus.Length; i++)
+                if (Skus[i] == sku) return Labels[i];
+            return "原料";
         }
 
         void Build()
@@ -131,7 +207,7 @@ namespace MeowKitchen
             RectTransform scrollRoot = CreateRect("ScrollRoot", panel);
             scrollRoot.anchorMin = new Vector2(0f, 0f);
             scrollRoot.anchorMax = new Vector2(1f, 1f);
-            scrollRoot.offsetMin = new Vector2(40f, 66f);
+            scrollRoot.offsetMin = new Vector2(40f, 104f);
             scrollRoot.offsetMax = new Vector2(-96f, -142f);
 
             scroll = scrollRoot.gameObject.AddComponent<ScrollRect>();
@@ -196,13 +272,21 @@ namespace MeowKitchen
                 cards.Add(card);
             }
 
-            footer = CreateText(panel, "Footer", "Esc 返回　·　S1 只提供页面壳，取放由 S2 接入", 14,
+            status = CreateText(panel, "Status", "", 15, TextAnchor.MiddleLeft,
+                new Color(0.92f, 0.78f, 0.45f, 1f));
+            status.rectTransform.anchorMin = new Vector2(0f, 0f);
+            status.rectTransform.anchorMax = new Vector2(1f, 0f);
+            status.rectTransform.pivot = new Vector2(0f, 0f);
+            status.rectTransform.offsetMin = new Vector2(40f, 62f);
+            status.rectTransform.offsetMax = new Vector2(-40f, 96f);
+
+            footer = CreateText(panel, "Footer", "Esc 返回　·　取放只处理 1 份；火腿/草莓需空手，淡奶油需空小碗", 14,
                 TextAnchor.MiddleLeft, new Color(0.62f, 0.66f, 0.72f, 1f));
             footer.rectTransform.anchorMin = new Vector2(0f, 0f);
             footer.rectTransform.anchorMax = new Vector2(1f, 0f);
             footer.rectTransform.pivot = new Vector2(0f, 0f);
             footer.rectTransform.offsetMin = new Vector2(40f, 18f);
-            footer.rectTransform.offsetMax = new Vector2(-40f, 54f);
+            footer.rectTransform.offsetMax = new Vector2(-40f, 52f);
         }
 
         Card CreateCard(Transform parent, ColdSku sku, string label, string description, Color iconColor)
@@ -262,6 +346,9 @@ namespace MeowKitchen
             putRect.pivot = new Vector2(1f, 0.5f);
             putRect.anchoredPosition = new Vector2(-22f, 0f);
             put.interactable = false;
+
+            take.onClick.AddListener(() => OnTake(sku));
+            put.onClick.AddListener(OnPut);
 
             return new Card { sku = sku, ingredient = IngredientOf(sku), stock = stock, take = take, put = put };
         }

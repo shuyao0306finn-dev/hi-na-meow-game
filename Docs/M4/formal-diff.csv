@@ -1,7 +1,7 @@
 id,area,legacy_expectation,formal_expectation,reason,task,criterion,status
 D-N04,plate,"两饼同盘可交","一盘一份；第三单两盘交付","正式模式切 shareSingleBowl=true","Q1","V8","planned"
 V1-L-cake-count,delivery,"两饼盘交付单饼订单=false","单饼盘交付单饼订单=true","一盘一份后单饼盘即合法","Q1","V8","planned"
-E2-shelf-take,stock,"六个货架均可直接取料","火腿/草莓/奶油改走冷冻柜页；常温只剩土豆/肉松/巧克力","冷冻柜与常温两本账","I1","V1","planned"
+E2-shelf-take,stock,"六个货架均可直接取料","火腿走仓库冷冻柜页；草莓/奶油走厨房冰箱（F1）；常温只剩土豆/肉松/巧克力","仓库冷冻柜与厨房冰箱分开","I1","V1","planned"
 E2-receive-stock,stock,"收货全部写 shelfStock","冷料写 coldStock；常温写 shelfStock","收箱按品类路由","I2","V2","planned"
 TUT-01..09,tutorial,"首单开始后才播营业内提示","开场/练习/三单分段播；旧编号不改，仅追加 TUT-00A..D 与 TUT-COLD-01/02","首日教程前移","T2","V6","planned"
 NEXT-DAY,dayflow,"三单后没有下一天","EndOptions 可进入次日 PreOpen；次日顾客/订单不做","本期只做次日备货","D3","V9","planned"

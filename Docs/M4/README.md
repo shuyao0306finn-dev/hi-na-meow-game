@@ -47,7 +47,17 @@ I3 边界：不接冷柜页，不做 UI 按钮；取料不记成本，放回不�
 ## S1
 
 - `Assets/Scripts/ColdStorageView.cs`：冷冻柜整页合同壳，三张卡、右侧滚动条、滚轮、返回、占位图标；拿取/放下按钮保持禁用。
-- `Assets/Scripts/KitchenGame.ColdStorage.cs`：在正式模式把 `StrawberryShelf`/`HamShelf` 映射到同一页；`Esc` 关闭；打开/关闭统一走 `NotifyColdStorageOpened/Closed`。
+- `Assets/Scripts/KitchenGame.ColdStorage.cs`：在正式模式把仓库冷冻柜 `HamShelf` 映射到整页；`StrawberryShelf`/`CreamShelf` 是厨房冰箱，留给 `F1` 的神奇冰箱；`Esc` 关闭；打开/关闭统一走 `NotifyColdStorageOpened/Closed`。
 - `PauseGate` / `UiCursorState`：新增 `coldStorageOpen`，打开时暂停四类营业时钟并释放光标，Tab/场景输入不穿透。
 
 S1 边界：不接 `TryTakeCold/TryPutBackCold`，卡片按钮仍是禁用的程序占位；正式皮肤、图标和滚轮音效不做。
+
+
+## S2
+
+- `Assets/Scripts/CommerceState.cs`：新增只读 `CanTakeCold` / `CanPutBackCold`，卡片按钮与命令共用同一套门禁。
+- `Assets/Scripts/ColdStorageView.cs`：三张卡的拿取/放下按钮接 `KitchenGame.TryTakeColdFromStorage` / `TryPutBackColdFromStorage`；库存、待收预留、手持状态和失败原因实时刷新。
+- `Assets/Scripts/KitchenGame.ColdStorage.cs`：页面命令入口；成功后刷新卡片，失败只回原因。
+- `Assets/Editor/M4S2Checks.cs`：只跑按钮门禁的只读性与拒绝原因检查，不启动 Play Mode。
+
+S2 边界：不改正式模式的小碗/一盘一份语义（留给 Q1）；淡奶油在正式模式没有空小碗时按钮保持禁用并显示原因。

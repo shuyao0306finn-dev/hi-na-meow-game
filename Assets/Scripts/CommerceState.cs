@@ -339,23 +339,37 @@ namespace MeowKitchen
             return TryTakeCold(id, out reason);
         }
 
-        public bool TryTakeCold(Ingredient id, out string reason)
+        /// <summary>M4-S2：按钮只读门禁，不改库存；与 TryTakeCold 共用同一套规则。</summary>
+        public bool CanTakeCold(SupplySku sku, out string reason)
+        {
+            Ingredient id;
+            if (!TryIngredientOf(sku, out id) || !IntroduceAndFridgeContract.IsCold(id)) {
+                reason = "这个货位不是冷冻柜。";
+                return false;
+            }
+            return CanTakeCold(id, out reason);
+        }
+
+        public bool CanTakeCold(Ingredient id, out string reason)
         {
             if (!enabled) { reason = "旧模式没有冷柜。"; return false; }
             if (!IntroduceAndFridgeContract.IsCold(id)) { reason = "这个食材不在冷冻柜。"; return false; }
             if (!unlocked.Contains(id)) { reason = Ingredients.Of(id).name + "还没解锁。"; return false; }
-            int have = model.ColdStockOf(id);
-            if (have <= 0) { reason = Ingredients.Of(id).name + "冷冻柜空了，去平板上订货。"; return false; }
-
+            if (model.ColdStockOf(id) <= 0) { reason = Ingredients.Of(id).name + "冷冻柜空了，去平板上订货。"; return false; }
             if (id == Ingredient.Cream) {
-                if (!IsEmptySharedBowl(model.held)) {
-                    reason = "拿空的白色小碗来装淡奶油。";
-                    return false;
-                }
+                if (!IsEmptySharedBowl(model.held)) { reason = "拿空的白色小碗来装淡奶油。"; return false; }
             } else if (model.held != null) {
                 reason = "一次只能拿一个物件，先放下手持物。";
                 return false;
             }
+            reason = "";
+            return true;
+        }
+
+        public bool TryTakeCold(Ingredient id, out string reason)
+        {
+            if (!CanTakeCold(id, out reason)) return false;
+            int have = model.ColdStockOf(id);
 
             if (id == Ingredient.Cream) {
                 model.held.kind = Ingredients.Of(id).rawKind;
@@ -376,10 +390,10 @@ namespace MeowKitchen
         }
 
         /// <summary>
-        /// M4-I3：把手里同种未加工冷料放回。只接受冷柜取出的 coldRaw 物件；
-        /// 火腿/草莓离手，淡奶油从碗里倒回后留下空小碗。预留位不足时整次拒绝。
+        /// M4-S2：放回只读门禁，不改库存；与 TryPutBackCold 共用同一套规则。
+        /// 只接受冷柜取出的 coldRaw 同种未加工原料，预留位不足时整次拒绝。
         /// </summary>
-        public bool TryPutBackCold(Item item, out string reason)
+        public bool CanPutBackCold(Item item, out string reason)
         {
             if (!enabled) { reason = "旧模式没有冷柜。"; return false; }
             if (item == null) { reason = "手里没有可放回的原料。"; return false; }
@@ -403,7 +417,16 @@ namespace MeowKitchen
                     + " 份，上限 " + KitchenModel.ColdCapacityPerItem + " 份。";
                 return false;
             }
+            reason = "";
+            return true;
+        }
 
+        public bool TryPutBackCold(Item item, out string reason)
+        {
+            if (!CanPutBackCold(item, out reason)) return false;
+            Ingredient id;
+            Ingredients.TryFromKind(item.kind, out id);
+            int have = model.ColdStockOf(id);
             model.coldStock[id] = have + 1;
             if (id == Ingredient.Cream) {
                 item.kind = Kind.SmallBowl;

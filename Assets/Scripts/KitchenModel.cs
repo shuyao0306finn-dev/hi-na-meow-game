@@ -398,6 +398,10 @@ namespace MeowKitchen
         readonly BakingPan secondPan = new BakingPan();
         BakingPan PanState(Spot spot) => spot == Spot.Pan2 ? secondPan : firstPan;
         public static bool IsBakingSpot(Spot spot) => spot == Spot.Pan || spot == Spot.Pan2;
+        /// <summary>M4：仓库冷冻柜的唯一入口；厨房冰箱的 StrawberryShelf/CreamShelf 不在此列。</summary>
+        public static bool IsColdStorageEntry(Spot spot) => spot == Spot.HamShelf;
+        /// <summary>M4：厨房冰箱的两个层位；F1 的神奇冰箱从这里接入。</summary>
+        public static bool IsKitchenFridge(Spot spot) => spot == Spot.StrawberryShelf || spot == Spot.CreamShelf;
         internal static bool IsStove(Spot spot) => spot == Spot.Stove || spot == Spot.Stove2;
 
         // Existing callers of the original baking station keep the same model API.
@@ -1177,6 +1181,8 @@ namespace MeowKitchen
         }
         public string Hint(Spot s)
         {
+            if (economy && IsColdStorageEntry(s)) return "F · 打开冷冻柜";
+            if (economy && IsKitchenFridge(s)) return "厨房冰箱 · 神奇的冰箱待接入";
             if (s == Spot.PlateShelf && useSharedBowl && At(s) == null) return "脏盘子 · 空手到洗碗水槽按 F 洗盘";
             if (s == Spot.Flour) return flourStock <= 0 ? "面粉已用完" : CanTakeFlour ? "F · 取面粉" : useSharedBowl ? "拿空的白色小碗来取面粉" : "拿空铁盆来取面粉";
             if (CanHold(s)) return "按住 F · " + WorkName(s) + "（松开保留进度）";
