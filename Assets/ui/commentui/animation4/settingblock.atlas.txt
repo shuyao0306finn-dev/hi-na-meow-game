@@ -1,0 +1,6 @@
+settingblock.png
+size:1067,206
+filter:Linear,Linear
+长条框_0001_灯泡图标
+bounds:2,2,1063,202
+offsets:0,70,1063,273
