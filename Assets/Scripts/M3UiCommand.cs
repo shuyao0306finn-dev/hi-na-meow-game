@@ -48,6 +48,8 @@ namespace MeowKitchen
         public bool rightButtonHeld;
         /// <summary>M3 正式选择/结束模态；默认 false，旧输入真值表保持不变。</summary>
         public bool m3ModalOpen;
+        /// <summary>M4-S1 冷冻柜整页；打开时解锁光标，允许滚轮与按钮。</summary>
+        public bool coldStorageOpen;
     }
 
     /// <summary>
@@ -55,7 +57,7 @@ namespace MeowKitchen
     /// 是因为它们必须能被逐例断言 —— 挂在 MonoBehaviour 上的实现只能靠人手点。
     ///
     /// 光标公式（与原来分散在 8 处的行为等价，见 ADR `I-37`）：
-    ///   locked = !automated &amp;&amp; started &amp;&amp; !menuOpen &amp;&amp; !tabletOpen &amp;&amp; !m3ModalOpen &amp;&amp; focused &amp;&amp; !rightButtonHeld
+    ///   locked = !automated &amp;&amp; started &amp;&amp; !menuOpen &amp;&amp; !tabletOpen &amp;&amp; !m3ModalOpen &amp;&amp; !coldStorageOpen &amp;&amp; focused &amp;&amp; !rightButtonHeld
     /// 每一项都对应原来的一处 `SetCursor`：
     ///   `!started` ← 开场界面（`KitchenGame.cs:84`）
     ///   `menuOpen` ← Esc 暂停菜单（`:97`）与「继续营业」（`KitchenHud.cs:122`）
@@ -96,6 +98,7 @@ namespace MeowKitchen
             if (s.menuOpen) return false;
             if (s.tabletOpen) return false;
             if (s.m3ModalOpen) return false;
+            if (s.coldStorageOpen) return false;
             if (!s.focused) return false;
             if (s.rightButtonHeld) return false;
             return true;

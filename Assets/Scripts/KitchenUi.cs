@@ -100,6 +100,9 @@ namespace MeowKitchen
                     game.InstallTabletDesktop(canvas, view, opening.tabletDesktop);
             }
 
+            // M4-S1：冷冻柜整页和 HUD/平板同一 Canvas，先装好再进开场/选猫分支。
+            game.InstallColdStorage(canvas, scaler);
+
             // S4：开场、暂停菜单位于平板之上，沿用旧 OnGUI 的页面优先级。
             if (opening != null && opening.cookingHud)
                 game.InstallCookingHud(canvas, opening.cookingHud);

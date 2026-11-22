@@ -42,3 +42,12 @@ I2 边界：不改价格、包规格、解锁价格；冷柜页与取放 UI 留�
 - `Assets/Editor/M4I3Checks.cs`：只跑冷柜取放合同检查，不跑 M2/M3 全量，不启动 Play Mode。
 
 I3 边界：不接冷柜页，不做 UI 按钮；取料不记成本，放回不改余额。
+
+
+## S1
+
+- `Assets/Scripts/ColdStorageView.cs`：冷冻柜整页合同壳，三张卡、右侧滚动条、滚轮、返回、占位图标；拿取/放下按钮保持禁用。
+- `Assets/Scripts/KitchenGame.ColdStorage.cs`：在正式模式把 `StrawberryShelf`/`HamShelf` 映射到同一页；`Esc` 关闭；打开/关闭统一走 `NotifyColdStorageOpened/Closed`。
+- `PauseGate` / `UiCursorState`：新增 `coldStorageOpen`，打开时暂停四类营业时钟并释放光标，Tab/场景输入不穿透。
+
+S1 边界：不接 `TryTakeCold/TryPutBackCold`，卡片按钮仍是禁用的程序占位；正式皮肤、图标和滚轮音效不做。

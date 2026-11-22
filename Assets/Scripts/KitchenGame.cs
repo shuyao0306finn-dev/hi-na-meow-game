@@ -64,7 +64,7 @@ namespace MeowKitchen
         /// U1：整局唯一的暂停判定。四条营业时钟（待客 / 烘饼 / 加工 / 洗碗）都靠这一个值停，
         /// 不许在别处再写第二份 `timeScale` 或 `if(paused)`。公式见冻结点③ / PauseGate。
         /// </summary>
-        public PauseInputs Inputs { get { return new PauseInputs { started = started, menuOpen = menuOpen, tabletOpen = tablet.IsOpen, m3ModalOpen = M3ModalOpen, focused = Application.isFocused, automated = automated }; } }
+        public PauseInputs Inputs { get { return new PauseInputs { started = started, menuOpen = menuOpen, tabletOpen = tablet.IsOpen, m3ModalOpen = M3ModalOpen, coldStorageOpen = ColdStorageOpen, focused = Application.isFocused, automated = automated }; } }
         public bool Paused => PauseGate.IsPaused(Inputs);
         void Awake()
         {
@@ -129,6 +129,7 @@ namespace MeowKitchen
             if(Input.GetKeyDown(KeyCode.Escape)) {
                 if (tabletPhotos && tabletPhotos.TryBack()) { RefreshCursor(); return; }
                 if (OpeningUiEnabled && !started) { openingMenu.Back(); return; }
+                if (ColdStorageOpen) { CloseColdStorage(); return; }
                 bool consumed=tablet.Back();
                 if(!consumed) {
                     if(confirmRestart) confirmRestart=false;
@@ -137,7 +138,7 @@ namespace MeowKitchen
                 RefreshCursor();
             }
             // U1：Tab 只开关平板；未实现「实际显示才清未读」前不清任何已读状态（那归 U2）。
-            if(started && !menuOpen && Input.GetKeyDown(KeyCode.Tab)) { if(tabletPhotos) tabletPhotos.Close(); tablet.Toggle(); RefreshCursor(); }
+            if(started && !menuOpen && !ColdStorageOpen && Input.GetKeyDown(KeyCode.Tab)) { if(tabletPhotos) tabletPhotos.Close(); tablet.Toggle(); RefreshCursor(); }
             // 松键事实已在 Update 入口采样；这里只消费，不再新增暂停源。
             if(Paused) { if(panWorkEffects) panWorkEffects.SetPaused(true); if(highlight) highlight.gameObject.SetActive(false); SetModelHighlight(null); return; }
             bool pointer=Input.GetMouseButton(1);
@@ -170,6 +171,11 @@ namespace MeowKitchen
             activeProcessingSpot=null;
             processingLocked=false;
             StationTarget station = StationInteraction;
+            // M4-S1：正式模式在仓库冷冻柜入口按 F 打开整页；旧模式仍走原货架取料。
+            if(down && !blockHeldKey && TryOpenColdStorageAt(station)) {
+                blockHeldKey=true;
+                return true;
+            }
             if(down && !blockHeldKey) {
                 // M2-W1：水槽走独立的短按入口。StartWash 自己判断手里有没有东西、
                 // 是否正在洗，所以这里只需要把这一次按键消费掉。
