@@ -313,12 +313,123 @@ namespace MeowKitchen
             if (!TryIngredientOf(sku, out id)) { reason = "面粉要用空铁盆去取，不能直接拿走。"; return false; }
             if (enabled && !unlocked.Contains(id)) { reason = NameOf(sku) + "还没解锁。"; return false; }
             int have = StockOf(sku);
-            if (have <= 0) { reason = NameOf(sku) + "货架空了，去平板上订货。"; return false; }
+            if (have <= 0) {
+                reason = NameOf(sku) + (IntroduceAndFridgeContract.IsCold(id) ? "冷冻柜空了，去平板上订货。" : "货架空了，去平板上订货。");
+                return false;
+            }
             SetStock(sku, have - 1);
             model.held = new Item(Ingredients.Of(id).rawKind);
+            if (IntroduceAndFridgeContract.IsCold(id)) model.held.coldRaw = true;
             events.Add("take:" + sku + ":left=" + (have - 1));
             reason = "";
             return true;
+        }
+
+        /// <summary>
+        /// M4-I3：冷柜取一份。火腿/整颗草莓要求空手；淡奶油要求手持空小碗。
+        /// 失败路径零修改；取料不记成本，只写 take 事件。
+        /// </summary>
+        public bool TryTakeCold(SupplySku sku, out string reason)
+        {
+            Ingredient id;
+            if (!TryIngredientOf(sku, out id) || !IntroduceAndFridgeContract.IsCold(id)) {
+                reason = "这个货位不是冷冻柜。";
+                return false;
+            }
+            return TryTakeCold(id, out reason);
+        }
+
+        public bool TryTakeCold(Ingredient id, out string reason)
+        {
+            if (!enabled) { reason = "旧模式没有冷柜。"; return false; }
+            if (!IntroduceAndFridgeContract.IsCold(id)) { reason = "这个食材不在冷冻柜。"; return false; }
+            if (!unlocked.Contains(id)) { reason = Ingredients.Of(id).name + "还没解锁。"; return false; }
+            int have = model.ColdStockOf(id);
+            if (have <= 0) { reason = Ingredients.Of(id).name + "冷冻柜空了，去平板上订货。"; return false; }
+
+            if (id == Ingredient.Cream) {
+                if (!IsEmptySharedBowl(model.held)) {
+                    reason = "拿空的白色小碗来装淡奶油。";
+                    return false;
+                }
+            } else if (model.held != null) {
+                reason = "一次只能拿一个物件，先放下手持物。";
+                return false;
+            }
+
+            if (id == Ingredient.Cream) {
+                model.held.kind = Ingredients.Of(id).rawKind;
+                model.held.stock = 0;
+                model.held.progress = 0f;
+                model.held.task = null;
+                model.held.coldRaw = true;
+            } else {
+                model.held = new Item(Ingredients.Of(id).rawKind) { coldRaw = true };
+            }
+
+            model.coldStock[id] = have - 1;
+            SupplySku sku;
+            TrySkuOf(id, out sku);
+            events.Add("take:" + sku + ":left=" + (have - 1));
+            reason = "";
+            return true;
+        }
+
+        /// <summary>
+        /// M4-I3：把手里同种未加工冷料放回。只接受冷柜取出的 coldRaw 物件；
+        /// 火腿/草莓离手，淡奶油从碗里倒回后留下空小碗。预留位不足时整次拒绝。
+        /// </summary>
+        public bool TryPutBackCold(Item item, out string reason)
+        {
+            if (!enabled) { reason = "旧模式没有冷柜。"; return false; }
+            if (item == null) { reason = "手里没有可放回的原料。"; return false; }
+            if (!ReferenceEquals(model.held, item)) { reason = "只能放回手里的原料。"; return false; }
+
+            Ingredient id;
+            if (!Ingredients.TryFromKind(item.kind, out id) || !IntroduceAndFridgeContract.IsCold(id)) {
+                reason = "这个物件不是冷柜原料。";
+                return false;
+            }
+            if (!item.coldRaw || item.kind != Ingredients.Of(id).rawKind
+                || item.contents.Count != 0 || item.cakes.Count != 0 || item.stock != 0) {
+                reason = "只能放回同种未加工原料。";
+                return false;
+            }
+
+            int have = model.ColdStockOf(id);
+            int reserved = model.ColdReservedOf(id);
+            if (have + reserved + 1 > KitchenModel.ColdCapacityPerItem) {
+                reason = Ingredients.Of(id).name + "冷冻柜放不下了：现有 " + have + " 份，待收占 " + reserved
+                    + " 份，上限 " + KitchenModel.ColdCapacityPerItem + " 份。";
+                return false;
+            }
+
+            model.coldStock[id] = have + 1;
+            if (id == Ingredient.Cream) {
+                item.kind = Kind.SmallBowl;
+                item.stock = 0;
+                item.progress = 0f;
+                item.task = null;
+                item.coldRaw = false;
+            } else {
+                item.coldRaw = false;
+                model.held = null;
+            }
+
+            SupplySku sku;
+            TrySkuOf(id, out sku);
+            events.Add("putback:" + sku + ":left=" + (have + 1));
+            reason = "";
+            return true;
+        }
+
+        static bool IsEmptySharedBowl(Item item)
+        {
+            return item != null
+                && item.kind == Kind.SmallBowl
+                && item.sharedBowl
+                && item.contents.Count == 0
+                && item.cakes.Count == 0;
         }
 
         // ── 重开 ───────────────────────────────────────────────────────────────

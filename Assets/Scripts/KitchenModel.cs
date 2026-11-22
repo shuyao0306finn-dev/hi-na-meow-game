@@ -200,6 +200,8 @@ namespace MeowKitchen
         public bool burnt;
         public readonly List<Ingredient> contents = new List<Ingredient>();  // 取代旧的 int fillings
         public int stock;                                                    // 罐类余量；非罐类恒为 0
+        /// <summary>M4-I3：这个物件是否由冷柜取出且尚未加工；放回时用它区分原料与成品。</summary>
+        public bool coldRaw;
         public readonly List<Item> cakes = new List<Item>();
         public readonly bool sharedBowl;
         public Item(Kind value, bool sharedBowl = false) { kind = value; this.sharedBowl = sharedBowl; }

@@ -33,3 +33,12 @@ I1 边界：只落模型库存与货架表；订货路由、冷柜页、UI 和�
 - `Assets/Editor/M4I2Checks.cs`：只跑订货/收箱/库存路由检查，不跑 M2/M3 全量，不启动 Play Mode。
 
 I2 边界：不改价格、包规格、解锁价格；冷柜页与取放 UI 留给 S1/I3。
+
+
+## I3
+
+- `Assets/Scripts/CommerceState.cs`：新增 `TryTakeCold` / `TryPutBackCold`；火腿与整颗草莓要求空手，淡奶油要求空小碗；放回只接受同种 `coldRaw` 未加工原料，预留位不足整次拒绝。
+- `Assets/Scripts/KitchenModel.cs`：`Item.coldRaw` 记录冷柜原料来源，供放回时区分原料与成品。
+- `Assets/Editor/M4I3Checks.cs`：只跑冷柜取放合同检查，不跑 M2/M3 全量，不启动 Play Mode。
+
+I3 边界：不接冷柜页，不做 UI 按钮；取料不记成本，放回不改余额。
