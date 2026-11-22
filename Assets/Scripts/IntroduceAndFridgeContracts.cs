@@ -64,11 +64,75 @@ namespace MeowKitchen
         public MagicFridgePhase phase = MagicFridgePhase.Idle;
         public float progress;
 
-        /// <summary>只回到空闲，不清外部库存；日结由后续 ResetDay 负责库存清理。</summary>
+        /// <summary>只回到空闲，不清外部库存；日结由 ResetDay 负责库存清理。</summary>
         public void Reset()
         {
             phase = MagicFridgePhase.Idle;
             progress = 0f;
+        }
+
+        public void ResetDay() { Reset(); }
+
+        /// <summary>放入前只读判定；只接受一颗未加工的整颗草莓。</summary>
+        public bool CanInsert(Item item, out string reason)
+        {
+            if (phase != MagicFridgePhase.Idle) { reason = "冰箱里还有东西，先处理或取出。"; return false; }
+            if (item == null) { reason = "先拿一颗整颗草莓。"; return false; }
+            if (item.kind != Kind.Strawberry) { reason = "这个魔法只认整颗草莓喵。"; return false; }
+            if (item.contents.Count != 0 || item.cakes.Count != 0 || item.stock != 0) {
+                reason = "只能放入未加工的整颗草莓。";
+                return false;
+            }
+            reason = "";
+            return true;
+        }
+
+        public bool TryInsert(Item item, out string reason)
+        {
+            if (!CanInsert(item, out reason)) return false;
+            phase = MagicFridgePhase.Loaded;
+            progress = 0f;
+            return true;
+        }
+
+        /// <summary>按住 F 时由模型逐帧调用；松键不调用，progress 因而保留。</summary>
+        public void Work(float dt, float processingSeconds)
+        {
+            if (phase != MagicFridgePhase.Loaded && phase != MagicFridgePhase.Working) return;
+            if (float.IsNaN(dt) || float.IsInfinity(dt) || dt <= 0f) return;
+            if (float.IsNaN(processingSeconds) || float.IsInfinity(processingSeconds) || processingSeconds <= 0f) return;
+            phase = MagicFridgePhase.Working;
+            progress += dt;
+            if (progress + 0.0001f >= processingSeconds) {
+                progress = processingSeconds;
+                phase = MagicFridgePhase.Done;
+            }
+        }
+
+        public float Progress01(float processingSeconds)
+        {
+            if (phase == MagicFridgePhase.Idle) return 0f;
+            if (phase == MagicFridgePhase.Done) return 1f;
+            if (processingSeconds <= 0f || float.IsNaN(processingSeconds) || float.IsInfinity(processingSeconds)) return 0f;
+            return progress >= processingSeconds ? 1f : progress / processingSeconds;
+        }
+
+        public bool CanTake(out string reason)
+        {
+            if (phase != MagicFridgePhase.Done) { reason = "草莓酱还没做好。"; return false; }
+            reason = "";
+            return true;
+        }
+
+        public bool TryTake(out Item jam, out string reason)
+        {
+            jam = null;
+            if (!CanTake(out reason)) return false;
+            jam = new Item(Kind.StrawberryJar);
+            phase = MagicFridgePhase.Idle;
+            progress = 0f;
+            reason = "";
+            return true;
         }
     }
 

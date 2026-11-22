@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace MeowKitchen
 {
-    public enum Kind { Bowl, FlourBowl, WetBowl, Batter, Mixer, Potato, CutPotato, CookedPotato, SmallBowl, OpenCake, FoldedCake, Plate, Extinguisher, Ham, ChoppedHam, FlossJar, StrawberryJar, Chocolate, ChoppedChocolate, CreamBottle, WhippedCream, CreamJar }
+    public enum Kind { Bowl, FlourBowl, WetBowl, Batter, Mixer, Potato, CutPotato, CookedPotato, SmallBowl, OpenCake, FoldedCake, Plate, Extinguisher, Ham, ChoppedHam, FlossJar, StrawberryJar, Chocolate, ChoppedChocolate, CreamBottle, WhippedCream, CreamJar, Strawberry }
     /// <summary>
     /// 工位。M2-E2 只在末尾追加：<c>Trash</c> 必须继续是第 18 个，M0 的
     /// <c>(int)Spot.Trash + 1 == 18</c> 冻结断言才不会被动到。
@@ -36,16 +36,17 @@ namespace MeowKitchen
         public readonly string[] stepVerbs; // 每一步的动作词，长度与 prepPath 相同
         public readonly int initialStock;   // 首批余量（策划案：各 20）
         public readonly int jarStock;       // 成品容器可加料次数
+        public readonly Kind? processedKind; // 非空：特殊工位（如神奇的冰箱）产出的成品形态
 
-        public IngredientDef(Ingredient id, string name, string readyName, Kind rawKind, Spot[] prepPath, Kind[] stepKinds, string[] stepVerbs, int initialStock, int jarStock)
+        public IngredientDef(Ingredient id, string name, string readyName, Kind rawKind, Spot[] prepPath, Kind[] stepKinds, string[] stepVerbs, int initialStock, int jarStock, Kind? processedKind = null)
         {
             this.id = id; this.name = name; this.readyName = readyName; this.rawKind = rawKind;
             this.prepPath = prepPath; this.stepKinds = stepKinds; this.stepVerbs = stepVerbs;
-            this.initialStock = initialStock; this.jarStock = jarStock;
+            this.initialStock = initialStock; this.jarStock = jarStock; this.processedKind = processedKind;
         }
 
         public bool NeedsPrep { get { return prepPath.Length > 0; } }
-        public Kind readyKind { get { return stepKinds.Length > 0 ? stepKinds[stepKinds.Length - 1] : rawKind; } }
+        public Kind readyKind { get { return processedKind.HasValue ? processedKind.Value : stepKinds.Length > 0 ? stepKinds[stepKinds.Length - 1] : rawKind; } }
 
         /// <summary>这个工位在加工路径上的第几步；不经过该工位返回 -1。</summary>
         public int StepAt(Spot spot)
@@ -57,8 +58,9 @@ namespace MeowKitchen
         public Kind[] AllKinds
         {
             get {
-                var list = new List<Kind>(stepKinds.Length + 1) { rawKind };
+                var list = new List<Kind>(stepKinds.Length + 2) { rawKind };
                 list.AddRange(stepKinds);
+                if (processedKind.HasValue && !list.Contains(processedKind.Value)) list.Add(processedKind.Value);
                 return list.ToArray();
             }
         }
@@ -71,7 +73,7 @@ namespace MeowKitchen
             new IngredientDef(Ingredient.Potato,     "土豆丝",   "熟土豆丝",   Kind.Potato,        new[]{ Spot.Board, Spot.Stove }, new[]{ Kind.CutPotato, Kind.CookedPotato }, new[]{ "切", "炒熟" }, 20, 1),
             new IngredientDef(Ingredient.Ham,        "火腿碎",   "火腿碎",     Kind.Ham,           new[]{ Spot.Board },             new[]{ Kind.ChoppedHam },                   new[]{ "切" },         20, 1),
             new IngredientDef(Ingredient.Floss,      "肉松",     "肉松",       Kind.FlossJar,      new Spot[0],                     new Kind[0],                                new string[0],         20, 20),
-            new IngredientDef(Ingredient.Strawberry, "草莓酱",   "草莓酱",     Kind.StrawberryJar, new Spot[0],                     new Kind[0],                                new string[0],         20, 20),
+            new IngredientDef(Ingredient.Strawberry, "草莓酱",   "草莓酱",     Kind.Strawberry,    new Spot[0],                     new Kind[0],                                new string[0],         20, 20, Kind.StrawberryJar),
             new IngredientDef(Ingredient.Chocolate,  "巧克力碎", "巧克力碎",   Kind.Chocolate,     new[]{ Spot.Board },             new[]{ Kind.ChoppedChocolate },              new[]{ "切" },         20, 1),
             new IngredientDef(Ingredient.Cream,      "淡奶油",   "奶油罐",     Kind.CreamBottle,   new[]{ Spot.Mixing, Spot.Filling2 }, new[]{ Kind.WhippedCream, Kind.CreamJar }, new[]{ "打发", "装罐" }, 20, 5),
         };
@@ -239,6 +241,7 @@ namespace MeowKitchen
                     case Kind.Mixer: return "手动搅拌器";
                     case Kind.Potato: return "土豆";
                     case Kind.Ham: return "火腿";
+                    case Kind.Strawberry: return "整颗草莓";
                     case Kind.Chocolate: return "巧克力";
                     case Kind.CreamBottle: return "淡奶油";
                     case Kind.WhippedCream: return "打发好的奶油";
@@ -484,6 +487,8 @@ namespace MeowKitchen
         /// 不进这里，所以洗多少次都不会改变它们。产出白盘仍由本模型负责，保持单一真源。
         /// </summary>
         public readonly WashState wash = new WashState();
+        /// <summary>M4-F1：厨房冰箱的神奇加工槽；StrawberryShelf/CreamShelf 共用同一份状态。</summary>
+        public readonly MagicFridgeState magicFridge = new MagicFridgeState();
 
         /// <summary>
         /// M1 兼容：旧 HUD / 旧烟测读写的「最新一条评价已读」。
@@ -575,6 +580,7 @@ namespace MeowKitchen
             commerce.Reset("R" + roundCount);
             // M2-W1：洗碗演出也必须归零，否则重开后残留的 2 秒会计进新一局。
             wash.Reset();
+            magicFridge.Reset();
             rated = null;
             ranking = 0;
             book.Reset();
@@ -756,6 +762,7 @@ namespace MeowKitchen
 
         public bool CanHold(Spot s)
         {
+            if (IsKitchenFridge(s)) return magicFridge.phase == MagicFridgePhase.Loaded || magicFridge.phase == MagicFridgePhase.Working;
             if (!useSharedBowl && CanWorkPlate(At(s))) return true;
             if (s == Spot.Water) return IsHeld(Kind.FlourBowl);
             if (s == Spot.Mixing) return CanMix(At(s));
@@ -768,9 +775,14 @@ namespace MeowKitchen
             return false;
         }
         Item WorkItem(Spot s) => s == Spot.Mixing || s == Spot.Board || IsStove(s) ? At(s) : IsBakingSpot(s) ? CakeInPan(s) : held;
-        public float Progress(Spot s) => CanHold(s) ? (CanWorkPlate(At(s)) ? held.progress : WorkItem(s).progress) / config.processingSeconds : 0;
+        public float Progress(Spot s)
+        {
+            if (IsKitchenFridge(s)) return magicFridge.Progress01(config.processingSeconds);
+            return CanHold(s) ? (CanWorkPlate(At(s)) ? held.progress : WorkItem(s).progress) / config.processingSeconds : 0;
+        }
         public string WorkName(Spot s)
         {
+            if (IsKitchenFridge(s)) return "草莓变身中";
             if (CanWorkPlate(At(s))) return "给第 " + TargetIndex(At(s)) + " 份饼添加" + HeldFillingName(held);
             if (s == Spot.Water) return "接水";
             if (s == Spot.Mixing && CanMix(At(s))) return MixWorkName(At(s));
@@ -782,6 +794,7 @@ namespace MeowKitchen
         }
         public void Work(Spot s, float dt)
         {
+            if (IsKitchenFridge(s)) { WorkMagicFridge(dt); return; }
             if (!useSharedBowl && CanWorkPlate(At(s))) { WorkPlate(At(s), dt); return; }
             if (s == Spot.Mixing) { WorkMix(At(s), dt); return; }
             if (!CanHold(s)) return;
@@ -840,6 +853,7 @@ namespace MeowKitchen
             }
             if (TryTapFilling(At(s))) return true;
             if (CanHold(s)) return false;
+            if (IsKitchenFridge(s)) return PressMagicFridge(s);
             if (IsBakingSpot(s)) {
                 BakingPan oven = PanState(s);
                 if (oven.Cake == null && IsHeld(Kind.Batter)) {
@@ -1179,10 +1193,76 @@ namespace MeowKitchen
             if (item != null && item.kind == Kind.OpenCake) return "F 拿起饼；先装进圆盘，才能加料和对折";
             return item == null ? "空位置" : "空手 F · 拿起" + item.Name;
         }
+        bool HasEmptyMagicBowl
+        {
+            get
+            {
+                if (held == null) return false;
+                bool bowl = held.kind == Kind.SmallBowl && held.sharedBowl;
+                if (!bowl && !useSharedBowl) bowl = held.kind == Kind.Bowl;
+                return bowl && held.contents.Count == 0 && held.cakes.Count == 0;
+            }
+        }
+
+        string MagicFridgeHint()
+        {
+            if (magicFridge.phase == MagicFridgePhase.Done)
+                return HasEmptyMagicBowl ? "F · 接一份草莓酱" : "快拿空小碗，草莓酱在等您！";
+            if (magicFridge.phase == MagicFridgePhase.Loaded || magicFridge.phase == MagicFridgePhase.Working)
+                return "按住 F · 草莓变身中……";
+            if (held == null) return "先拿一颗整颗草莓";
+            if (held.kind == Kind.Strawberry) return "F · 送草莓进去！";
+            return "这个魔法只认整颗草莓喵";
+        }
+
+        bool PressMagicFridge(Spot s)
+        {
+            if (magicFridge.phase == MagicFridgePhase.Idle)
+            {
+                string reason;
+                if (magicFridge.TryInsert(held, out reason))
+                {
+                    held = null;
+                    message = "草莓送进去了，按住 F 两秒。";
+                    return true;
+                }
+                message = reason;
+                return false;
+            }
+            if (magicFridge.phase == MagicFridgePhase.Done)
+            {
+                if (!HasEmptyMagicBowl)
+                {
+                    message = "快拿空小碗，草莓酱在等您！";
+                    return false;
+                }
+                Item jam;
+                string reason;
+                if (magicFridge.TryTake(out jam, out reason))
+                {
+                    held = jam;
+                    message = "铛铛！草莓酱变好啦！";
+                    return true;
+                }
+                message = reason;
+                return false;
+            }
+            message = "按住 F 让草莓变身。";
+            return false;
+        }
+
+        void WorkMagicFridge(float dt)
+        {
+            magicFridge.Work(dt, config.processingSeconds);
+            message = magicFridge.phase == MagicFridgePhase.Done
+                ? "铛铛！草莓酱变好啦！快拿空小碗接住。"
+                : "草莓变身中……";
+        }
+
         public string Hint(Spot s)
         {
             if (economy && IsColdStorageEntry(s)) return "F · 打开冷冻柜";
-            if (economy && IsKitchenFridge(s)) return "厨房冰箱 · 神奇的冰箱待接入";
+            if (economy && IsKitchenFridge(s)) return MagicFridgeHint();
             if (s == Spot.PlateShelf && useSharedBowl && At(s) == null) return "脏盘子 · 空手到洗碗水槽按 F 洗盘";
             if (s == Spot.Flour) return flourStock <= 0 ? "面粉已用完" : CanTakeFlour ? "F · 取面粉" : useSharedBowl ? "拿空的白色小碗来取面粉" : "拿空铁盆来取面粉";
             if (CanHold(s)) return "按住 F · " + WorkName(s) + "（松开保留进度）";

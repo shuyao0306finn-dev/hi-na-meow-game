@@ -214,6 +214,7 @@ namespace MeowKitchen
                 case Kind.Ham:
                     DrawFood("WholeHam",root.transform,.36f,Vector3.zero); break;
                 case Kind.FlossJar: DrawFood("PorkFlossBowl",root.transform,.43f,Vector3.zero); break;
+                case Kind.Strawberry: DrawFood("StrawberryPieces",root.transform,.25f,Vector3.zero); break;
                 case Kind.StrawberryJar: DrawFood("StrawberryBowl",root.transform,.43f,Vector3.zero); break;
                 case Kind.CreamBottle: DrawFood("LiquidCreamBowl",root.transform,.43f,Vector3.zero); break;
                 case Kind.CreamJar: case Kind.WhippedCream: DrawFood("WhippedCreamBowl",root.transform,.43f,Vector3.zero); break;

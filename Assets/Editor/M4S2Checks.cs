@@ -49,10 +49,10 @@ public static class M4S2Checks
             KitchenModel.IsKitchenFridge(Spot.CreamShelf).ToString().ToLowerInvariant(), KitchenModel.IsKitchenFridge(Spot.CreamShelf));
         Check(rows, ref pass, ref fail, "cold-entry-potato-false", "false",
             KitchenModel.IsColdStorageEntry(Spot.PotatoShelf).ToString().ToLowerInvariant(), !KitchenModel.IsColdStorageEntry(Spot.PotatoShelf));
-        Check(rows, ref pass, ref fail, "kitchen-hint-strawberry", "contains 厨房冰箱",
-            m.Hint(Spot.StrawberryShelf), m.Hint(Spot.StrawberryShelf).Contains("厨房冰箱"));
-        Check(rows, ref pass, ref fail, "kitchen-hint-cream", "contains 厨房冰箱",
-            m.Hint(Spot.CreamShelf), m.Hint(Spot.CreamShelf).Contains("厨房冰箱"));
+        Check(rows, ref pass, ref fail, "kitchen-hint-strawberry", "contains 先拿一颗整颗草莓",
+            m.Hint(Spot.StrawberryShelf), m.Hint(Spot.StrawberryShelf).Contains("先拿一颗整颗草莓"));
+        Check(rows, ref pass, ref fail, "kitchen-hint-cream", "contains 先拿一颗整颗草莓",
+            m.Hint(Spot.CreamShelf), m.Hint(Spot.CreamShelf).Contains("先拿一颗整颗草莓"));
 
         bool emptyTake = c.CanTakeCold(SupplySku.Ham, out why);
         Check(rows, ref pass, ref fail, "can-take-empty-stock", "false", emptyTake.ToString().ToLowerInvariant(), !emptyTake);

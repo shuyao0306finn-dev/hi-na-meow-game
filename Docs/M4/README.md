@@ -61,3 +61,12 @@ S1 边界：不接 `TryTakeCold/TryPutBackCold`，卡片按钮仍是禁用的程
 - `Assets/Editor/M4S2Checks.cs`：只跑按钮门禁的只读性与拒绝原因检查，不启动 Play Mode。
 
 S2 边界：不改正式模式的小碗/一盘一份语义（留给 Q1）；淡奶油在正式模式没有空小碗时按钮保持禁用并显示原因。
+
+
+## F1
+
+- `Assets/Scripts/KitchenModel.cs`：新增 `Kind.Strawberry`；`Ingredient.Strawberry` 原料改为整颗、成品为草莓酱；`MagicFridgeState` 接入 `StrawberryShelf`/`CreamShelf` 两层厨房冰箱。
+- `Assets/Scripts/IntroduceAndFridgeContracts.cs`：`MagicFridgeState` 增加放入/按住 F/松键保留/成品取出的状态机。
+- `Assets/Editor/M4F1Checks.cs`：只跑整颗草莓与神奇冰箱状态机检查，不启动 Play Mode。
+
+F1 边界：仍用程序占位视觉；正式冰箱动画、烟雾与音效不做；未切换正式小碗语义，当前允许空铁盆作为取酱容器的过渡兜底，Q1 再收口为小碗。
