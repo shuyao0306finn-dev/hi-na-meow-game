@@ -162,8 +162,9 @@ namespace MeowKitchen
             started = false;
             playerStartInputGate = true;
             blockHeldKey = true;
+            openingStartSoundPlayed = false;
 
-            if (audioSource != null) audioSource.Stop();
+            StopTransientAudio();
             if (pref != null) ApplyBgm(pref.bgmOn, pref.musicVolume);
 
             RefreshVisuals(true);

@@ -94,11 +94,27 @@ namespace MeowKitchen
         public OpeningUiAssets openingUiAssets;
         internal OpeningMenuView openingMenu;
         bool openingSelectionShown;
+        bool openingStartSoundPlayed;
         internal bool OpeningUiEnabled => !formalWorld && !automated && !m2Smoke && openingUiAssets != null && openingUiAssets.IsComplete;
 
         internal void ShowOpeningSelection()
         {
-            if (OpeningUiEnabled && !started) openingSelectionShown = true;
+            if (OpeningUiEnabled && !started)
+            {
+                PlayOpeningStartSoundOnce();
+                openingSelectionShown = true;
+            }
+        }
+
+        /// <summary>
+        /// 一次开局序列只播一次“开始游玩”。主菜单进入选猫页时消费掉；
+        /// 重开后直接回到选猫页（没有主菜单）时由确认按钮消费。
+        /// </summary>
+        internal void PlayOpeningStartSoundOnce()
+        {
+            if (openingStartSoundPlayed) return;
+            openingStartSoundPlayed = true;
+            PlayStartPlay();
         }
 
         internal void ReturnToOpeningMenu()
@@ -106,6 +122,7 @@ namespace MeowKitchen
             if (OpeningUiEnabled && !started)
             {
                 openingSelectionShown = false;
+                openingStartSoundPlayed = false;
                 SelectedPlayerId = PlayerId.OrangeWhite;
             }
         }
@@ -117,6 +134,7 @@ namespace MeowKitchen
             RestartLegacy();
             started = false;
             openingSelectionShown = true;
+            openingStartSoundPlayed = false;
             ConfirmedPlayerId = null;
             SelectedPlayerId = PlayerId.OrangeWhite;
             PlayerStartsAccepted = 0;

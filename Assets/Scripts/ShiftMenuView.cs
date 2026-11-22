@@ -158,7 +158,7 @@ namespace MeowKitchen
             listenersBound = true;
 
             if (introStartButton != null)
-                introStartButton.onClick.AddListener(() => Dispatch(M3UiCommand.StartShift));
+                introStartButton.onClick.AddListener(() => { if (game != null) game.PlayStartPlay(); Dispatch(M3UiCommand.StartShift); });
             if (introQuitButton != null)
                 introQuitButton.onClick.AddListener(() => Dispatch(M3UiCommand.Quit));
 

@@ -62,6 +62,7 @@ namespace MeowKitchen
         readonly List<string> reviewRowIds = new List<string>();
         bool reviewsDirty = true;
         int lastReviewCount = -1;
+        int lastTypingReviewCount = -1;
 
         // 上新
         readonly RectTransform[] unlockRows = new RectTransform[6];
@@ -137,7 +138,9 @@ namespace MeowKitchen
             reviewRows.Clear();
             reviewRowIds.Clear();
             lastReviewCount = -1;
+            lastTypingReviewCount = -1;
             reviewsDirty = true;
+            if (game != null) game.StopReviewTyping();
 
             if (content != null)
             {
@@ -350,8 +353,9 @@ namespace MeowKitchen
             // 只开关子节点，不关自己：关掉根节点会让 LateUpdate 停摆，平板再也打不开。
             if (scrimRoot != null && scrimRoot.gameObject.activeSelf != open) scrimRoot.gameObject.SetActive(open);
             if (frame != null && frame.gameObject.activeSelf != open) frame.gameObject.SetActive(open);
-            if (!open) return;
+            if (!open) { if (game != null) game.StopReviewTyping(); return; }
             if (opening && TryGetComponent(out Animator pageMotion)) pageMotion.Play("Enter", 0, 0f);
+            if (tablet.Current != TabletApp.Reviews && game != null) game.StopReviewTyping();
 
             bool desktopOpen = tablet.Current == TabletApp.Desktop;
             if (desktop != null && desktop.gameObject.activeSelf != desktopOpen) desktop.gameObject.SetActive(desktopOpen);
@@ -427,6 +431,11 @@ namespace MeowKitchen
             int count = game.model.reviews.Count;
             if (force || count != lastReviewCount) { reviewsDirty = true; lastReviewCount = count; }
             if (reviewsDirty) RebuildReviews();
+            if (game.model.reviews.HasUnread && count != lastTypingReviewCount)
+            {
+                lastTypingReviewCount = count;
+                game.PlayReviewTyping();
+            }
 
             if (summaryText != null)
                 summaryText.text = "共 " + count + " 条　·　均分 " + game.model.reviews.AverageStarsText

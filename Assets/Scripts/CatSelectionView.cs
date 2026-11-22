@@ -735,7 +735,11 @@ namespace MeowKitchen
             if (game == null) return;
             bool accepted = game.ConfirmPlayer(game.SelectedPlayerId);
             if (accepted)
+            {
+                // 主菜单进入时已经播过就跳过；重开直接回选猫页时在这里补一次。
+                game.PlayOpeningStartSoundOnce();
                 ClearSelectionFocus();
+            }
             Refresh();
         }
 
