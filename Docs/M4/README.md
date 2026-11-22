@@ -1,4 +1,4 @@
-# M4 C1/C2 程序契约
+# M4 C1/C2/I1 程序契约
 
 本目录只登记契约与预期差异，不登记验收通过结论。
 
@@ -17,3 +17,10 @@ C1 边界：只写合同和空壳，不接入 `KitchenModel`、`CommerceState`�
 - `Assets/Editor/M4C2Checks.cs`：只跑教程 ID/文本/优先级合同检查，不跑 M2/M3 全量，不启动 Play Mode。
 
 C2 边界：新 6 个 ID 的实际 `IsTriggered/IsCompleted` 由 T1/T2 接入 `FirstDayDirector` 后补齐；C2 不读模型、不写模型、不改 HUD。
+
+## I1
+
+- `Assets/Scripts/KitchenModel.cs`：正式模式新增 `coldStock`（火腿/草莓/淡奶油，首日各 0），新增 `ColdStockOf`、`ColdReservedOf` 与 `ColdCapacityPerItem`；`formalShelf` 收窄为土豆/肉松/巧克力三架。
+- `Assets/Editor/M4I1Checks.cs`：只跑冷柜库存与正式货架收窄检查，不跑 M2/M3 全量，不启动 Play Mode。
+
+I1 边界：只落模型库存与货架表；订货路由、冷柜页、UI 和取放命令分别留给 I2/S1。

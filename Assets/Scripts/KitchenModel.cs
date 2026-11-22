@@ -115,17 +115,13 @@ namespace MeowKitchen
         };
 
         /// <summary>
-        /// M2-E2：正式模式的 active shelf 表。legacy 那张三架表保持不动 —— M0/M1 的
-        /// <c>ShelfSpots.Length == 3</c> 断言与「淡奶油没有货架，余量不动」都读的是它。
-        /// 这张表只在 <c>enableEconomy = true</c> 时生效，六种需要真实取货的原料各有一架。
+        /// M4-I1：正式模式只保留常温货架。火腿、草莓、淡奶油改由冷柜/场景工位处理，
+        /// 不再从 formalShelf 直接取料；legacy 的三架表保持不动。
         /// </summary>
         static readonly Dictionary<Spot, Ingredient> formalShelf = new Dictionary<Spot, Ingredient> {
             { Spot.PotatoShelf, Ingredient.Potato },
-            { Spot.HamShelf, Ingredient.Ham },
             { Spot.ChocolateShelf, Ingredient.Chocolate },
             { Spot.FlossShelf, Ingredient.Floss },
-            { Spot.StrawberryShelf, Ingredient.Strawberry },
-            { Spot.CreamShelf, Ingredient.Cream },
         };
 
         public static bool TryFromShelf(Spot spot, out IngredientDef def)
@@ -419,6 +415,41 @@ namespace MeowKitchen
         bool CanTakeFlour => useSharedBowl ? HasEmptySharedBowl : IsHeld(Kind.Bowl);
         /// <summary>D1b：每种货架食材的剩余份数。加火腿架／巧克力架只是多两个键。</summary>
         public readonly Dictionary<Ingredient, int> shelfStock = new Dictionary<Ingredient, int>();
+
+        /// <summary>M4-I1：正式模式冷冻柜三料库存；旧模式保持空表，不参与旧六键库存。</summary>
+        public readonly Dictionary<Ingredient, int> coldStock = new Dictionary<Ingredient, int>();
+        public const int ColdCapacityPerItem = IntroduceAndFridgeContract.ColdCapacityPerItem;
+
+        /// <summary>冷冻柜库存只读入口；非冷料返回 0，不建键。</summary>
+        public int ColdStockOf(Ingredient id)
+        {
+            if (!IntroduceAndFridgeContract.IsCold(id)) return 0;
+            int n;
+            return coldStock.TryGetValue(id, out n) ? n : 0;
+        }
+
+        /// <summary>
+        /// M4-I1：待收箱对冷柜的预留份数。I2 接收箱路由后继续复用此口径；
+        /// 没有箱子、非冷料或旧模式时返回 0。
+        /// </summary>
+        public int ColdReservedOf(Ingredient id)
+        {
+            SupplySku sku;
+            if (!TrySupplySkuOf(id, out sku)) return 0;
+            if (commerce == null || !commerce.BoxWaiting || commerce.Box == null) return 0;
+            return commerce.Box.PacksOf(sku) * IntroduceAndFridgeContract.ColdUnitsPerPack;
+        }
+
+        static bool TrySupplySkuOf(Ingredient id, out SupplySku sku)
+        {
+            switch (id)
+            {
+                case Ingredient.Ham: sku = SupplySku.Ham; return true;
+                case Ingredient.Strawberry: sku = SupplySku.Strawberry; return true;
+                case Ingredient.Cream: sku = SupplySku.Cream; return true;
+                default: sku = SupplySku.Flour; return false;
+            }
+        }
         /// <summary>兼容属性：M0 的断言还在读 potatoStock（等价于 shelfStock[Potato]）。</summary>
         public int potatoStock {
             get { int n; return shelfStock.TryGetValue(Ingredient.Potato, out n) ? n : 0; }
@@ -510,11 +541,15 @@ namespace MeowKitchen
             firstPan.Clear(); secondPan.Clear();
             held = null; waitingTime = 0; flourStock = 8;
             shelfStock.Clear();
+            coldStock.Clear();
             if (economy) {
                 // M2-E1（冻结点④）：正式模式初始 粉8 / 土豆4 / 其余0（v1.7 §12.2）。
-                // 其余五种原料必须靠教学解锁后订货才拿得到，所以开局就是 0，不给"试作余量"。
+                // M4-I1：火腿/草莓/奶油另立冷柜账，首日各 0；常温室只保留土豆/肉松/巧克力。
                 foreach (IngredientDef def in Ingredients.All)
                     shelfStock[def.id] = def.id == Ingredient.Potato ? EconomyPotatoStock : 0;
+                coldStock[Ingredient.Ham] = 0;
+                coldStock[Ingredient.Strawberry] = 0;
+                coldStock[Ingredient.Cream] = 0;
             } else {
                 foreach (IngredientDef def in Ingredients.All) shelfStock[def.id] = config.prototypeShelfStock;
             }
