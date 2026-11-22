@@ -144,6 +144,8 @@ namespace MeowKitchen
             bool hasUnread = model.rated != null && model.HasUnreadReviews;
             bool allOrdersDone = model.AllOrdersDone;
 
+            if (!game.cookingHud)
+            {
             // 1/2/3：旧 HUD 无条件常驻的标题、订单、可做三块。
             SetActive(titleText, true);
             SetActive(titleMeta, true);
@@ -206,6 +208,14 @@ namespace MeowKitchen
             SetActive(unreadDot, hasUnread);
             SetActive(unreadLabel, hasUnread);
             if (hasUnread) SetText(unreadLabel, "Tab · 新评价");
+            }
+            else
+            {
+                foreach (Transform child in frame)
+                    if (child.name.StartsWith("Title") || child.name.StartsWith("Order") ||
+                        child.name.StartsWith("Next") || child.name.StartsWith("Pan") || child.name.StartsWith("Unread"))
+                        SetActive(child, false);
+            }
 
             SetActive(crosshair, interaction);
             // The artist kitchen is waiting for replacement bottom HUD art.

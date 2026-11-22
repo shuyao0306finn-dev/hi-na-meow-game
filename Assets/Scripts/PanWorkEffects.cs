@@ -1,0 +1,95 @@
+
+using UnityEngine;
+
+namespace MeowKitchen
+{
+    public sealed class PanWorkEffects : MonoBehaviour
+    {
+        [SerializeField] ParticleSystem food, foam, water, splash, cutCloud;
+        Spot? activeSpot;
+        bool washing;
+        bool frozen;
+
+        public void Present(KitchenWorld world, Spot? work, bool wash, bool paused)
+        {
+            if (work != activeSpot)
+            {
+                activeSpot = work;
+                cutCloud.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+                food.Stop(true, work.HasValue ? ParticleSystemStopBehavior.StopEmittingAndClear : ParticleSystemStopBehavior.StopEmitting);
+                if (work.HasValue)
+                {
+                    Vector3 origin=world.stations[work.Value].Placement();
+                    Vector3 cloudCenter=origin;
+                    if(work.Value==Spot.Board && world.placedVisuals.TryGetValue(Spot.Board,out var visual))
+                    {
+                        var renderers=visual.GetComponentsInChildren<Renderer>();
+                        Bounds bounds=renderers[0].bounds;
+                        foreach(var renderer in renderers)bounds.Encapsulate(renderer.bounds);
+                        origin=new Vector3(bounds.center.x,bounds.max.y+.015f,bounds.center.z);
+                        cloudCenter=bounds.center;
+                    }
+                    else origin+=Vector3.up*.095f;
+                    Transform fixture=world.stations[work.Value].binding.transform.parent;
+                    Bounds fixtureBounds=fixture.GetComponent<MeshRenderer>().bounds;
+                    float coverWidth=work==Spot.Board
+                        ? Mathf.Max(fixtureBounds.size.x,fixtureBounds.size.z)*1.55f
+                        : Mathf.Min(fixtureBounds.size.x,fixtureBounds.size.z)*1.50f;
+                    food.transform.position=origin;
+                    var shape=food.shape;
+                    shape.radius=coverWidth*.18f;
+                    food.Play();
+                    food.Emit(32);
+                    if(work!=Spot.Board)
+                        cloudCenter=origin+Vector3.up*.045f;
+                    var cloudMain=cutCloud.main;
+                    cloudMain.startSize=new ParticleSystem.MinMaxCurve(coverWidth*.40f,coverWidth*.52f);
+                    var cloudShape=cutCloud.shape;
+                    cloudShape.radius=coverWidth*.26f;
+                    cloudShape.scale=new Vector3(1f,.45f,1f);
+                    cutCloud.transform.position=cloudCenter;
+                    cutCloud.Play();
+                    cutCloud.Emit(36);
+                }
+            }
+            if (wash != washing)
+            {
+                washing = wash;
+                foam.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+                water.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+                splash.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+                if (wash)
+                {
+                    Transform sink=world.stations[Spot.DishSink].binding.transform.parent;
+                    foam.transform.position=sink.Find("Pan wash foam").position;
+                    water.transform.position=sink.Find("Pan wash water").position;
+                    water.transform.rotation=Quaternion.Euler(90f,0f,0f);
+                    Debug.Log("PAN_WASH_PLACEMENT foam="+foam.transform.position.ToString("F3")+" water="+water.transform.position.ToString("F3"));
+                    splash.transform.position=foam.transform.position+Vector3.up*.025f;
+                    foam.Play(); water.Play(); splash.Play();
+                }
+            }
+            SetPaused(paused);
+        }
+
+        public void SetPaused(bool paused)
+        {
+            if (frozen == paused) return;
+            frozen = paused;
+            foreach (ParticleSystem particles in new[] { food, foam, water, splash, cutCloud })
+            {
+                if (paused) particles.Pause();
+                else if (particles == cutCloud ? activeSpot.HasValue : particles == food ? activeSpot.HasValue : washing) particles.Play();
+            }
+        }
+
+        public Vector3 WashImpactPosition => foam.transform.position;
+        public Vector3 WaterPosition => water.transform.position;
+        public int LiveFoodCount => food.particleCount;
+        public bool FoodCovered => cutCloud.isEmitting && cutCloud.particleCount>=12;
+        public float WorkCoverWidth => cutCloud.shape.radius/.26f;
+        public int LiveFoamCount => foam.particleCount;
+        public bool FoodPlaying => activeSpot.HasValue && food.isEmitting;
+        public bool WashPlaying => foam.isPlaying && water.isPlaying && splash.isPlaying;
+    }
+}

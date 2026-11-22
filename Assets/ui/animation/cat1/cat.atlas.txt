@@ -1,0 +1,6 @@
+cat.png
+size:415,341
+filter:Linear,Linear
+01_选猫和起名画布_0000s_0003s_0003_图层26
+bounds:2,2,411,337
+offsets:0,1,411,339

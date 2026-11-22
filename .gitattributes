@@ -1,5 +1,8 @@
 * text=auto eol=lf
 # Unity's serializers emit trailing spaces on empty YAML values.
+*.prefab -whitespace
+*.controller -whitespace
+*.anim -whitespace
 *.asset -whitespace
 *.unity -whitespace
 *.meta -whitespace

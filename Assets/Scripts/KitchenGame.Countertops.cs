@@ -16,6 +16,7 @@ namespace MeowKitchen
                 if (!focus || formalWorld || !world.usingKitchenArt) return focus;
                 if (floorFocus || countertopAimed || groundAimed) return null;
                 Spot spot = focus.spot;
+                if (spot == Spot.PlateShelf && model.MustWashPlates && model.At(spot) == null) return focus;
                 if (spot == Spot.Filling2) return !model.useChilledFoodLayout && model.held?.kind == Kind.WhippedCream ? focus : null;
                 if (!IsGeneralSurfaceStation(spot)) return focus;
                 if (model.At(spot) != null) return focus;
