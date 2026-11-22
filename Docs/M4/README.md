@@ -70,3 +70,12 @@ S2 边界：不改正式模式的小碗/一盘一份语义（留给 Q1）；淡�
 - `Assets/Editor/M4F1Checks.cs`：只跑整颗草莓与神奇冰箱状态机检查，不启动 Play Mode。
 
 F1 边界：仍用程序占位视觉；正式冰箱动画、烟雾与音效不做；未切换正式小碗语义，当前允许空铁盆作为取酱容器的过渡兜底，Q1 再收口为小碗。
+
+
+## F2
+
+- `Assets/Scripts/KitchenModel.cs`：新增 `ClearMagicFridgeForDayEnd()`；`Reset()` 走 `MagicFridgeState.ResetDay()`；`HamShelf` 是仓库冷冻柜入口，`StrawberryShelf`/`CreamShelf` 是厨房冰箱。
+- `Assets/Editor/M4F2Checks.cs`：检查松键保留、跨层共用状态、无空碗拒绝、取酱不重复扣料、日结清空与错误原料。
+- 音效只沿用既有 `fridge_open` / `finish` cue，不新增音频资源。
+
+F2 边界：通用台面/手持的跨日清理仍归 D3；F2 只清神奇冰箱加工态。

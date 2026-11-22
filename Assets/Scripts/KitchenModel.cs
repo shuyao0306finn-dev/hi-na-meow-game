@@ -580,7 +580,7 @@ namespace MeowKitchen
             commerce.Reset("R" + roundCount);
             // M2-W1：洗碗演出也必须归零，否则重开后残留的 2 秒会计进新一局。
             wash.Reset();
-            magicFridge.Reset();
+            magicFridge.ResetDay();
             rated = null;
             ranking = 0;
             book.Reset();
@@ -1193,6 +1193,12 @@ namespace MeowKitchen
             if (item != null && item.kind == Kind.OpenCake) return "F 拿起饼；先装进圆盘，才能加料和对折";
             return item == null ? "空位置" : "空手 F · 拿起" + item.Name;
         }
+        /// <summary>M4-F2：日结只清神奇冰箱的加工态；台面/手持的通用清理由 D3 的跨日流程负责。</summary>
+        public void ClearMagicFridgeForDayEnd()
+        {
+            magicFridge.ResetDay();
+        }
+
         bool HasEmptyMagicBowl
         {
             get
