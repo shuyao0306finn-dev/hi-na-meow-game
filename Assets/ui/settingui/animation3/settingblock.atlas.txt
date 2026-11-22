@@ -1,0 +1,9 @@
+settingblock.png
+size:1067,189
+filter:Linear,Linear
+调整大小条
+bounds:2,155,895,32
+offsets:567,428,1920,1080
+长条框_0000_图层-2
+bounds:2,2,1063,151
+offsets:0,0,1063,152

@@ -1,0 +1,6 @@
+settingblock.png
+size:74,69
+filter:Linear,Linear
+长条框_0001_返回上一级按钮
+bounds:2,2,65,70
+rotate:90

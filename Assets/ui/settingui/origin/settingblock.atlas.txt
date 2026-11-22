@@ -1,0 +1,6 @@
+settingblock.png
+size:130,61
+filter:Linear,Linear
+未标题-1_0000_恢复默认
+bounds:2,2,126,57
+offsets:0,0,126,58

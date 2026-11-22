@@ -1,0 +1,5 @@
+settingblock.png
+size:110,40
+filter:Linear,Linear
+长条框_0000_自动保存
+bounds:2,2,106,36

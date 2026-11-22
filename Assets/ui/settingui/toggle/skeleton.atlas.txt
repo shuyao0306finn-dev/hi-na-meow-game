@@ -1,0 +1,7 @@
+skeleton.png
+size:355,67
+filter:Linear,Linear
+未标题-1_0000_关闭按钮
+bounds:2,2,171,63
+未标题-1_0001_打开按钮
+bounds:175,2,178,63
