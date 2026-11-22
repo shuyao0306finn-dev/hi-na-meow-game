@@ -64,6 +64,7 @@ namespace MeowKitchen
                 if (uiLayer >= 0) SetLayerRecursive(esGo, uiLayer);
             }
 
+            OpeningUiAssets opening = game.OpeningUiEnabled ? game.openingUiAssets : null;
             // S3：先装常驻 HUD，再装平板，确保模态平板始终盖在 HUD 之上。
             var hudPrefab = Resources.Load<GameObject>(HudResource);
             if (hudPrefab != null)
@@ -74,11 +75,12 @@ namespace MeowKitchen
                 var hud = hudGo.GetComponent<HudView>();
                 if (hud == null) hud = hudGo.AddComponent<HudView>();
                 hud.Bind(game, canvas, scaler);
+                if (opening != null) hud.HideBeforeOpening();
                 game.hudView = hud;
             }
             else Debug.LogWarning("[MeowKitchen] 缺少 Resources/" + HudResource + ".prefab，HUD 未安装。");
 
-            var tabletPrefab = Resources.Load<GameObject>(TabletResource);
+            var tabletPrefab = opening != null ? opening.tablet : Resources.Load<GameObject>(TabletResource);
             TabletView view = null;
             if (tabletPrefab == null)
             {
@@ -95,12 +97,25 @@ namespace MeowKitchen
             }
 
             // S4：开场、暂停菜单位于平板之上，沿用旧 OnGUI 的页面优先级。
-            game.introView = InstallShiftMenu(IntroResource, "Intro", game, canvas, scaler, uiLayer);
+            if (opening == null)
+                game.introView = InstallShiftMenu(IntroResource, "Intro", game, canvas, scaler, uiLayer);
+            else
+            {
+                var front = new GameObject("Opening menus", typeof(RectTransform));
+                var rect = (RectTransform)front.transform;
+                rect.SetParent(canvasGo.transform, false);
+                rect.anchorMin = Vector2.zero;
+                rect.anchorMax = Vector2.one;
+                rect.offsetMin = rect.offsetMax = Vector2.zero;
+                game.openingMenu = front.AddComponent<OpeningMenuView>();
+                game.openingMenu.Bind(game, opening);
+                if (uiLayer >= 0) SetLayerRecursive(front, uiLayer);
+            }
             game.pauseView = InstallShiftMenu(PauseResource, "Pause", game, canvas, scaler, uiLayer);
 
             // M3-D3：结束两态只装在 formalWorld 的同一 Canvas 下。结束层插在 Pause 之前，
             // 让正式暂停/重开确认在结束时仍保持最高优先级；旧模式不创建、层级不变。
-            if (game.formalWorld)
+            if (game.formalWorld || opening != null)
             {
                 GameObject endGo = new GameObject(EndShiftView.RootName, typeof(RectTransform));
                 endGo.transform.SetParent(canvas.transform, false);
@@ -109,7 +124,7 @@ namespace MeowKitchen
                 if (uiLayer >= 0) SetLayerRecursive(endGo, uiLayer);
                 EndShiftView endView = endGo.AddComponent<EndShiftView>();
                 game.endShiftView = endView;
-                endView.Bind(game, canvas, scaler);
+                endView.Bind(game, canvas, scaler, opening?.endShift);
 
                 // M3-D2：四卡选猫页仍是正式开局的唯一首页；最后装配，盖在结束层与暂停页之上。
                 // A2 结束页与选猫页都挂在同一 Canvas 下，不另建 Canvas 或 Collider。
@@ -119,7 +134,7 @@ namespace MeowKitchen
                 CatSelectionView selection = catGo.AddComponent<CatSelectionView>();
                 // 先挂到 game 再 Bind：Bind 内的首次 Refresh 会立即走核心的 Owner/PresentationReady 门。
                 game.catSelectionView = selection;
-                selection.Bind(game, canvas, scaler);
+                selection.Bind(game, canvas, scaler, opening?.catSelection);
             }
 
             return view;

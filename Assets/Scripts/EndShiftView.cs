@@ -105,7 +105,7 @@ namespace MeowKitchen
         /// <summary>
         /// 注入本局游戏和共享 Canvas。只接受第一次绑定；换绑其他 KitchenGame 会被拒绝。
         /// </summary>
-        public void Bind(KitchenGame owner, Canvas ownerCanvas, CanvasScaler ownerScaler)
+        public void Bind(KitchenGame owner, Canvas ownerCanvas, CanvasScaler ownerScaler, GameObject playtestPrefab = null)
         {
             if (owner == null)
             {
@@ -124,7 +124,12 @@ namespace MeowKitchen
             scaler = ownerScaler;
 
             EnsureBuilt();
-            LoadContract();
+            if (playtestPrefab)
+            {
+                InstallPage(playtestPrefab);
+                PresentationReady = formalPage != null;
+            }
+            else LoadContract();
             InjectFont();
             Refresh();
         }
@@ -137,7 +142,7 @@ namespace MeowKitchen
         {
             if (game == null || !built) return;
 
-            if (!game.formalWorld)
+            if (!game.formalWorld && !game.OpeningUiEnabled)
             {
                 ApplyVisibility(false, DayPhase.SelectCat);
                 return;
@@ -408,6 +413,11 @@ namespace MeowKitchen
                 return;
             }
 
+            InstallPage(prefab);
+        }
+
+        void InstallPage(GameObject prefab)
+        {
             GameObject page = Instantiate(prefab, contentRoot, false);
             page.name = FormalPageNodeName;
             RectTransform rect = page.transform as RectTransform;

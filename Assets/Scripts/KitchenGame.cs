@@ -70,8 +70,17 @@ namespace MeowKitchen
         {
             Application.targetFrameRate=60; Application.runInBackground=true;
             // M2-U2：-economy 启动参数可覆盖场景里的开关，方便独立播放器验正式模式。
-            bool wantEconomy = formalWorld || economyMode || Array.IndexOf(Environment.GetCommandLineArgs(),"-economy")>=0;
-            model=new KitchenModel(settings, null, wantEconomy);
+
+            automated=Array.IndexOf(Environment.GetCommandLineArgs(),"-prototype-smoke")>=0;
+            m2Smoke=Array.IndexOf(Environment.GetCommandLineArgs(),"-m2-smoke")>=0;
+#if UNITY_EDITOR
+            automated |= UnityEditor.SessionState.GetBool("MeowKitchen.PlaySmoke",false);
+            m2Smoke |= UnityEditor.SessionState.GetBool("MeowKitchen.M2Smoke",false);
+#endif
+            bool wantEconomy = formalWorld || (economyMode && !automated) || Array.IndexOf(Environment.GetCommandLineArgs(),"-economy")>=0;
+            bool artCheck = Array.IndexOf(Environment.GetCommandLineArgs(),"-art-interaction-check")>=0;
+            // The older diagnostic suites still exercise the original inventory contract.
+            model=new KitchenModel(settings, null, wantEconomy, shareSingleBowl: !formalWorld && !automated && !m2Smoke);
             model.useChilledFoodLayout = !formalWorld;
             world=gameObject.AddComponent<KitchenWorld>();
             if(formalWorld) world.BuildDiagnosticHost();
@@ -83,40 +92,36 @@ namespace MeowKitchen
             clickClip=Tone(620,.07f); finishClip=Tone(860,.17f); warningClip=Tone(340,.24f);
             bgmLoop=Tone(196,.5f);
             bgmSource=gameObject.AddComponent<AudioSource>(); bgmSource.clip=bgmLoop; bgmSource.loop=true; bgmSource.playOnAwake=false;
-            pref=new LocalSettings();
+            bool openingSmoke = Array.IndexOf(Environment.GetCommandLineArgs(), "-opening-ui-smoke") >= 0;
+            pref = openingSmoke ? new LocalSettings(new MemoryStore()) : new LocalSettings();
             ApplyLights(pref.lightsOn);
             ApplyBgm(pref.bgmOn,pref.musicVolume);
             if(!formalWorld) {
                 RefreshVisuals(); MoveCamera(true);
             }
-            automated=Array.IndexOf(Environment.GetCommandLineArgs(),"-prototype-smoke")>=0;
-            // Q1：M2 全量烟测走自己的开关，和旧烟测并列而不是寄生在上面——
-            // 旧烟测只证 M1 的 25 组还在，M2 烟测还要证 16 组判据、两条工位 route 与企业模式。
-            m2Smoke=Array.IndexOf(Environment.GetCommandLineArgs(),"-m2-smoke")>=0;
-#if UNITY_EDITOR
-            automated |= UnityEditor.SessionState.GetBool("MeowKitchen.PlaySmoke",false);
-            m2Smoke |= UnityEditor.SessionState.GetBool("MeowKitchen.M2Smoke",false);
-#endif
             // S2：uGUI 骨架由这里拉起来（I-30 —— 场景每次被 Prepare() 重建，prefab 不能摆进场景）。
             // 放在光标逻辑之前：RefreshCursor 依赖 tablet.IsOpen，而 UI 本身不改任何状态。
+            if (artCheck && !formalWorld) automated = true;
             tabletView=KitchenUi.Install(this,transform);
             if(formalWorld) InitializeFormalWorld();
             // 正式模式的缺件 gate 优先于一切旧 smoke 开关；旧模式分支保持原样。
-            if(!formalWorld && Array.IndexOf(Environment.GetCommandLineArgs(),"-art-interaction-check")>=0) { automated=true; started=true; StartCoroutine(RunArtInteractionCheck()); }
+            if(!formalWorld && artCheck) { automated=true; started=true; StartCoroutine(RunArtInteractionCheck()); }
             else if(!formalWorld && m2Smoke) { automated=true; started=true; StartCoroutine(RunM2Smoke()); }
             else if(!formalWorld && automated) { started=true; StartCoroutine(RunSmoke()); }
             else RefreshCursor();
+            if (openingSmoke) StartCoroutine(RunOpeningUiCheck());
         }
         void Update()
         {
             // 开局确认/重开后的松键门必须先于 automated / FormalBlocked 早退，
             // 否则残留的按住键会在页面恢复后直接漏进厨房；它本身不是暂停源。
-            bool startInputHold = formalWorld && PlayerStartInputShouldHold();
+            bool startInputHold = (formalWorld || OpeningUiEnabled) && PlayerStartInputShouldHold();
             if(automated) return;
             if(formalWorld && FormalBlocked) { RefreshCursor(); return; }
             // U1：Esc 的优先级固定 —— 重开确认 → 平板（软件内先回桌面，桌面再关）→ 暂停菜单。
             // 平板吃掉的那一次 Esc 不得再传给厨房，避免"关平板同时弹菜单"。
             if(Input.GetKeyDown(KeyCode.Escape)) {
+                if (OpeningUiEnabled && !started) { openingMenu.Back(); return; }
                 bool consumed=tablet.Back();
                 if(!consumed) {
                     if(confirmRestart) confirmRestart=false;
@@ -137,12 +142,11 @@ namespace MeowKitchen
             if(startInputHold) { f=false; down=false; }
             if(!f) blockHeldKey=false;
             bool working=false;
-            if(!pointer && !model.Pouring) {
+            if(!pointer) {
                 working=ApplyInteraction(f,down,!startInputHold && Input.GetKeyDown(KeyCode.E),dt);
                 if(!working) MovePlayer(dt);
             }
-            if (model.Pouring) SetCatMotion("TurnPan");
-            else if (pointer) SetCatMotion("Idle");
+            if (pointer) SetCatMotion("Idle");
             RecordBusinessVisualWork(working);
             model.Tick(PauseGate.BusinessDelta(dt,Paused),false);
             for (int i=0; i<KitchenModel.BakingSpots.Length; i++) {
@@ -170,20 +174,22 @@ namespace MeowKitchen
                     if (!model.CanHold(station.spot))
                     {
                         Spot spot = station.spot;
+                        bool filling = model.CanWorkPlate(model.At(spot));
                         bool collecting = spot == Spot.Delivery && model.moneyOnTable > 0;
+                        bool pouring = KitchenModel.IsBakingSpot(spot) && model.held?.kind == Kind.Batter;
                         if (BlocksGenericStationDrop(spot))
                             model.message = "这里是加工器具。请把物件放到旁边的空台面。";
                         else if (model.Press(spot))
                         {
                             Sound(clickClip);
-                            if (model.Pouring) { catActionUntil = 0; SetCatMotion("TurnPan"); }
-                            else TriggerCatAction(collecting ? "Celebrate" : "Use");
+                            TriggerCatAction(pouring ? "TurnPan" : filling ? "AddFilling" : collecting ? "Celebrate" : "Use");
                         }
                         blockHeldKey = true;
                     }
                 } else if(floorFocus!=null) {
                     if(!CanWorkLooseItem) {
-                        if(model.held==null) { PickFloor(); TriggerCatAction("Use"); }
+                        if (model.TryTapFilling(floorFocus.item)) { Sound(clickClip); TriggerCatAction("AddFilling"); }
+                        else if(model.held==null) { PickFloor(); TriggerCatAction("Use"); }
                         else if(model.PutInPlate(floorFocus.item)) { Sound(clickClip); TriggerCatAction("Use"); }
                         else if(model.held.kind==Kind.Plate && KitchenModel.IsCake(floorFocus.item)) {
                             if (model.PutCakeInHeldPlate(floorFocus.item)) { RemoveLooseItem(); Sound(clickClip); TriggerCatAction("Use"); }
@@ -521,10 +527,7 @@ namespace MeowKitchen
             if (model.commerce.BoxWaiting)
                 world.DrawSupplyCarton();
             if(model.wash.Running) world.StatusMarker("洗碗中",world.washRoot,world.stations[Spot.DishSink].Placement()+Vector3.up*.18f);
-            if(model.moneyOnTable>0) {
-                Vector3 p=world.stations[Spot.Delivery].Placement();
-                world.StatusMarker(model.moneyOnTable+" 小鱼干",world.viewRoot,p+Vector3.up*.18f);
-            }
+            world.DrawPayment(model.moneyOnTable);
         }
         static string ItemKey(Item item)
         {

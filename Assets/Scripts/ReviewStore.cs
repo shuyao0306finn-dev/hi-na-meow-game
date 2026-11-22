@@ -165,14 +165,17 @@ namespace MeowKitchen
         /// 用一次交付的事实造快照。plate 必须在清盘之前传进来，这里会逐份饼逐种料复制，
         /// 之后盘里的 List 被清空也不会影响这条记录。
         /// </summary>
-        public ReviewEntry Build(OrderDef order, RatingFacts facts, Item plate, int sequence, string comment)
+        public ReviewEntry Build(OrderDef order, RatingFacts facts, Item plate, int sequence, string comment) =>
+            BuildFromCakes(order, facts, plate?.cakes, sequence, comment);
+
+        internal ReviewEntry BuildFromCakes(OrderDef order, RatingFacts facts, IReadOnlyList<Item> cakes, int sequence, string comment)
         {
             if (order == null || facts == null) return null;
-            int cakeCount = plate == null || plate.cakes == null ? 0 : plate.cakes.Count;
+            int cakeCount = cakes?.Count ?? 0;
             var copied = new Ingredient[cakeCount][];
             for (int i = 0; i < cakeCount; i++)
             {
-                Item cake = plate.cakes[i];
+                Item cake = cakes[i];
                 List<Ingredient> got = cake == null ? null : cake.contents;
                 if (got == null) { copied[i] = new Ingredient[0]; continue; }
                 var one = new Ingredient[got.Count];

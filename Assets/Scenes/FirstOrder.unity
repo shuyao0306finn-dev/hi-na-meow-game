@@ -156,7 +156,8 @@ MonoBehaviour:
     bakingStageSeconds: 8
     initialBalance: 200
     prototypeShelfStock: 4
-  economyMode: 0
+  economyMode: 1
+  formalWorld: 0
   world: {fileID: 0}
   started: 0
   menuOpen: 0
@@ -167,6 +168,12 @@ MonoBehaviour:
   introView: {fileID: 0}
   pauseView: {fileID: 0}
   m2Smoke: 0
+  openingUiAssets:
+    mainMenu: {fileID: 6744943394224090604, guid: 9a6c2e4f8b7d4135a0e9c5b3d1f72684, type: 3}
+    settings: {fileID: 4153740712068041782, guid: ac4130027db24fb5e982da97e40ce282, type: 3}
+    catSelection: {fileID: 2949316244975941973, guid: a08f6572a7b7a224094d4b08b72a20b0, type: 3}
+    tablet: {fileID: 1895978995266204500, guid: 351ebdd42d706d53c81fa5d66208069d, type: 3}
+    endShift: {fileID: 2978476137483905560, guid: 15e304959e699344c9a5b2f98ad759c9, type: 3}
 --- !u!4 &81883216
 Transform:
   m_ObjectHideFlags: 0

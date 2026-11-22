@@ -163,57 +163,30 @@ namespace MeowKitchen
             if(orderSignText!=null) orderSignText.text=who+(line==""?"":"\n"+line);
             if(customerRoot!=null) customerRoot.name=who+" · 占位猫";
         }
-        GameObject bowlArtSource;
         GameObject whiskArt;
         GameObject extinguisherArt;
-        bool bowlArtChecked;
-        GameObject BowlVisual(Transform parent, bool small, out float rimHeight)
-        {
-            if (!bowlArtChecked) {
-                bowlArtChecked = true;
-                GameObject sceneArt = Resources.Load<GameObject>("Art/KitchenScene");
-                Transform pot = sceneArt ? sceneArt.transform.Find("pot_B (2)") : null;
-                if (pot) bowlArtSource = pot.gameObject;
-            }
-            MeshFilter sourceMesh = bowlArtSource ? bowlArtSource.GetComponent<MeshFilter>() : null;
-            if (sourceMesh && sourceMesh.sharedMesh && bowlArtSource.GetComponent<MeshRenderer>()) {
-                Bounds bounds = sourceMesh.sharedMesh.bounds;
-                float diameter = Mathf.Max(bounds.size.x, bounds.size.z);
-                if (diameter > .001f) {
-                    GameObject bowl = new GameObject("Bowl");
-                    bowl.transform.SetParent(parent, false);
-                    bowl.AddComponent<MeshFilter>().sharedMesh = sourceMesh.sharedMesh;
-                    bowl.AddComponent<MeshRenderer>().sharedMaterials = bowlArtSource.GetComponent<MeshRenderer>().sharedMaterials;
-                    float scale = (small ? .55f : .72f) / diameter;
-                    bowl.transform.localRotation = Quaternion.identity;
-                    bowl.transform.localScale = Vector3.one * scale;
-                    bowl.transform.localPosition = new Vector3(
-                        -bounds.center.x * scale, -bounds.min.y * scale, -bounds.center.z * scale);
-                    rimHeight = bounds.size.y * scale;
-                    
-                    return bowl;
-                }
-            }
-            throw new System.InvalidOperationException("The authored iron bowl mesh is missing.");
-        }
         public GameObject ItemVisual(Item item,Transform parent,Vector3 position, Spot? station = null)
         {
             if(formalAssets!=null || formalReady) return null;
             var root=new GameObject(item.Name); root.transform.SetParent(parent,false); root.transform.localPosition=position;
+            if (item.sharedBowl)
+            {
+                DrawSharedBowl(item.kind, root.transform);
+                return root;
+            }
             switch(item.kind) {
                 case Kind.Bowl: case Kind.SmallBowl:
                 case Kind.FlourBowl: case Kind.WetBowl: case Kind.Batter:
-                    if (item.kind == Kind.SmallBowl) { DrawFood("SmallBowl", root.transform, .43f, Vector3.zero); break; }
-                    BowlVisual(root.transform, false, out float rim);
-                    if(item.kind!=Kind.Bowl)
-                        DrawArtProp(doughArt.transform,root.transform,.31f,Vector3.up*(rim*.7f),Vector3.one);
+                    DrawSharedBowl(item.kind, root.transform);
                     break;
                 case Kind.CutPotato: case Kind.CookedPotato:
                     bool cut = item.kind == Kind.CutPotato;
                     bool onFixture = station == Spot.Board || station == Spot.Stove || station == Spot.Stove2;
                     string potato = cut ? "RawPotato" : "CookedPotato";
-                    DrawFood(potato + (onFixture ? "Pieces" : "Bowl"), root.transform, onFixture ? .30f : .43f,
-                        onFixture && station != Spot.Board ? Vector3.down * .05f : Vector3.zero);
+                    Transform strips = DrawFood(potato + (onFixture ? "Pieces" : "Bowl"), root.transform,
+                        onFixture ? .30f : .43f, Vector3.zero);
+                    if (cut && (station == Spot.Stove || station == Spot.Stove2))
+                        strips.localScale = Vector3.Scale(strips.localScale, new Vector3(1f, .65f, 1f));
                     break;
                 case Kind.ChoppedHam: case Kind.Chocolate: case Kind.ChoppedChocolate:
                     bool ham = item.kind == Kind.ChoppedHam;
@@ -247,10 +220,7 @@ namespace MeowKitchen
                 case Kind.Plate:
                     GameObject plate = Instantiate(RoundPlateArt, root.transform, false);
                     plate.name = "White round plate";
-                    for (int i=0;i<item.cakes.Count;i++) {
-                        var cake=ItemVisual(item.cakes[i], root.transform, new Vector3(item.cakes.Count==1?0f:(i-.5f)*.1456f,.027f,0f));
-                        cake.transform.localScale=Vector3.one*(item.cakes.Count>1?.2016f:.28f);
-                    }
+                    DrawPlatedCakes(item, root.transform, plate.GetComponentInChildren<MeshRenderer>());
                     break;
                 case Kind.OpenCake: case Kind.FoldedCake:
                     if (DrawFinishedCake(item, root.transform)) break;

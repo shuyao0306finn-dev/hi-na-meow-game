@@ -37,7 +37,7 @@ namespace MeowKitchen
         /// 正式选猫页的显示条件。刻意不依赖 FormalReady / FormalIssues：
         /// 83 项正式资源缺件时页面仍显示四卡契约页，只禁止确认，不禁止选择与退出。
         /// </summary>
-        public bool PlayerSelectionOpen { get { return formalWorld && !started; } }
+        public bool PlayerSelectionOpen => !started && (formalWorld || OpeningUiEnabled && openingSelectionShown);
 
         /// <summary>
         /// 真正完成开局确认的运行外观 ID。初始为 null，只有所选 id 的 visual 已替换成功、
@@ -57,6 +57,8 @@ namespace MeowKitchen
             get
             {
                 if (!string.IsNullOrEmpty(playerSelectionIssue)) return playerSelectionIssue;
+                if (OpeningUiEnabled)
+                    return SelectedPlayerId == PlayerId.OrangeWhite ? string.Empty : "这只猫的厨房角色还在准备。";
                 if (!formalWorld) return "选猫页只在正式场景中可用。";
                 if (started) return string.Empty;
                 if (FormalBlocked)
@@ -99,6 +101,8 @@ namespace MeowKitchen
             if (playerStartInputGate) return false;
             if (!PlayerSelectionOpen || PlayerStartsAccepted != 0 || ConfirmedPlayerId.HasValue) return false;
             if (!IsValidPlayerId(id) || id != SelectedPlayerId) return false;
+            if (OpeningUiEnabled)
+                return id == PlayerId.OrangeWhite && world && world.catVisual && SelectionViewOwnedAndReady();
             if (!FormalReady || FormalBlocked) return false;
             if (model == null || !model.EconomyEnabled) return false;
             if (world == null || world.formalPlayerRoot == null) return false;
@@ -114,12 +118,12 @@ namespace MeowKitchen
         {
             if (!CanConfirmPlayer(id))
             {
-                ExplainConfirmationFailure(id);
+                if (!OpeningUiEnabled) ExplainConfirmationFailure(id);
                 return false;
             }
 
-            ReplacePlayerVisual(SelectedPlayerId);
-            if (!FormalReady || FormalBlocked)
+            if (formalWorld) ReplacePlayerVisual(SelectedPlayerId);
+            if (formalWorld && (!FormalReady || FormalBlocked))
             {
                 playerSelectionIssue = "所选外观替换后正式资源未就绪；营业未开始。";
                 return false;

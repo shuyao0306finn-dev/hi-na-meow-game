@@ -45,7 +45,7 @@ namespace MeowKitchen
             if (FormalGateBlocks(command)) return false;
             // D2：正式模式下“开始营业”与选猫页确认是同一个门，必须经 ConfirmPlayer。
             // 旧模式的真值表保持原样。
-            if (formalWorld && command == M3UiCommand.StartShift)
+            if ((formalWorld || OpeningUiEnabled) && command == M3UiCommand.StartShift)
                 return UiCommandRules.Accepts(command, CommandState) && CanConfirmPlayer(SelectedPlayerId);
             return UiCommandRules.Accepts(command, CommandState);
         }
@@ -82,7 +82,7 @@ namespace MeowKitchen
                 case M3UiCommand.StartShift:
                     // D2：正式模式的开始营业走选猫确认的唯一入口；失败时无任何副作用。
                     // 旧开场仍只置 started，便于既有烟测与回归保持原语义。
-                    if (formalWorld)
+                    if (formalWorld || OpeningUiEnabled)
                     {
                         if (!ConfirmPlayer(SelectedPlayerId)) return false;
                     }
@@ -96,7 +96,7 @@ namespace MeowKitchen
                     break;
                 case M3UiCommand.ConfirmRestart:
                     // 正式确认重开与直接 Restart 共用 Replay；旧模式保留原 Restart 语义。
-                    if (formalWorld)
+                    if (formalWorld || OpeningUiEnabled)
                     {
                         if (!Replay()) return false;
                     }

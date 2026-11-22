@@ -130,7 +130,7 @@ namespace MeowKitchen
         /// 注入本局游戏与共享 Canvas。视图只接受第一次绑定；换成另一局游戏会被拒绝，
         /// 避免一个 CatSelectionView 被赋给别的 KitchenGame 后仍自报就绪。
         /// </summary>
-        public void Bind(KitchenGame owner, Canvas ownerCanvas, CanvasScaler ownerScaler)
+        public void Bind(KitchenGame owner, Canvas ownerCanvas, CanvasScaler ownerScaler, GameObject playtestPrefab = null)
         {
             if (owner == null)
             {
@@ -149,7 +149,19 @@ namespace MeowKitchen
             scaler = ownerScaler;
 
             EnsureBuilt();
-            LoadContract();
+            if (playtestPrefab)
+            {
+                PresentationReady = InstallPage(playtestPrefab);
+                if (formalPage)
+                {
+                    foreach (Text text in formalPage.GetComponentsInChildren<Text>(true))
+                    {
+                        if (text.name == "Title") text.text = "选择开店的猫咪";
+                        if (text.name == "TemplateHint" || text.name == "FooterText" || text.name == "__M3_A1_TEMPLATE_ONLY__") text.gameObject.SetActive(false);
+                    }
+                }
+            }
+            else LoadContract();
             InjectFont();
             Refresh();
         }
@@ -346,6 +358,12 @@ namespace MeowKitchen
                 return;
             }
 
+            InstallPage(prefab);
+        }
+
+        bool InstallPage(GameObject prefab)
+        {
+            string issue;
             GameObject page = Instantiate(prefab, contentRoot, false);
             page.name = FormalPageNodeName;
             RectTransform rect = page.transform as RectTransform;
@@ -355,13 +373,14 @@ namespace MeowKitchen
             {
                 Destroy(page);
                 if (!string.IsNullOrEmpty(issue)) deliveryIssues.Add(issue);
-                return;
+                return false;
             }
 
             formalPage = page;
             if (panel != null) panel.gameObject.SetActive(false);
             InjectFont();
             ApplyFormalPreviewSprites();
+            return true;
         }
 
         struct FormalPageParts
@@ -501,6 +520,11 @@ namespace MeowKitchen
                 Button captured = parts.cardButtons[i];
                 captured.onClick.RemoveAllListeners();
                 captured.onClick.AddListener(() => SelectCard(id));
+                if (game.OpeningUiEnabled)
+                {
+                    var label = captured.transform.Find("Label")?.GetComponent<Text>();
+                    if (label) label.color = new Color(.99f, .97f, .9f);
+                }
                 formalPreviews[i] = parts.cardPreviews[i];
                 formalSelected[i] = parts.cardSelected[i];
             }
@@ -612,6 +636,11 @@ namespace MeowKitchen
 
         string BuildStatusText()
         {
+            if (game.OpeningUiEnabled)
+                return game.SelectedPlayerId == PlayerId.OrangeWhite
+                    ? "当前厨房可用饼干开店。"
+                    : "这只猫的厨房角色还在准备，请选饼干开始。";
+
             // 固定最多 5 行、每行截断到 76 字：状态区高度 118px / 15px 字号最多约 6 行，
             // 留一行余量，确保 D1 数量与 A1 具体缺项都能读到而不顶破面板。
             var lines = new List<string>(5);

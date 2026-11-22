@@ -49,7 +49,7 @@ public static class KitchenInteractionAuthoring
             BindFoodStations(root);
             Station(root, Spot.ChocolateShelf, "巧克力箱", "crate (4)", 90, .48f, .46f, 1.12f);
             Station(root, Spot.FlossShelf, "肉松箱", "crate (1)", 90, .48f, .46f, 1.12f);
-            Station(root, Spot.BowlShelf, "小铁盆", "pot_B (2)", 0, .39f, .47f, 1.1f, new Vector3(0,-.18f,.12f), true);
+            BindSharedBowlShelf(root);
             Station(root, Spot.ToolShelf, "手动搅拌器", "kitchentable_A_large (1)", 0, .32f, .30f, .72f, new Vector3(.48f,0,.22f));
             Station(root, Spot.Mixing, "面糊 / 搅拌台", "kitchentable_A_large (1)", 0, .47f, .48f, .89f, new Vector3(.19f,0,.08f));
             Station(root, Spot.Board, "切菜板", "cuttingboard", 0, .65f, .46f, 1f);
@@ -71,6 +71,7 @@ public static class KitchenInteractionAuthoring
             RemoveDisplayProps(root);
             Find(root, "pot_B_stew").GetComponent<MeshFilter>().sharedMesh =
                 Find(root, "pot_B (1)").GetComponent<MeshFilter>().sharedMesh;
+            SeatCookwareContents(root);
 
             Marker(root, "Gameplay · Player spawn", new Vector3(-1.25f,.04f,-.1f), Quaternion.Euler(0,89,0));
             Marker(root, "Gameplay · Customer spawn", new Vector3(3.48f,.04f,1.1f), Quaternion.Euler(0,-90,0));
@@ -124,9 +125,17 @@ public static class KitchenInteractionAuthoring
         Station(root, Spot.PlateShelf, "白色圆盘", "plate (3)", 180, .38f, .40f, 1.15f, new Vector3(0, -.06f, 0));
     }
 
+    internal static void RemoveDeliveryDisplayPlate(Transform root)
+    {
+        Transform display = root.Find("plate (8)");
+        if (display) UnityEngine.Object.DestroyImmediate(display.gameObject);
+    }
+
     public static void RemoveDisplayProps(Transform root)
     {
         RemoveDisplayCartons(root);
+        RemoveCookwareDisplays(root);
+        RemoveDeliveryDisplayPlate(root);
         foreach (string name in new[] { "food_ingredient_dough_base", "food_ingredient_dough_base (1)",
             "food_ingredient_dough_base (2)", "food_ingredient_dough_base (3)", "food_ingredient_dough_base (4)",
             "饼干fbx (6)", "饼干fbx (7)", "饼干fbx (8)",
@@ -134,6 +143,42 @@ public static class KitchenInteractionAuthoring
         {
             Transform prop = root.Find(name);
             if (prop) UnityEngine.Object.DestroyImmediate(prop.gameObject);
+        }
+    }
+
+    internal static void BindSharedBowlShelf(Transform root)
+    {
+        Station(root, Spot.BowlShelf, "白色小碗", "kitchentable_A_large (1)", 0, .32f, .34f, .84f,
+            new Vector3(-.18f, -.01f, .09f));
+    }
+
+    internal static void RemoveCookwareDisplays(Transform root)
+    {
+        foreach (string name in new[] { "pot_B (2)", "bowl", "pan_A (3)", "pan_A (5)" })
+        {
+            Transform display = root.Find(name);
+            if (display) UnityEngine.Object.DestroyImmediate(display.gameObject);
+        }
+    }
+
+    internal static void SeatCookwareContents(Transform root)
+    {
+        foreach (string name in new[] { "pot_B (1)", "pot_B_stew", "pan_A (2)", "pan_A (4)" })
+        {
+            Transform pot = Find(root, name);
+            var binding = pot.GetComponentInChildren<KitchenStationBinding>();
+            var probe = pot.gameObject.AddComponent<MeshCollider>();
+            try
+            {
+                probe.sharedMesh = pot.GetComponent<MeshFilter>().sharedMesh;
+                Physics.SyncTransforms();
+                Vector3 rayStart = pot.position;
+                rayStart.y = pot.GetComponent<MeshRenderer>().bounds.max.y + .12f;
+                if (!probe.Raycast(new Ray(rayStart, Vector3.down), out RaycastHit hit, 1f))
+                    throw new InvalidOperationException("Missing cookware interior: " + name);
+                binding.placement.position = hit.point + Vector3.up * .013f;
+            }
+            finally { UnityEngine.Object.DestroyImmediate(probe); }
         }
     }
 

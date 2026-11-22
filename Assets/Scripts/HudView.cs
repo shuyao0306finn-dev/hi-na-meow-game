@@ -109,10 +109,24 @@ namespace MeowKitchen
             RefreshInternal(focused, false);
         }
 
+        CanvasGroup openingVisibility;
+        internal void HideBeforeOpening()
+        {
+            openingVisibility = gameObject.AddComponent<CanvasGroup>();
+            openingVisibility.interactable = false;
+            openingVisibility.blocksRaycasts = false;
+            openingVisibility.alpha = 0f;
+        }
+
         void RefreshInternal(bool focused, bool suppressForAutomated)
         {
             if (game == null) return;
             ResolveReferences();
+            if (openingVisibility)
+            {
+                openingVisibility.alpha = game.started ? 1f : 0f;
+                if (!game.started) return;
+            }
 
             KitchenModel model = game.model;
             if (model == null) return;

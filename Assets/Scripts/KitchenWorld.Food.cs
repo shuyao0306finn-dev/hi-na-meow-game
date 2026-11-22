@@ -25,7 +25,7 @@ namespace MeowKitchen
             return station.binding.transform.parent.Find(name);
         }
 
-        void DrawFood(string asset, Transform parent, float width, Vector3 position)
+        Transform DrawFood(string asset, Transform parent, float width, Vector3 position)
         {
             if (!foodAssets.TryGetValue(asset, out GameObject source))
             {
@@ -37,6 +37,38 @@ namespace MeowKitchen
             visual.name = asset;
             visual.localPosition = position;
             visual.localScale = Vector3.one * width;
+            return visual;
+        }
+
+        void DrawSharedBowl(Kind kind, Transform root)
+        {
+            const float bowlWidth = .34f;
+            DrawFood("SmallBowl", root, bowlWidth, Vector3.zero);
+            switch (kind)
+            {
+                case Kind.SmallBowl:
+                case Kind.Bowl:
+                    return;
+                case Kind.FlourBowl:
+                case Kind.WetBowl:
+                case Kind.Batter:
+                    DrawArtProp(doughArt.transform, root, .24f, Vector3.up * .063f, new Vector3(1f, .55f, 1f));
+                    return;
+                case Kind.CreamBottle:
+                case Kind.WhippedCream:
+                    Transform cream = DrawFood(kind == Kind.CreamBottle ? "LiquidCreamBowl" : "WhippedCreamBowl",
+                        root, bowlWidth, Vector3.zero);
+                    foreach (Transform mesh in cream)
+                        if (mesh.name.StartsWith("bowl", System.StringComparison.OrdinalIgnoreCase)) mesh.gameObject.SetActive(false);
+                    return;
+                case Kind.CutPotato:
+                    DrawFood("RawPotatoPieces", root, .23f, Vector3.up * .061f);
+                    return;
+                default:
+                    if (Ingredients.TryFromKind(kind, out Ingredient ingredient))
+                        DrawFood(FillingModel(ingredient), root, .23f, Vector3.up * .061f);
+                    return;
+            }
         }
 
         static string FillingModel(Ingredient ingredient)
@@ -53,6 +85,51 @@ namespace MeowKitchen
             }
         }
 
+        void DrawPlatedCakes(Item plate, Transform root, Renderer plateRenderer)
+        {
+            Vector3 plateSize = plateRenderer.localBounds.size;
+            Vector3 plateScale = plateRenderer.transform.localScale;
+            float diameter = Mathf.Min(plateSize.x * plateScale.x, plateSize.z * plateScale.z);
+            bool pair = plate.cakes.Count == 2;
+            for (int i = 0; i < plate.cakes.Count; i++)
+            {
+                Transform cake = ItemVisual(plate.cakes[i], root, Vector3.zero).transform;
+                Bounds footprint = PlateLocalBounds(cake);
+                if (pair && footprint.size.x > footprint.size.z)
+                {
+                    cake.localRotation = Quaternion.Euler(0f, 90f, 0f);
+                    footprint = PlateLocalBounds(cake);
+                }
+                float scale = pair
+                    ? Mathf.Min(diameter * .42f / footprint.size.x, diameter * .64f / footprint.size.z)
+                    : diameter * .82f / Mathf.Max(footprint.size.x, footprint.size.z);
+                cake.localScale = Vector3.one * scale;
+                Vector3 center = new Vector3(footprint.center.x, footprint.min.y, footprint.center.z);
+                cake.localPosition = new Vector3(pair ? (i - .5f) * diameter * .44f : 0f, .027f, 0f) - center * scale;
+            }
+        }
+
+        static Bounds PlateLocalBounds(Transform cake)
+        {
+            Bounds result = default;
+            bool first = true;
+            foreach (MeshRenderer mesh in cake.GetComponentsInChildren<MeshRenderer>())
+            {
+                Bounds bounds = mesh.localBounds;
+                Matrix4x4 toPlate = cake.parent.worldToLocalMatrix * mesh.localToWorldMatrix;
+                for (int corner = 0; corner < 8; corner++)
+                {
+                    Vector3 point = toPlate.MultiplyPoint3x4(new Vector3(
+                        (corner & 1) == 0 ? bounds.min.x : bounds.max.x,
+                        (corner & 2) == 0 ? bounds.min.y : bounds.max.y,
+                        (corner & 4) == 0 ? bounds.min.z : bounds.max.z));
+                    if (first) { result = new Bounds(point, Vector3.zero); first = false; }
+                    else result.Encapsulate(point);
+                }
+            }
+            return result;
+        }
+
         bool DrawFinishedCake(Item cake, Transform root)
         {
             if (cake.kind != Kind.FoldedCake) return false;
@@ -65,6 +142,9 @@ namespace MeowKitchen
                     break;
                 case 2 when cake.Has(Ingredient.Strawberry) && cake.Has(Ingredient.Cream):
                     model = "FoldedStrawberryCreamCake";
+                    break;
+                case 2 when cake.Has(Ingredient.Chocolate) && cake.Has(Ingredient.Cream):
+                    model = "FoldedChocolateCreamCake";
                     break;
                 case 3 when cake.Has(Ingredient.Ham) && cake.Has(Ingredient.Potato) && cake.Has(Ingredient.Floss):
                     model = "FoldedHamPotatoFlossCake";
@@ -88,11 +168,12 @@ namespace MeowKitchen
             {
                 Ingredient ingredient = cake.contents[i];
                 float bearing = 2f * Mathf.PI * i / count;
-                float spacing = count == 1 ? 0f : count == 2 ? .095f : .125f;
+                float spacing = count == 1 ? 0f : count == 2 ? .112f : .133f;
                 Vector3 point = folded
                     ? new Vector3(.08f + .055f * Mathf.Sin(bearing), y * .42f, Mathf.Cos(bearing) * spacing)
                     : new Vector3(Mathf.Sin(bearing) * spacing, y * .96f, Mathf.Cos(bearing) * spacing);
-                DrawFood(FillingModel(ingredient), root, count == 1 && !folded ? .25f : .16f, point);
+                float width = folded ? .22f : count == 1 ? .46f : ingredient == Ingredient.Potato ? .32f : .26f;
+                DrawFood(FillingModel(ingredient), root, width, point);
             }
         }
     }

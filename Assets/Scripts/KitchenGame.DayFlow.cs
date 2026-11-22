@@ -25,7 +25,7 @@ namespace MeowKitchen
         {
             get
             {
-                if (!formalWorld) return DayPhase.Playing;
+                if (!formalWorld && !OpeningUiEnabled) return DayPhase.Playing;
                 if (!started) return DayPhase.SelectCat;
                 return DayFlowState.EvaluateDayPhase(model);
             }
@@ -39,7 +39,7 @@ namespace MeowKitchen
         {
             get
             {
-                if (!formalWorld) return false;
+                if (!formalWorld && !OpeningUiEnabled) return false;
                 DayPhase phase = CurrentDayPhase;
                 return phase == DayPhase.SelectCat || phase == DayPhase.EndOptions || confirmRestart;
             }
@@ -75,7 +75,7 @@ namespace MeowKitchen
         {
             get
             {
-                return formalWorld && started && DayFlowState.IsEndPhase(CurrentDayPhase);
+                return (formalWorld || OpeningUiEnabled) && started && DayFlowState.IsEndPhase(CurrentDayPhase);
             }
         }
 
@@ -98,6 +98,7 @@ namespace MeowKitchen
         /// </summary>
         public bool Replay()
         {
+            if (OpeningUiEnabled) return ReplayOpeningShift();
             if (!formalWorld || model == null || !FormalRoundCanReset) return false;
             ResetFormalRound(true);
             return true;

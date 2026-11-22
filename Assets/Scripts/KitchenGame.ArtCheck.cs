@@ -64,12 +64,9 @@ namespace MeowKitchen
                 report.Add("PASS two baking pans and two frying pans selected, processed and cleared independently");
                 Restart();
                 // The same action dispatcher used by F / E in Update receives the resolved focus.
-                TapArt(Spot.PotatoShelf);
-                TapArt(Spot.Board);
-                WorkArt(Spot.Board);
-                TapArt(Spot.Board);
-                TapArt(Spot.Stove);
-                WorkArt(Spot.Stove);
+                Item reusableBowl = model.At(Spot.BowlShelf);
+                KitchenChecks.Require(reusableBowl.sharedBowl && reusableBowl.kind == Kind.SmallBowl,
+                    "the round begins with one empty white bowl");
                 TapArt(Spot.BowlShelf);
                 TapArt(Spot.Flour);
                 KitchenChecks.Require(model.held.kind == Kind.FlourBowl && model.flourStock == 7, "flour is taken immediately with one F press");
@@ -88,7 +85,32 @@ namespace MeowKitchen
                 FocusLooseArt(bowl, bowlApproach);
                 TapCurrentArt();
                 TapArt(Spot.Pan);
-                PlaceArtItem("kitchencounter_outercorner (4)", Spot.Board);
+                KitchenChecks.Require(model.held == reusableBowl && model.held.kind == Kind.SmallBowl && model.Pouring,
+                    "pouring leaves the same empty bowl and starts the pan timer");
+                Teleport(world.SpawnPosition);
+                Vector3 beforeWalking = world.cat.position;
+                DrivePlayer(Vector3.forward, false, false, .06f);
+                KitchenChecks.Require(FlatDistance(beforeWalking, world.cat.position) > .03f && model.PanPhase(Spot.Pan) == 0 &&
+                    currentCatMotion != "TurnPan", "walking can interrupt the pour animation while the pan timer stays in stage zero");
+
+                FloorTarget emptyBowl = PlaceArtItem("kitchencounter_outercorner (4)", Spot.Board);
+                Vector3 emptyBowlApproach = world.cat.position;
+                TapArt(Spot.PotatoShelf);
+                TapArt(Spot.Board);
+                WorkArt(Spot.Board);
+                TapArt(Spot.Board);
+                KitchenChecks.Require(model.held == null && model.At(Spot.Board)?.kind == Kind.CutPotato,
+                    "empty hands cannot create a bowl from chopped potatoes");
+                FocusLooseArt(emptyBowl, emptyBowlApproach);
+                TapCurrentArt();
+                TapArt(Spot.Board);
+                KitchenChecks.Require(model.held == reusableBowl && model.held.kind == Kind.CutPotato, "the existing bowl collects raw potato strips");
+                TapArt(Spot.Stove);
+                KitchenChecks.Require(model.held == reusableBowl && model.held.kind == Kind.SmallBowl,
+                    "pouring potato strips leaves the existing bowl in the player's hand");
+                emptyBowl = PlaceArtItem("kitchencounter_outercorner (4)", Spot.Board);
+                emptyBowlApproach = world.cat.position;
+                WorkArt(Spot.Stove);
                 model.Tick(16.1f, false);
                 RefreshVisuals(true);
                 KitchenChecks.Require(CakeRendersAtPan(), "finished cake renders at art pan anchor");
@@ -107,11 +129,18 @@ namespace MeowKitchen
                 KitchenChecks.Require(model.held.kind == Kind.Plate && model.held.cakes.Contains(cake), "use a carried plate to pick up the loose cake");
                 FloorTarget loosePlate = PlaceArtItem("kitchentable_A_large (1)", Spot.Mixing);
                 Vector3 plateApproach = world.cat.position;
+                FocusLooseArt(emptyBowl, emptyBowlApproach);
+                TapCurrentArt();
                 TapArt(Spot.Stove);
+                KitchenChecks.Require(model.held == reusableBowl && model.held.kind == Kind.CookedPotato,
+                    "the same bowl collects cooked potato strips");
                 FocusLooseArt(loosePlate, plateApproach);
-                blockHeldKey = false;
-                ApplyInteraction(true, true, false, 1f);
-                ApplyInteraction(true, false, false, 1f);
+                KitchenChecks.Require(!ReadHudState().workVisible && !ReadHudState().hint.Contains("按住"),
+                    "seasoning uses a tap without a progress bar");
+                TapCurrentArt();
+                KitchenChecks.Require(model.held == reusableBowl && model.held.kind == Kind.SmallBowl &&
+                    cake.contents.Count == 1 && cake.Has(Ingredient.Potato),
+                    "one F press adds cooked potato to the loose plate and leaves the same empty bowl");
                 if (model.held != null)
                 {
                     Teleport(world.SpawnPosition);
@@ -127,10 +156,14 @@ namespace MeowKitchen
                     Array.Exists(world.heldAnchor.GetComponentsInChildren<Transform>(), t => t.name == "White round plate"),
                     "plate held for delivery uses the circular mesh");
                 TapArt(Spot.Delivery);
-                KitchenChecks.Require(model.moneyOnTable > 0 && model.balance == 200, "delivery places money at the visible hatch");
+                KitchenChecks.Require(model.moneyOnTable == 100 && model.balance == 200, "delivery places money at the visible hatch");
+                KitchenChecks.Require(!room.transform.Find("plate (8)") && room.transform.Find("plate (3)"),
+                    "the delivery display plate is gone, with the usable plate stack preserved");
+                CheckPaymentDisplay(2);
                 TapArt(Spot.Delivery);
                 KitchenChecks.Require(model.balance == 300 && model.stars == 5, "F collects payment for the first order");
-                report.Add("PASS first order through the player F/E dispatcher on the imported objects");
+                CheckPaymentDisplay(0);
+                report.Add("PASS first order through F/E, using one reusable bowl for batter and filling, and movement after pouring");
 
                 Restart();
                 model.held = new Item(Kind.Mixer);
@@ -144,6 +177,12 @@ namespace MeowKitchen
                 ApplyInteraction(true, true, false, 0f);
                 KitchenChecks.Require(floorItems.Count == 0 && model.held != null, "F retrieves dropped item");
                 report.Add("PASS floor drop and F pickup");
+                Restart();
+                CheckSeparateDessertPlates();
+                report.Add("PASS one cake per plate; two dessert deliveries complete and rate one order");
+                Restart();
+                CheckSecondOrderPayment();
+                report.Add("PASS gold fish counts for all three orders, collection clears payment, tier boundaries match");
                 Restart();
             }
             catch (Exception error) { failure = error.ToString(); }
@@ -185,6 +224,20 @@ namespace MeowKitchen
                     ScreenCapture.CaptureScreenshot(Path.Combine(EvidenceDirectory, shot.Item2));
                     yield return new WaitForSecondsRealtime(.35f);
                 }
+                model.slots[Spot.Stove] = new Item(Kind.CookedPotato);
+                model.slots[Spot.Stove2] = new Item(Kind.CutPotato);
+                RefreshVisuals(true);
+                Vector3 cookwareCenter = (world.stations[Spot.Stove].Placement() + world.stations[Spot.Stove2].Placement()) * .5f;
+                world.cameraView.cullingMask &= ~(1 << 2);
+                world.cameraView.transform.position = cookwareCenter + new Vector3(-.29f, .8f, .76f);
+                world.cameraView.transform.LookAt(cookwareCenter);
+                yield return new WaitForEndOfFrame();
+                ScreenCapture.CaptureScreenshot(Path.Combine(EvidenceDirectory, "锅内土豆丝.png"));
+                yield return new WaitForSecondsRealtime(.35f);
+                model.slots[Spot.Stove] = null;
+                model.slots[Spot.Stove2] = null;
+                RefreshVisuals(true);
+
                 model.held = new Item(Kind.WetBowl);
                 FloorTarget example = PlaceArtItem("kitchencounter_outercorner (4)", Spot.Board);
                 FocusLooseArt(example, world.cat.position);
@@ -211,16 +264,168 @@ namespace MeowKitchen
                 sweet.contents.Add(Ingredient.Cream);
                 plated.cakes.Add(sweet);
                 model.slots[Spot.PlateShelf] = plated;
-                RefreshVisuals(true);
                 StationTarget plateStation = world.stations[Spot.PlateShelf];
                 Vector3 platedCenter = plateStation.Placement();
                 world.cameraView.transform.position = platedCenter + new Vector3(.27f,.57f,-.65f);
                 world.cameraView.transform.LookAt(platedCenter);
+                foreach (string shot in new[] { "草莓奶油饼.png", "巧克力奶油对折饼.png", "焦版巧克力奶油对折饼.png" })
+                {
+                    RefreshVisuals(true);
+                    yield return new WaitForEndOfFrame();
+                    ScreenCapture.CaptureScreenshot(Path.Combine(EvidenceDirectory, shot));
+                    yield return new WaitForSecondsRealtime(.35f);
+                    if (sweet.kind == Kind.OpenCake)
+                    {
+                        sweet.contents[0] = Ingredient.Chocolate;
+                        model.FoldPlate(plated);
+                    }
+                    else sweet.burnt = true;
+                }
+                var potatoCake = new Item(Kind.OpenCake);
+                plated.cakes[0] = potatoCake;
+                foreach (string shot in new[] { "盘里展开饼.png", "盘里土豆丝饼.png", "第一单对折.png", "第二单对折.png" })
+                {
+                    RefreshVisuals(true);
+                    yield return new WaitForEndOfFrame();
+                    ScreenCapture.CaptureScreenshot(Path.Combine(EvidenceDirectory, shot));
+                    yield return new WaitForSecondsRealtime(.35f);
+                    if (shot == "盘里展开饼.png") potatoCake.contents.Add(Ingredient.Potato);
+                    if (shot == "盘里土豆丝饼.png") model.FoldPlate(plated);
+                    if (shot == "第一单对折.png")
+                    {
+                        potatoCake.contents.Add(Ingredient.Ham);
+                        potatoCake.contents.Add(Ingredient.Floss);
+                    }
+
+                }
+                Transform table = world.kitchenArtRoot.Find("kitchentable_A_large (1)");
+                Bounds tabletop = table.GetComponentInChildren<MeshRenderer>().bounds;
+                Vector3 dessertCenter = new Vector3(tabletop.center.x, tabletop.max.y + .012f, tabletop.center.z);
+                Vector3 dessertSide = tabletop.size.x >= tabletop.size.z ? Vector3.right : Vector3.forward;
+                foreach (var plate in CreateDessertPlates())
+                {
+                    world.ItemVisual(plate, world.viewRoot, dessertCenter + dessertSide * .255f);
+                    dessertSide *= -1f;
+                }
+                Vector3 front = world.stations[Spot.Mixing].ApproachPosition - dessertCenter;
+                front.y = 0f;
+                world.cameraView.transform.position = dessertCenter + (front.normalized * .72f + Vector3.up * .72f);
+                world.cameraView.transform.LookAt(dessertCenter + Vector3.up * .07f);
                 yield return new WaitForEndOfFrame();
-                ScreenCapture.CaptureScreenshot(Path.Combine(EvidenceDirectory, "草莓奶油饼.png"));
+                ScreenCapture.CaptureScreenshot(Path.Combine(EvidenceDirectory, "第三单_两盘分装.png"));
                 yield return new WaitForSecondsRealtime(.35f);
+
+                var hatch = world.stations[Spot.Delivery];
+                Vector3 paymentCenter = KitchenWorld.PaymentCenter(hatch);
+                Vector3 paymentFront = hatch.ApproachPosition - paymentCenter;
+                paymentFront.y = 0f;
+                world.cameraView.transform.position = paymentCenter + paymentFront.normalized * .62f + Vector3.up * .53f;
+                world.cameraView.transform.LookAt(paymentCenter);
+                model.served = true;
+                for (int i = 0; i < Orders.All.Length; i++)
+                {
+                    model.book.index = i;
+                    OrderDef order = model.Order;
+                    model.moneyOnTable = order.price;
+                    RefreshVisuals(true);
+                    yield return new WaitForEndOfFrame();
+                    ScreenCapture.CaptureScreenshot(Path.Combine(EvidenceDirectory, $"出餐口金鱼干_{order.price}.png"));
+                    yield return new WaitForSecondsRealtime(.35f);
+                }
             }
             FinishSmoke(failure == null, failure ?? "Art interaction check passed.");
+        }
+
+        static Item[] CreateDessertPlates()
+        {
+            var plates = new Item[2];
+            for (int i = 0; i < plates.Length; i++)
+            {
+                var cake = new Item(Kind.FoldedCake);
+                cake.contents.AddRange(Orders.All[2].cakes[i]);
+                plates[i] = new Item(Kind.Plate);
+                plates[i].cakes.Add(cake);
+            }
+            return plates;
+        }
+
+        void CheckPaymentDisplay(int count)
+        {
+            GameObject payment = world.PaymentVisual;
+            if (count == 0)
+            {
+                KitchenChecks.Require(!payment, "no fish are displayed when there is nothing to collect");
+                return;
+            }
+            KitchenChecks.Require(payment && payment.transform.childCount == count &&
+                payment.GetComponentsInChildren<MeshRenderer>().Length == count,
+                "the real gold model is displayed on the counter for every fish in the tier");
+            StationTarget hatch = world.stations[Spot.Delivery];
+            Bounds mat = hatch.binding.transform.parent.GetComponent<MeshRenderer>().bounds;
+            Vector3 centroid = Vector3.zero;
+            foreach (Transform fish in payment.transform)
+            {
+                centroid += fish.position;
+                Bounds rendered = fish.GetComponentInChildren<MeshRenderer>().bounds;
+                KitchenChecks.Require(rendered.min.x >= mat.min.x && rendered.max.x <= mat.max.x &&
+                    rendered.min.z >= mat.min.z && rendered.max.z <= mat.max.z,
+                    "every gold fish is above the serving mat and inside its edges");
+            }
+            KitchenChecks.Require(FlatDistance(centroid / count, mat.center) < .001f,
+                "each order amount is arranged around the exact center of the serving mat");
+            AimWithPlayerCamera(payment.transform.position);
+            Physics.SyncTransforms();
+            FindFocus();
+            KitchenChecks.Require(StationInteraction == hatch, "the player can aim directly at the centered cash");
+        }
+
+        void CheckSecondOrderPayment()
+        {
+            foreach (var boundary in new[] { (0,0), (1,2), (100,2), (101,4), (150,4), (151,6), (200,6),
+                (201,8), (250,8), (251,10), (300,10) })
+                KitchenChecks.Require(KitchenWorld.PaymentFishCount(boundary.Item1) == boundary.Item2,
+                    "cash amount matches gold fish tier: " + boundary.Item1);
+            model.book.index = 1;
+            var plate = new Item(Kind.Plate);
+            var cake = new Item(Kind.FoldedCake);
+            cake.contents.AddRange(model.Order.cakes[0]);
+            plate.cakes.Add(cake);
+            model.held = plate;
+            TapArt(Spot.Delivery);
+            KitchenChecks.Require(model.moneyOnTable == 160, "second order pays 160");
+            CheckPaymentDisplay(6);
+            TapArt(Spot.Delivery);
+            CheckPaymentDisplay(0);
+        }
+
+        void CheckSeparateDessertPlates()
+        {
+            model.book.index = 2;
+            Item[] desserts = CreateDessertPlates();
+            model.held = desserts[0];
+            KitchenChecks.Require(!model.PutCakeInHeldPlate(desserts[1].cakes[0]) && model.held.cakes.Count == 1,
+                "a carried plate cannot pick up a second cake");
+            model.held = desserts[1].cakes[0];
+            KitchenChecks.Require(!model.PutInPlate(desserts[0]) && model.held == desserts[1].cakes[0],
+                "placing the second cake on an occupied plate is rejected without losing it");
+
+            model.held = desserts[1];
+            TapArt(Spot.Delivery);
+            KitchenChecks.Require(model.held == null && !model.served && model.moneyOnTable == 0 &&
+                model.reviews.Count == 0 && model.message.Contains("1 / 2"),
+                "first dessert plate is accepted without payment or review");
+            CheckPaymentDisplay(0);
+            TapArt(Spot.Delivery);
+            KitchenChecks.Require(model.moneyOnTable == 0 && model.Order.id == "ORDER-03", "empty hands cannot finish the order");
+            model.held = desserts[0];
+            TapArt(Spot.Delivery);
+            KitchenChecks.Require(model.held == null && model.served && model.moneyOnTable == 240 &&
+                model.reviews.Count == 1 && model.stars == 5, "second plate completes the same order regardless of serving order");
+            CheckPaymentDisplay(8);
+            int before = model.balance;
+            TapArt(Spot.Delivery);
+            KitchenChecks.Require(model.AllOrdersDone && model.balance - before == 240, "payment is collected once for both dishes");
+            CheckPaymentDisplay(0);
         }
 
         bool CakeRendersAtPan() => world.foodRoot.childCount > 0 &&
@@ -232,6 +437,7 @@ namespace MeowKitchen
             {
                 (new[] { Ingredient.Potato }, "FoldedPotatoCake"),
                 (new[] { Ingredient.Cream, Ingredient.Strawberry }, "FoldedStrawberryCreamCake"),
+                (new[] { Ingredient.Chocolate, Ingredient.Cream }, "FoldedChocolateCreamCake"),
                 (new[] { Ingredient.Floss, Ingredient.Potato, Ingredient.Ham }, "FoldedHamPotatoFlossCake")
             })
             {
@@ -258,9 +464,10 @@ namespace MeowKitchen
             var mixed = new Item(Kind.FoldedCake);
             mixed.contents.Add(Ingredient.Cream);
             mixed.contents.Add(Ingredient.Chocolate);
+            mixed.contents.Add(Ingredient.Strawberry);
             var fallback = world.ItemVisual(mixed, world.viewRoot, Vector3.zero);
             KitchenChecks.Require(fallback.transform.Find("ChocolatePieces") && fallback.transform.Find("CakeCreamPieces"),
-                "chocolate cream keeps its individual ingredients while the finished model is pending");
+                "a cake with an extra ingredient keeps its actual toppings");
             Destroy(fallback);
         }
 
@@ -332,16 +539,30 @@ namespace MeowKitchen
 
         void CheckFourPans()
         {
-            model.held = new Item(Kind.CutPotato);
+            TapArt(Spot.BowlShelf);
+            Item bowl = model.held;
+            bowl.kind = Kind.CutPotato;
             TapArt(Spot.Stove);
-            model.held = new Item(Kind.CutPotato);
+            bowl.kind = Kind.CutPotato;
             TapArt(Spot.Stove2);
+            foreach (Spot spot in new[] { Spot.Stove, Spot.Stove2 })
+            {
+                Transform pile = world.placedVisuals[spot].transform.Find("RawPotatoPieces");
+                Bounds pot = world.stations[spot].binding.transform.parent.GetComponent<MeshRenderer>().bounds;
+                var origin = world.stations[spot].Placement();
+                KitchenChecks.Require(pile && Vector3.Distance(origin, pile.position) < .01f && origin.y < pot.center.y &&
+                    pile.GetComponentInChildren<MeshRenderer>().bounds.max.y < pot.max.y,
+                    "potato strips are centered under the rim of the frying pan: " + spot);
+            }
+            model.slots[Spot.BowlShelf] = bowl;
+            model.held = null;
             WorkArt(Spot.Stove2);
             KitchenChecks.Require(model.At(Spot.Stove2).kind == Kind.CookedPotato && model.At(Spot.Stove).kind == Kind.CutPotato,
                 "cooking at frying pan 2 does not process frying pan 1");
             WorkArt(Spot.Stove);
+            TapArt(Spot.BowlShelf);
             TapArt(Spot.Stove2);
-            KitchenChecks.Require(model.held.kind == Kind.CookedPotato && model.At(Spot.Stove2) == null &&
+            KitchenChecks.Require(model.held == bowl && model.held.kind == Kind.CookedPotato && model.At(Spot.Stove2) == null &&
                 model.At(Spot.Stove).kind == Kind.CookedPotato, "take the finished side from the selected frying pan");
 
             model.Reset();
@@ -475,7 +696,8 @@ namespace MeowKitchen
             foreach (string name in new[] { "food_ingredient_dough_base", "food_ingredient_dough_base (1)",
                 "food_ingredient_dough_base (2)", "food_ingredient_dough_base (3)", "food_ingredient_dough_base (4)",
                 "饼干fbx (6)", "饼干fbx (7)", "饼干fbx (8)",
-                "plate (4)", "plate (7)", "plate (13)", "plate (14)", "plate (15)", "plate (16)", "plate (17)", "lid_B" })
+                "plate (4)", "plate (7)", "plate (13)", "plate (14)", "plate (15)", "plate (16)", "plate (17)", "lid_B",
+                "pot_B (2)", "bowl", "pan_A (3)", "pan_A (5)" })
                 KitchenChecks.Require(!room.Find(name), "display prop removed: " + name);
             KitchenChecks.Require(room.Find("pot_B_stew").GetComponent<MeshFilter>().sharedMesh ==
                 room.Find("pot_B (1)").GetComponent<MeshFilter>().sharedMesh, "stove uses the empty pot mesh");
@@ -590,22 +812,27 @@ namespace MeowKitchen
             model.held = null;
             if (!model.EconomyEnabled) { Restart(); return; }
 
+            KitchenChecks.Require(model.shelfStock[Ingredient.Floss] == 0 && model.shelfStock[Ingredient.Chocolate] == 0,
+                "floss and chocolate still require a restock at the start of economy mode");
             model.shelfStock[Ingredient.Chocolate] = 1;
             TapArt(Spot.ChocolateShelf);
-            KitchenChecks.Require(model.held.kind == Kind.ChoppedChocolate && model.shelfStock[Ingredient.Chocolate] == 0,
-                "the original chocolate crate gives chopped chocolate");
-            model.held = null;
-
-            model.shelfStock[Ingredient.Strawberry] = 1;
-            model.shelfStock[Ingredient.Cream] = 1;
-            TapArt(Spot.StrawberryShelf);
-            KitchenChecks.Require(model.held.kind == Kind.StrawberryJar && model.shelfStock[Ingredient.Cream] == 1,
-                "upper shelf gives jam without consuming cream");
-            model.held = null;
-            TapArt(Spot.CreamShelf);
-            KitchenChecks.Require(model.held.kind == Kind.CreamBottle && model.shelfStock[Ingredient.Cream] == 0 &&
-                Array.Exists(world.heldAnchor.GetComponentsInChildren<Transform>(), t => t.name == "LiquidCreamBowl"),
-                "second shelf gives liquid cream in a bowl");
+            KitchenChecks.Require(model.held == null && model.shelfStock[Ingredient.Chocolate] == 1,
+                "the chocolate crate cannot create a bowl");
+            TapArt(Spot.BowlShelf);
+            Item reusableBowl = model.held;
+            foreach (var portion in new[] { (Ingredient.Chocolate, Spot.ChocolateShelf, Kind.ChoppedChocolate),
+                (Ingredient.Floss, Spot.FlossShelf, Kind.FlossJar), (Ingredient.Strawberry, Spot.StrawberryShelf, Kind.StrawberryJar),
+                (Ingredient.Cream, Spot.CreamShelf, Kind.CreamBottle) })
+            {
+                model.shelfStock[portion.Item1] = 1;
+                TapArt(portion.Item2);
+                KitchenChecks.Require(model.held == reusableBowl && model.held.kind == portion.Item3 && model.shelfStock[portion.Item1] == 0 &&
+                    Array.Exists(world.heldAnchor.GetComponentsInChildren<Transform>(), t => t.name == "SmallBowl"),
+                    "stock fills the one existing white bowl: " + portion.Item1);
+                if (portion.Item1 != Ingredient.Cream)
+                    KitchenChecks.Require(model.Press(Spot.Trash) && reusableBowl.kind == Kind.SmallBowl,
+                        "discarding the filling preserves the bowl");
+            }
             FloorTarget whipping = PlaceArtItem("kitchencounter_outercorner (4)", Spot.Board);
             Vector3 approach = world.cat.position;
             TapArt(Spot.ToolShelf);
@@ -622,8 +849,8 @@ namespace MeowKitchen
             plate.cakes.Add(cake);
             model.slots[Spot.PlateShelf] = plate;
             RefreshVisuals(true);
-            WorkArt(Spot.PlateShelf);
-            KitchenChecks.Require(model.held.kind == Kind.SmallBowl && cake.contents.Contains(Ingredient.Cream) &&
+            TapArt(Spot.PlateShelf);
+            KitchenChecks.Require(model.held == reusableBowl && model.held.kind == Kind.SmallBowl && cake.contents.Contains(Ingredient.Cream) &&
                 Array.Exists(world.placedVisuals[Spot.PlateShelf].GetComponentsInChildren<Transform>(), t => t.name == "CakeCreamPieces"),
                 "whipped cream is shown on the cake and the bowl is left empty");
             Restart();

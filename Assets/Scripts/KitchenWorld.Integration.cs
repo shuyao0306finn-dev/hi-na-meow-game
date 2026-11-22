@@ -10,7 +10,58 @@ namespace MeowKitchen
         internal KitchenCountertops Countertops { get; private set; }
         GameObject doughArt;
         GameObject supplyCartonArt;
+        GameObject goldenFishArt;
+
+        internal GameObject PaymentVisual { get; private set; }
+
+        static readonly (Vector2 offset, float yaw)[] PaymentFishPoses = {
+            (new Vector2(-.075f, -.033f), 28f), (new Vector2(.065f, .028f), 108f),
+            (new Vector2(-.127f, .085f), -26f), (new Vector2(.124f, -.080f), 203f),
+            (new Vector2(-.008f, .138f), 154f), (new Vector2(.130f, .133f), 47f),
+            (new Vector2(-.164f, -.115f), 68f), (new Vector2(0f, -.147f), -16f)
+        };
+
+        internal static int PaymentFishCount(int amount) =>
+            amount <= 0 ? 0 : amount <= 100 ? 2 : 4 + 2 * ((amount - 101) / 50);
+
+        internal void DrawPayment(int amount)
+        {
+            PaymentVisual = null;
+            int count = PaymentFishCount(amount);
+            if (count == 0) return;
+
+            if (!goldenFishArt) goldenFishArt = Resources.Load<GameObject>("Art/GoldenFishPayment");
+            if (!goldenFishArt) throw new InvalidOperationException("Missing the gold fish payment model.");
+
+            StationTarget counter = stations[Spot.Delivery];
+            PaymentVisual = new GameObject("Golden fish payment");
+            Transform pile = PaymentVisual.transform;
+            pile.SetParent(viewRoot, false);
+            pile.SetPositionAndRotation(PaymentCenter(counter), counter.transform.rotation);
+
+            int posesPerLayer = PaymentFishPoses.Length;
+            int baseCount = Mathf.Min(count, posesPerLayer);
+            Vector2 middle = Vector2.zero;
+            for (int i = 0; i < baseCount; i++)
+                middle += PaymentFishPoses[i].offset;
+            middle /= baseCount;
+            for (int i = 0; i < count; i++)
+            {
+                Transform fish = Instantiate(goldenFishArt, pile, false).transform;
+                var pose = PaymentFishPoses[i % posesPerLayer];
+                Vector2 offset = pose.offset - middle;
+                int layer = i / posesPerLayer;
+                fish.localPosition = new Vector3(offset.x, layer * .018f, offset.y);
+                fish.localRotation = Quaternion.Euler(0f, pose.yaw + layer * 9f, 0f);
+            }
+        }
         public readonly Dictionary<Spot, GameObject> placedVisuals = new Dictionary<Spot, GameObject>();
+
+        internal static Vector3 PaymentCenter(StationTarget counter)
+        {
+            Bounds mat = counter.binding.transform.parent.GetComponent<MeshRenderer>().bounds;
+            return new Vector3(mat.center.x, mat.max.y + .005f, mat.center.z);
+        }
 
         void BindIntegratedKitchen()
         {
@@ -53,8 +104,8 @@ namespace MeowKitchen
                     var selection = marker.gameObject.AddComponent<SceneStationBinding>();
                     selection.spot = marker.spot;
                     selection.highlightColor = color;
-                    selection.highlightModels = marker.spot == Spot.Pan ? new[]{"stove_single", "pan_A (4)", "pan_A (5)"}
-                        : marker.spot == Spot.Pan2 ? new[]{"stove_single (1)", "pan_A (2)", "pan_A (3)"}
+                    selection.highlightModels = marker.spot == Spot.Pan ? new[]{"stove_single", "pan_A (4)"}
+                        : marker.spot == Spot.Pan2 ? new[]{"stove_single (1)", "pan_A (2)"}
                         : Array.Empty<string>();
                     target.sceneBinding = selection;
                 }

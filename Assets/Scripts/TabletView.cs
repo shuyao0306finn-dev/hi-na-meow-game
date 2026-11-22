@@ -346,10 +346,12 @@ namespace MeowKitchen
             TabletState tablet = game.tablet;
 
             bool open = tablet.IsOpen;
+            bool opening = open && frame != null && !frame.gameObject.activeSelf;
             // 只开关子节点，不关自己：关掉根节点会让 LateUpdate 停摆，平板再也打不开。
             if (scrimRoot != null && scrimRoot.gameObject.activeSelf != open) scrimRoot.gameObject.SetActive(open);
             if (frame != null && frame.gameObject.activeSelf != open) frame.gameObject.SetActive(open);
             if (!open) return;
+            if (opening && TryGetComponent(out Animator pageMotion)) pageMotion.Play("Enter", 0, 0f);
 
             bool desktopOpen = tablet.Current == TabletApp.Desktop;
             if (desktop != null && desktop.gameObject.activeSelf != desktopOpen) desktop.gameObject.SetActive(desktopOpen);

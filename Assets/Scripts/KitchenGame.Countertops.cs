@@ -112,7 +112,7 @@ namespace MeowKitchen
         static bool PlacementVolumes(Transform item, Kind kind, out Bounds contact, out Bounds body)
         {
             Bounds visual = LooseItemBounds(item);
-            bool bowl = item.GetComponentInChildren<MeshFilter>()?.gameObject.name == "Bowl";
+            bool bowl = item.GetComponentInChildren<MeshFilter>()?.name.StartsWith("bowl", System.StringComparison.OrdinalIgnoreCase) == true;
             float baseRatio = bowl ? .40f : kind == Kind.Mixer ? .72f : .60f;
             Vector3 baseSize = new Vector3(visual.size.x * baseRatio, .034f, visual.size.z * baseRatio);
             Vector3 center = new Vector3(item.position.x, item.position.y + baseSize.y * .5f, item.position.z);
@@ -142,7 +142,7 @@ namespace MeowKitchen
             box.size = bounds.size + new Vector3(.035f,.065f,.035f);
         }
 
-        bool CanWorkLooseItem => floorFocus && (model.CanWorkPlate(floorFocus.item) ||
+        bool CanWorkLooseItem => floorFocus && (model.CanHoldFilling(floorFocus.item) ||
             floorFocus.onCountertop && model.CanMix(floorFocus.item));
     }
 }
