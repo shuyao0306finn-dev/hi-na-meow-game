@@ -20,7 +20,7 @@ namespace MeowKitchen
         public PlayerId SelectedPlayerId { get; private set; } = PlayerId.OrangeWhite;
 
         /// <summary>D2 只做默认名兜底；中文命名输入不在本期。</summary>
-        public string PlayerDisplayName { get { return DefaultPlayerDisplayName; } }
+        public string PlayerDisplayName => string.IsNullOrEmpty(namedPlayer) ? DefaultPlayerDisplayName : namedPlayer;
 
         /// <summary>店名只读自模型店铺档案；模型尚未建立或店名为空时回落冻结默认名。</summary>
         public string ShopDisplayName

@@ -66,7 +66,9 @@ namespace MeowKitchen
 
             OpeningUiAssets opening = game.OpeningUiEnabled ? game.openingUiAssets : null;
             // S3：先装常驻 HUD，再装平板，确保模态平板始终盖在 HUD 之上。
-            var hudPrefab = Resources.Load<GameObject>(HudResource);
+            bool useArtistHud = opening != null && opening.cookingHud;
+            // The production opening flow has no legacy HUD instance, including behind selection.
+            var hudPrefab = useArtistHud ? null : Resources.Load<GameObject>(HudResource);
             if (hudPrefab != null)
             {
                 GameObject hudGo = UnityEngine.Object.Instantiate(hudPrefab, canvasGo.transform, false);
@@ -78,7 +80,7 @@ namespace MeowKitchen
                 if (opening != null) hud.HideBeforeOpening();
                 game.hudView = hud;
             }
-            else Debug.LogWarning("[MeowKitchen] 缺少 Resources/" + HudResource + ".prefab，HUD 未安装。");
+            else if (!useArtistHud) Debug.LogWarning("[MeowKitchen] 缺少 Resources/" + HudResource + ".prefab，HUD 未安装。");
 
             var tabletPrefab = opening != null ? opening.tablet : Resources.Load<GameObject>(TabletResource);
             TabletView view = null;
@@ -94,9 +96,13 @@ namespace MeowKitchen
                 view = tabletGo.GetComponent<TabletView>();
                 if (view == null) view = tabletGo.AddComponent<TabletView>();
                 view.Bind(game, canvas, scaler);
+                if (opening != null && opening.tabletDesktop)
+                    game.InstallTabletDesktop(canvas, view, opening.tabletDesktop);
             }
 
             // S4：开场、暂停菜单位于平板之上，沿用旧 OnGUI 的页面优先级。
+            if (opening != null && opening.cookingHud)
+                game.InstallCookingHud(canvas, opening.cookingHud);
             if (opening == null)
                 game.introView = InstallShiftMenu(IntroResource, "Intro", game, canvas, scaler, uiLayer);
             else
@@ -131,6 +137,15 @@ namespace MeowKitchen
                 GameObject catGo = new GameObject(CatSelectionView.RootName, typeof(RectTransform));
                 catGo.transform.SetParent(canvas.transform, false);
                 if (uiLayer >= 0) SetLayerRecursive(catGo, uiLayer);
+                if (opening != null && opening.catSelection.GetComponent<NiniUI.FishSelectionPage>())
+                {
+                    var rect = (RectTransform)catGo.transform;
+                    rect.anchorMin = Vector2.zero; rect.anchorMax = Vector2.one;
+                    rect.offsetMin = rect.offsetMax = Vector2.zero;
+                    game.fishOpening = catGo.AddComponent<FishOpeningAdapter>();
+                    game.fishOpening.Bind(game, canvas, opening.catSelection);
+                    return view;
+                }
                 CatSelectionView selection = catGo.AddComponent<CatSelectionView>();
                 // 先挂到 game 再 Bind：Bind 内的首次 Refresh 会立即走核心的 Owner/PresentationReady 门。
                 game.catSelectionView = selection;

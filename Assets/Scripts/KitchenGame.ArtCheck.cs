@@ -49,8 +49,8 @@ namespace MeowKitchen
                 KitchenChecks.Require(!room.transform.Find("plate (4)") && room.transform.Find("plate (3)") &&
                     world.stations[Spot.PlateShelf].transform.parent == room.transform.Find("plate (3)") &&
                     !world.placedVisuals.ContainsKey(Spot.PlateShelf),
-                    "the leaning plate and separate empty plate are gone; clean plates come from the existing stack");
-                report.Add("PASS only the original dish stack remains as a selectable clean plate source");
+                    "the leaning plate and separate empty plate are gone; dirty plates require washing at the sink");
+                report.Add("PASS the starting dish stack is dirty and washing is the clean-plate source");
                 CheckFoodStock();
                 report.Add("PASS refrigerator shelf selection, warehouse ingredients, and new food appearance through preparation");
                 CheckPlayerStopsAt(room.transform.Find("cuttingboard (77)/Gameplay · Solid").GetComponent<BoxCollider>(), Vector3.back);
@@ -61,6 +61,7 @@ namespace MeowKitchen
                 CheckFengzeBindings();
                 report.Add("PASS ordering sheet opens Supply, and each baking pan highlights only its own models");
                 CheckFourPans();
+                CheckPanWorkEffects();
                 report.Add("PASS two baking pans and two frying pans selected, processed and cleared independently");
                 Restart();
                 // The same action dispatcher used by F / E in Update receives the resolved focus.
@@ -123,7 +124,9 @@ namespace MeowKitchen
                 FocusLooseArt(looseCake, cakeApproach);
                 ApplyInteraction(false, false, true, 0f);
                 KitchenChecks.Require(cake.kind == Kind.OpenCake, "E does not fold a loose cake");
-                TapArt(Spot.PlateShelf);
+                TapArt(Spot.DishSink);
+                model.Tick(2f,false);
+                RefreshVisuals(true);
                 FocusLooseArt(looseCake, cakeApproach);
                 TapCurrentArt();
                 KitchenChecks.Require(model.held.kind == Kind.Plate && model.held.cakes.Contains(cake), "use a carried plate to pick up the loose cake");
@@ -199,7 +202,9 @@ namespace MeowKitchen
                 yield return new WaitForEndOfFrame();
                 ScreenCapture.CaptureScreenshot(Path.Combine(EvidenceDirectory, "白色圆盘.png"));
                 yield return new WaitForSecondsRealtime(.35f);
-                TapArt(Spot.PlateShelf);
+                TapArt(Spot.DishSink);
+                model.Tick(2f,false);
+                RefreshVisuals(true);
                 catActionUntil = 0;
                 SetCatMotion("Idle");
                 yield return new WaitForSecondsRealtime(.3f);

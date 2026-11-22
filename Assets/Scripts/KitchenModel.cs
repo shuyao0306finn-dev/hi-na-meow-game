@@ -409,10 +409,16 @@ namespace MeowKitchen
         public bool FireAt(Spot spot) => PanPhase(spot) == 4;
         public float waitingTime;
         public int flourStock, balance, moneyOnTable, stars;
+        public long TodayReceipts { get; private set; }
+        // This playable slice contains the first business day; replay restarts that day.
+        public int BusinessDay => 1;
         public bool useChilledFoodLayout;
         readonly bool useSharedBowl;
         readonly List<Item> deliveredCakes = new List<Item>();
+        public int PendingDeliveredPlateCount => deliveredCakes.Count;
+        public Ingredient[] PendingDeliveredIngredients(int index) => deliveredCakes[index].contents.ToArray();
         int PlateCapacity => useSharedBowl ? 1 : 2;
+        public bool MustWashPlates => useSharedBowl;
         bool HasEmptySharedBowl => held?.sharedBowl == true && held.kind == Kind.SmallBowl;
         bool CanTakeFlour => useSharedBowl ? HasEmptySharedBowl : IsHeld(Kind.Bowl);
         /// <summary>D1b：每种货架食材的剩余份数。加火腿架／巧克力架只是多两个键。</summary>
@@ -538,7 +544,7 @@ namespace MeowKitchen
             slots.Clear(); onFloor.Clear(); foreach (Spot s in Enum.GetValues(typeof(Spot))) slots[s] = null;
             slots[Spot.BowlShelf] = useSharedBowl ? new Item(Kind.SmallBowl, true) : new Item(Kind.Bowl);
             slots[Spot.ToolShelf] = new Item(Kind.Mixer);
-            slots[Spot.PlateShelf] = new Item(Kind.Plate);
+            slots[Spot.PlateShelf] = useSharedBowl ? null : new Item(Kind.Plate);
             slots[Spot.ExtinguisherShelf] = new Item(Kind.Extinguisher);
             firstPan.Clear(); secondPan.Clear();
             held = null; waitingTime = 0; flourStock = 8;
@@ -556,6 +562,7 @@ namespace MeowKitchen
                 foreach (IngredientDef def in Ingredients.All) shelfStock[def.id] = config.prototypeShelfStock;
             }
             balance = config.initialBalance; moneyOnTable = stars = 0; served = settled = false; review = "";
+            TodayReceipts = 0;
             // M2-B2：重开清空本回合评价并换回合 ID（reviewId = 回合ID + orderId），
             // 这样即使复用同三单，也不会把上一轮的评价误认成同一份交付。
             roundCount++;
@@ -822,6 +829,11 @@ namespace MeowKitchen
         }
         public bool Press(Spot s)
         {
+            if (s == Spot.PlateShelf && useSharedBowl && At(s) == null)
+            {
+                message = "这里是脏盘子。先空手对准洗碗水槽按 F，洗好后才有干净盘子。";
+                return false;
+            }
             if (TryTapFilling(At(s))) return true;
             if (CanHold(s)) return false;
             if (IsBakingSpot(s)) {
@@ -900,6 +912,7 @@ namespace MeowKitchen
                     string paidBy = CustomerName;
                     int paid = moneyOnTable;
                     balance += paid; moneyOnTable = 0;
+                    TodayReceipts += paid;
                     settled = true; book.Next();
                     message = "收下了" + paidBy + "的 " + paid + " 条小鱼干。" + (book.Done ? "今天的客人都收到餐啦，按 Tab 看评价。" : "按 F 招呼下一位客人。");
                     return true;
@@ -1164,6 +1177,7 @@ namespace MeowKitchen
         }
         public string Hint(Spot s)
         {
+            if (s == Spot.PlateShelf && useSharedBowl && At(s) == null) return "脏盘子 · 空手到洗碗水槽按 F 洗盘";
             if (s == Spot.Flour) return flourStock <= 0 ? "面粉已用完" : CanTakeFlour ? "F · 取面粉" : useSharedBowl ? "拿空的白色小碗来取面粉" : "拿空铁盆来取面粉";
             if (CanHold(s)) return "按住 F · " + WorkName(s) + "（松开保留进度）";
             if (IsBakingSpot(s)) return CakeInPan(s) == null ? IsHeld(Kind.Batter) ? "F · 倒入面糊" : "拿搅拌好的面糊来烘饼" : FireAt(s) ? "拿灭火器 · 按住 F 灭火" : PanPhase(s) >= 2 ? "空手 F · 把饼拿在手上" : "正在自动烘饼，可先加工" + Ingredients.Of(Ingredient.Potato).name;

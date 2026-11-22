@@ -9,6 +9,8 @@ namespace MeowKitchen
     public sealed class OpeningUiAssets
     {
         public GameObject mainMenu, settings, catSelection, tablet, endShift;
+        public GameObject tabletDesktop;
+        public GameObject cookingHud;
 
         public bool IsComplete => mainMenu && settings && catSelection && tablet && endShift;
     }
@@ -19,18 +21,25 @@ namespace MeowKitchen
         GameObject main, settings;
         bool settingsOpen;
         Text lightLabel, musicLabel, volumeLabel;
-        RectTransform volumeFill;
+        RectTransform volumeFill, startPage, canvasRect;
 
         internal void Bind(KitchenGame owner, OpeningUiAssets assets)
         {
             game = owner;
-            main = Instantiate(assets.mainMenu, transform, false);
+            canvasRect = (RectTransform)GetComponentInParent<Canvas>().transform;
+            main = new GameObject("Opening background", typeof(RectTransform), typeof(Image));
+            var backdrop = (RectTransform)main.transform;
+            backdrop.SetParent(transform, false);
+            backdrop.anchorMin = Vector2.zero; backdrop.anchorMax = Vector2.one;
+            backdrop.offsetMin = backdrop.offsetMax = Vector2.zero;
+            main.GetComponent<Image>().color = Color.white;
+            var menu = Instantiate(assets.mainMenu, main.transform, false).GetComponent<NiniUI.StartMenu.StartMenuPage>();
+            startPage = (RectTransform)menu.transform;
             settings = Instantiate(assets.settings, transform, false);
             foreach (Text text in GetComponentsInChildren<Text>(true)) text.font = game.world.chineseFont;
 
-            Wire(main.transform, "StartButton", () => { game.ShowOpeningSelection(); Refresh(); });
-            Wire(main.transform, "SettingsButton", () => { settingsOpen = true; Refresh(); });
-            Wire(main.transform, "QuitButton", () => game.DispatchUiCommand(M3UiCommand.Quit));
+            menu.onOpenBusinessRequested.AddListener(() => { game.ShowOpeningSelection(); Refresh(); });
+            menu.onSettingsRequested.AddListener(() => { settingsOpen = true; Refresh(); });
             Transform panel = Find(settings.transform, "SettingsPage");
             lightLabel = Wire(panel, "LightButton", () => game.SetLights(!game.pref.lightsOn)).GetComponentInChildren<Text>(true);
             musicLabel = Wire(panel, "BgmButton", () => game.SetBgm(!game.pref.bgmOn)).GetComponentInChildren<Text>(true);
@@ -58,6 +67,7 @@ namespace MeowKitchen
         void Refresh()
         {
             if (!game) return;
+            startPage.localScale = Vector3.one * Mathf.Min(canvasRect.rect.width / 1920f, canvasRect.rect.height / 1080f);
             bool showMenu = !game.started && !game.PlayerSelectionOpen;
             SetVisible(main, showMenu && !settingsOpen);
             SetVisible(settings, showMenu && settingsOpen);
@@ -118,6 +128,8 @@ namespace MeowKitchen
             started = false;
             openingSelectionShown = true;
             ConfirmedPlayerId = null;
+            ConfirmedFishCat = null;
+            namedPlayer = null;
             SelectedPlayerId = PlayerId.OrangeWhite;
             PlayerStartsAccepted = 0;
             playerSelectionIssue = string.Empty;
