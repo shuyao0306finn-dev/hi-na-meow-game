@@ -18,7 +18,7 @@ namespace MeowKitchen
 
         public void InstallColdStorage(Canvas canvas, CanvasScaler scaler)
         {
-            if (canvas == null || coldStorageView != null) return;
+            if (canvas == null || coldStorageView != null || !OpeningUiEnabled || !openingUiAssets.freezer) return;
             var go = new GameObject(ColdStorageView.RootName, typeof(RectTransform));
             var rect = (RectTransform)go.transform;
             rect.SetParent(canvas.transform, false);
@@ -35,7 +35,7 @@ namespace MeowKitchen
         public bool OpenColdStorage()
         {
             if (coldStorageView == null || ColdStorageOpen) return false;
-            if (menuOpen || (tablet != null && tablet.IsOpen)) return false;
+            if (FirstDayModalOpen || !started || menuOpen || (tablet != null && tablet.IsOpen)) return false;
             coldStorageView.Open();
             return true;
         }

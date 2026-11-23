@@ -149,6 +149,26 @@ namespace MeowKitchen
             foreach (Transform t in catVisual.GetComponentsInChildren<Transform>())
                 t.gameObject.layer = 2;
         }
+        public bool TryReplacePlayerCat(PlayerId id)
+        {
+            GameObject prefab=CatModels.Player(id);
+            if(!prefab || !prefab.GetComponentInChildren<Animation>(true))return false;
+            var replacement=Instantiate(prefab,cat,false);
+            replacement.name="玩家 · "+id;
+            replacement.transform.localPosition=Vector3.zero;
+            replacement.transform.localRotation=Quaternion.identity;
+            replacement.transform.localScale=Vector3.one*PlayerCatScale;
+            var identity=replacement.GetComponent<CatIdentity>();
+            Transform hand=identity && identity.handGrip ? identity.handGrip : System.Array.Find(replacement.GetComponentsInChildren<Transform>(true),t=>t.name=="hand.R_end");
+            if(!hand){Destroy(replacement);return false;}
+            foreach(var t in replacement.GetComponentsInChildren<Transform>(true))t.gameObject.layer=2;
+            var previous=catVisual;
+            catVisual=replacement;
+            if(heldAnchor){heldAnchor.SetParent(hand,true);UpdateHeldAnchorPose();}
+            LinkClothToPlayer();
+            if(previous){previous.SetActive(false);Destroy(previous);}
+            return true;
+        }
         public void Label(string text,Vector3 pos,float size,Color color,bool billboard=true,bool orderSign=false)
         {
             var o=new GameObject(text); o.transform.position=pos;
@@ -170,6 +190,19 @@ namespace MeowKitchen
         /// </summary>
         void BuildDoorInteractable(Transform parent)
         {
+            var entry = GetComponent<ShopEntranceBinding>();
+            if (entry && entry.leftDoor && entry.rightDoor) {
+                var left = entry.leftDoor.GetComponentInChildren<Renderer>().bounds;
+                var right = entry.rightDoor.GetComponentInChildren<Renderer>().bounds;
+                var entrance = new GameObject("实际店门 · F 开店");
+                entrance.transform.SetParent(parent, false);
+                entrance.transform.position = new Vector3((left.center.x + right.center.x)*.5f, 0f, (left.center.z+right.center.z)*.5f);
+                var trigger = entrance.AddComponent<BoxCollider>(); trigger.isTrigger = true;
+                trigger.center = Vector3.up*1.2f; trigger.size = new Vector3(right.max.x-left.min.x,2.4f,.28f);
+                door = entrance.AddComponent<DoorInteractable>();
+                door.BindDoors(entry.leftDoor, entry.rightDoor);
+                return;
+            }
             if (door != null)
             {
                 Destroy(door.gameObject);
@@ -287,7 +320,8 @@ namespace MeowKitchen
                     if (cut && (station == Spot.Stove || station == Spot.Stove2))
                         strips.localScale = Vector3.Scale(strips.localScale, new Vector3(1f, .65f, 1f));
                     break;
-                case Kind.ChoppedHam: case Kind.Chocolate: case Kind.ChoppedChocolate:
+                case Kind.Chocolate: DrawFood("RawChocolate",root.transform,.25f,Vector3.zero); break;
+                case Kind.ChoppedHam: case Kind.ChoppedChocolate:
                     bool ham = item.kind == Kind.ChoppedHam;
                     if (station == Spot.Board) DrawFood(ham ? "HamPieces" : "ChocolatePieces", root.transform, .25f, Vector3.zero);
                     else

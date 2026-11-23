@@ -33,7 +33,7 @@ namespace MeowKitchen
     {
         public const string DefaultBossName = "新老板";
         public const string DefaultShopName = ShopProfile.DefaultName;
-        public const int NameMaxLength = 12;
+        public const int NameMaxLength = 10;
         public const string ShopSuffix = "的蛋烘糕店";
         public const string SpeakerName = "王大锤";
 
@@ -308,7 +308,7 @@ namespace MeowKitchen
         }
 
         /// <summary>累计水平位移与绝对视角变化；达到 0.5m 且 15° 后进入练习。</summary>
-        public bool ObserveMovement(float horizontalDistance, float yawDelta)
+        public bool ObserveMovement(float horizontalDistance, float yawDelta, bool allowAdvance = true, bool requireMovement = true)
         {
             if (!active || stage != PreOpenStage.Move) return false;
             if (!float.IsNaN(horizontalDistance) && !float.IsInfinity(horizontalDistance) && horizontalDistance > 0f)
@@ -316,7 +316,7 @@ namespace MeowKitchen
             if (!float.IsNaN(yawDelta) && !float.IsInfinity(yawDelta) && yawDelta > 0f)
                 yawDeltaDegrees += Math.Abs(yawDelta);
 
-            if (!MoveDone) return false;
+            if (!allowAdvance || (requireMovement && !MoveDone)) return false;
             stage = PreOpenStage.Practice;
             step = PracticeStep.Batter;
             practiceClosed = false;
@@ -368,6 +368,12 @@ namespace MeowKitchen
             if (!active || stage != PreOpenStage.Practice || practiceClosed || !skipConfirmOpen) return false;
             ClosePractice(true);
             return true;
+        }
+
+        public bool CompletePractice()
+        {
+            if (!active || stage != PreOpenStage.Practice || step != PracticeStep.Recycle) return false;
+            ClosePractice(false); return true;
         }
 
         public void MarkPracticeCleanupApplied()
@@ -452,26 +458,9 @@ namespace MeowKitchen
         {
             clean = string.Empty;
             reason = string.Empty;
-            string value = raw ?? string.Empty;
-            for (int i = 0; i < value.Length; i++)
-            {
-                if (char.IsControl(value[i]))
-                {
-                    reason = label + "不能包含控制字符。";
-                    return false;
-                }
-            }
-            value = value.Trim();
-            if (value.Length == 0)
-            {
-                reason = label + "不能为空。";
-                return false;
-            }
-            if (value.Length > NameMaxLength)
-            {
-                reason = label + "最多 " + NameMaxLength + " 个字。";
-                return false;
-            }
+            string value;
+            if (!NiniUI.Shared.NiniNameRules.TryValidate(raw, out value))
+            { reason = label + "请输入1–10个可见字符，不含换行和控制字符。"; return false; }
             clean = value;
             return true;
         }
@@ -498,6 +487,9 @@ namespace MeowKitchen
         static bool HasFoldedPotatoOnPlate(KitchenModel model)
         {
             if (model == null) return false;
+            if (model.onFloor != null)
+                foreach(var plate in model.onFloor)
+                    if(plate!=null && plate.kind==Kind.Plate && plate.cakes.Exists(c=>c!=null && c.kind==Kind.FoldedCake && !c.burnt && c.contents.Contains(Ingredient.Potato)))return true;
             if (model.slots != null)
             {
                 foreach (var pair in model.slots)
@@ -507,7 +499,7 @@ namespace MeowKitchen
                     for (int i = 0; i < plate.cakes.Count; i++)
                     {
                         Item cake = plate.cakes[i];
-                        if (cake != null && cake.kind == Kind.FoldedCake && cake.contents.Contains(Ingredient.Potato))
+                        if (cake != null && cake.kind == Kind.FoldedCake && !cake.burnt && cake.contents.Contains(Ingredient.Potato))
                             return true;
                     }
                 }
@@ -517,7 +509,7 @@ namespace MeowKitchen
                 for (int i = 0; i < model.held.cakes.Count; i++)
                 {
                     Item cake = model.held.cakes[i];
-                    if (cake != null && cake.kind == Kind.FoldedCake && cake.contents.Contains(Ingredient.Potato))
+                    if (cake != null && cake.kind == Kind.FoldedCake && !cake.burnt && cake.contents.Contains(Ingredient.Potato))
                         return true;
                 }
             }

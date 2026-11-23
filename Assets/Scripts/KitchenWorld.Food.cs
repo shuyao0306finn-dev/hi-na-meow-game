@@ -17,12 +17,29 @@ namespace MeowKitchen
                 case Spot.PotatoShelf: name = "Potato stock"; break;
                 case Spot.HamShelf: name = "Ham stock"; break;
                 case Spot.FlossShelf: name = "Floss stock"; break;
-                case Spot.ChocolateShelf: name = "Chocolate stock"; break;
+                case Spot.ChocolateShelf: name = "Whole strawberry display"; break;
                 case Spot.StrawberryShelf: name = "Strawberry stock"; break;
                 case Spot.CreamShelf: name = "Cream stock"; break;
                 default: return null;
             }
             return station.binding.transform.parent.Find(name);
+        }
+
+        internal void RefreshStockDisplays(KitchenModel model)
+        {
+            foreach(var pair in stations) {
+                var visual = StockVisual(pair.Value);
+                if(!visual) continue;
+                IngredientDef definition;
+                bool visible;
+                if(Ingredients.TryFromFormalShelf(pair.Key,out definition))
+                    visible = model.commerce.Unlocked(definition.id) && model.commerce.StockOfIngredient(definition.id)>0;
+                else visible = pair.Key==Spot.Flour;
+                if(visual.gameObject.activeSelf != visible)visual.gameObject.SetActive(visible);
+            }
+            // The old decorative ham pile has no physical pickup now; stock lives in the freezer UI.
+            foreach(var item in kitchenArt.GetComponentsInChildren<Transform>(true))
+                if(item.name=="Ham stock" || item.name=="Chocolate stock")item.gameObject.SetActive(false);
         }
 
         Transform DrawFood(string asset, Transform parent, float width, Vector3 position)

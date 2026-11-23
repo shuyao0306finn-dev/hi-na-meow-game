@@ -14,14 +14,16 @@ namespace MeowKitchen
         public FirstDayTutorialView firstDayView;
         bool firstDayInitialized;
         bool practiceLedgerSnapshot;
+        internal float explorationElapsed;
+        internal const float ExplorationSeconds = 10f;
         int practiceFlourStart;
         int practicePotatoStart;
 
         public FirstDayDirector FirstDay { get { return firstDay; } }
         public BusinessTutorialState BusinessTutorial { get { return businessTutorial; } }
-        public bool FirstDayActive { get { return formalWorld && started && firstDay.Active; } }
-        public bool FirstDayModalOpen { get { return formalWorld && firstDay.ModalOpen; } }
-        public bool FirstDayCanOpenDoor { get { return !formalWorld || firstDay.CanOpenDoor; } }
+        public bool FirstDayActive { get { return TutorialRuntimeEnabled && started && firstDay.Active; } }
+        public bool FirstDayModalOpen { get { return TutorialRuntimeEnabled && (artistTutorial ? artistTutorial.ModalOpen : firstDay.ModalOpen); } }
+        public bool FirstDayCanOpenDoor { get { return !TutorialRuntimeEnabled || !firstDay.Active || firstDay.CanOpenDoor; } }
 
         void InitializeFirstDay()
         {
@@ -35,7 +37,10 @@ namespace MeowKitchen
 
         void HandleFirstDayRoundReset(RoundResetFacts facts)
         {
+            customerArrival?.Reset();
+            if (world && world.door) world.door.SetOpened(false);
             firstDay.Reset();
+            explorationElapsed = 0f;
             practiceLedgerSnapshot = false;
             if (businessTutorial != null) businessTutorial.Reset();
             if (firstDayView != null) firstDayView.RefreshNow();
@@ -44,6 +49,7 @@ namespace MeowKitchen
         public void InstallFirstDayTutorial(Canvas canvas, CanvasScaler scaler)
         {
             if (canvas == null || firstDayView != null) return;
+            if (OpeningUiEnabled && openingUiAssets.tutorial) { InstallArtistTutorial(canvas); return; }
             var go = new GameObject(FirstDayTutorialView.RootName, typeof(RectTransform));
             var rect = (RectTransform)go.transform;
             rect.SetParent(canvas.transform, false);
@@ -59,8 +65,10 @@ namespace MeowKitchen
         /// <summary>正式确认选猫后开始首日；非正式/旧开场不创建导演。</summary>
         void BeginFirstDay()
         {
-            if (!formalWorld) return;
+            if (!TutorialRuntimeEnabled) return;
+            explorationElapsed = 0f;
             firstDay.Begin();
+            if (artistTutorial) artistTutorial.Begin();
             practiceLedgerSnapshot = false;
             if (businessTutorial != null) businessTutorial.Reset();
             tutorial.BindFirstDay(firstDay);
@@ -89,7 +97,7 @@ namespace MeowKitchen
         /// </summary>
         public bool FirstDayConfirmName(string text)
         {
-            if (!formalWorld || !firstDay.ModalOpen || firstDay.NameField == FirstDayNameField.None)
+            if (!TutorialRuntimeEnabled || !firstDay.ModalOpen || firstDay.NameField == FirstDayNameField.None)
                 return false;
 
             string clean;
@@ -131,7 +139,7 @@ namespace MeowKitchen
         /// <summary>跳过按钮与 F 操作输入分离：第一次点击只进入二次确认。</summary>
         public bool FirstDayRequestSkip()
         {
-            if (!formalWorld || !firstDay.Active) return false;
+            if (!TutorialRuntimeEnabled || !firstDay.Active) return false;
             bool skipped = firstDay.RequestSkipPractice();
             if (skipped) ApplyFirstDayPracticeCleanup();
             blockHeldKey = true;
@@ -143,8 +151,8 @@ namespace MeowKitchen
         /// <summary>每帧推进练习事实；清理请求在同一帧落到模型，失败路径不推进阶段。</summary>
         void TickFirstDay()
         {
-            if (!formalWorld || !firstDay.Active) return;
-            if (firstDay.Stage == PreOpenStage.Practice) firstDay.Tick(model);
+            if (!TutorialRuntimeEnabled || !firstDay.Active) return;
+            if (firstDay.Stage == PreOpenStage.Practice) { firstDay.Tick(model); if (artistTutorial && firstDay.Step == PracticeStep.Recycle) firstDay.CompletePractice(); }
             ApplyFirstDayPracticeCleanup();
         }
 
@@ -153,18 +161,22 @@ namespace MeowKitchen
             if (!firstDay.NeedsPracticeCleanup || model == null) return;
             RecordPracticeTeachingCost();
             model.ClearPracticeItems();
+            foreach (var loose in floorItems) if (loose) Destroy(loose.gameObject);
+            floorItems.Clear();
             firstDay.MarkPracticeCleanupApplied();
             RefreshVisuals(true);
             if (firstDayView != null) firstDayView.RefreshNow();
         }
 
         /// <summary>移动采样只在 Move 阶段累计；位移与视角变化由调用方按帧差提供。</summary>
-        void ObserveFirstDayMovement(Vector3 before, Vector3 after, float yawDeltaDegrees)
+        void ObserveFirstDayMovement(Vector3 before, Vector3 after, float yawDeltaDegrees, float elapsedSeconds = -1f)
         {
-            if (!formalWorld || !firstDay.Active || firstDay.Stage != PreOpenStage.Move) return;
+            if (!TutorialRuntimeEnabled || !firstDay.Active || firstDay.Stage != PreOpenStage.Move) return;
+            if (Paused) return;
+            explorationElapsed += Mathf.Max(0f, elapsedSeconds < 0f ? Time.deltaTime : elapsedSeconds);
             Vector3 delta = after - before;
             delta.y = 0f;
-            if (!firstDay.ObserveMovement(delta.magnitude, Mathf.Abs(yawDeltaDegrees))) return;
+            if (!firstDay.ObserveMovement(delta.magnitude, Mathf.Abs(yawDeltaDegrees), explorationElapsed >= ExplorationSeconds, requireMovement: !artistTutorial)) return;
             if (model != null)
             {
                 practiceFlourStart = model.flourStock;
@@ -189,7 +201,7 @@ namespace MeowKitchen
         /// <summary>营业中空格只推进教程气泡；平板/菜单/冷冻柜打开或火情时不消费。</summary>
         public bool AdvanceBusinessTutorialBubble()
         {
-            if (!formalWorld || FirstDayModalOpen || Paused) return false;
+            if (!TutorialRuntimeEnabled || FirstDayModalOpen || Paused) return false;
             if (CurrentDayPhase != DayPhase.Playing || !businessTutorial.Active) return false;
             return businessTutorial.AdvanceBubble();
         }

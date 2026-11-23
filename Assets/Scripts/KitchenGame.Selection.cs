@@ -58,7 +58,7 @@ namespace MeowKitchen
             {
                 if (!string.IsNullOrEmpty(playerSelectionIssue)) return playerSelectionIssue;
                 if (OpeningUiEnabled)
-                    return SelectedPlayerId == PlayerId.OrangeWhite ? string.Empty : "这只猫的厨房角色还在准备。";
+                    return CatModels.Player(SelectedPlayerId) ? string.Empty : "这只猫的厨房角色模型缺失。";
                 if (!formalWorld) return "选猫页只在正式场景中可用。";
                 if (started) return string.Empty;
                 if (FormalBlocked)
@@ -102,7 +102,7 @@ namespace MeowKitchen
             if (!PlayerSelectionOpen || PlayerStartsAccepted != 0 || ConfirmedPlayerId.HasValue) return false;
             if (!IsValidPlayerId(id) || id != SelectedPlayerId) return false;
             if (OpeningUiEnabled)
-                return id == PlayerId.OrangeWhite && world && world.catVisual && SelectionViewOwnedAndReady();
+                return CatModels.Player(id) && world && world.catVisual && (fishOpening || SelectionViewOwnedAndReady());
             if (!FormalReady || FormalBlocked) return false;
             if (model == null || !model.EconomyEnabled) return false;
             if (world == null || world.formalPlayerRoot == null) return false;
@@ -122,6 +122,7 @@ namespace MeowKitchen
                 return false;
             }
 
+            if (!formalWorld && !ReplaceIntegratedPlayer(SelectedPlayerId)) return false;
             if (formalWorld) ReplacePlayerVisual(SelectedPlayerId);
             if (formalWorld && (!FormalReady || FormalBlocked))
             {

@@ -98,7 +98,8 @@ namespace MeowKitchen
             settingsUiCheck = Array.IndexOf(Environment.GetCommandLineArgs(), "-settings-ui-check") >= 0;
             titleVideoCheck = Array.IndexOf(Environment.GetCommandLineArgs(), "-title-video-check") >= 0;
             fridgeCollisionCheck = Array.IndexOf(Environment.GetCommandLineArgs(), "-fridge-collision-check") >= 0;
-            pref = openingSmoke || cookingHudCheck || settingsUiCheck || titleVideoCheck || fridgeCollisionCheck ? new LocalSettings(new MemoryStore()) : new LocalSettings();
+            tutorialIntegrationCheck = Array.IndexOf(Environment.GetCommandLineArgs(), "-tutorial-integration-check") >= 0;
+            pref = tutorialIntegrationCheck || openingSmoke || cookingHudCheck || settingsUiCheck || titleVideoCheck || fridgeCollisionCheck ? new LocalSettings(new MemoryStore()) : new LocalSettings();
             ApplyLights(pref.lightsOn);
             ApplyBgm(pref.bgmOn,pref.musicVolume);
             if(!formalWorld) {
@@ -118,6 +119,7 @@ namespace MeowKitchen
             else if(!formalWorld && m2Smoke) { automated=true; started=true; if(model!=null) model.SetBusinessOpen(true); StartCoroutine(RunM2Smoke()); }
             else if(!formalWorld && automated && !panPreview) { started=true; if(model!=null) model.SetBusinessOpen(true); StartCoroutine(RunSmoke()); }
             else RefreshCursor();
+            if (tutorialIntegrationCheck) StartCoroutine(RunTutorialIntegrationCheck());
             if (openingSmoke) StartCoroutine(RunOpeningUiCheck());
             if (cookingHudCheck) StartCoroutine(RunCookingHudCheck());
             if (settingsUiCheck) StartCoroutine(RunSettingsUiCheck());
@@ -131,13 +133,13 @@ namespace MeowKitchen
             // 否则残留的按住键会在页面恢复后直接漏进厨房；它本身不是暂停源。
             bool startInputHold = (formalWorld || OpeningUiEnabled) && PlayerStartInputShouldHold();
             UpdatePanPreview();
-            if (cookingHudCheck || settingsUiCheck || titleVideoCheck || fridgeCollisionCheck) return;
+            if (tutorialIntegrationCheck || cookingHudCheck || settingsUiCheck || titleVideoCheck || fridgeCollisionCheck) return;
             if(automated) return;
             if(formalWorld && FormalBlocked) { RefreshCursor(); return; }
             // M4-T1：开场/命名模态只处理空格续气泡；F/E/移动由 Paused 门挡住。
-            if (FirstDayModalOpen) { UpdateFirstDayModalInput(); RefreshCursor(); return; }
+            if (FirstDayModalOpen) { if(!artistTutorial) UpdateFirstDayModalInput(); RefreshCursor(); return; }
             // T4：营业中空格只续教程气泡；F/E 仍照常进入取放/加工。
-            if (formalWorld && Input.GetKeyDown(KeyCode.Space) && !Paused) AdvanceBusinessTutorialBubble();
+            if (!artistTutorial && formalWorld && Input.GetKeyDown(KeyCode.Space) && !Paused) AdvanceBusinessTutorialBubble();
             // U1：Esc 的优先级固定 —— 重开确认 → 平板（软件内先回桌面，桌面再关）→ 暂停菜单。
             // 平板吃掉的那一次 Esc 不得再传给厨房，避免"关平板同时弹菜单"。
             if(Input.GetKeyDown(KeyCode.Escape)) {
@@ -155,7 +157,7 @@ namespace MeowKitchen
             if(started && !menuOpen && !ColdStorageOpen && Input.GetKeyDown(KeyCode.Tab)) { if(tabletPhotos) tabletPhotos.Close(); tablet.Toggle(); RefreshCursor(); }
             // 松键事实已在 Update 入口采样；这里只消费，不再新增暂停源。
             if(Paused) { if(panWorkEffects) panWorkEffects.SetPaused(true); if(highlight) highlight.gameObject.SetActive(false); SetModelHighlight(null); return; }
-            bool sampleFirstDayMove = formalWorld && firstDay.Active && firstDay.Stage == PreOpenStage.Move
+            bool sampleFirstDayMove = TutorialRuntimeEnabled && firstDay.Active && firstDay.Stage == PreOpenStage.Move
                 && world != null && world.cat != null;
             Vector3 firstDayBefore = sampleFirstDayMove ? world.cat.position : Vector3.zero;
             float firstDayYawBefore = yaw;
@@ -177,6 +179,7 @@ namespace MeowKitchen
             if (pointer) SetCatMotion("Idle");
             RecordBusinessVisualWork(working);
             PresentWorkEffects();
+            TickCustomerArrival(PauseGate.BusinessDelta(dt,Paused));
             model.Tick(PauseGate.BusinessDelta(dt,Paused),false);
             for (int i=0; i<KitchenModel.BakingSpots.Length; i++) {
                 int phase=model.PanPhase(KitchenModel.BakingSpots[i]);
@@ -189,7 +192,7 @@ namespace MeowKitchen
         bool ApplyInteraction(bool f, bool down, bool foldDown, float dt)
         {
             bool working=false;
-            activeProcessingSpot=null;
+            activeProcessingSpot=null; processingEffectOrigin=null;
             processingLocked=false;
             StationTarget station = StationInteraction;
             // M4-D2：开店前对准店门短按 F；只有 TryOpenDoor 能写开门事实。
@@ -249,7 +252,9 @@ namespace MeowKitchen
             }
             if(f && !blockHeldKey && station!=null && model.CanHold(station.spot)) {
                 FaceProcessingTarget(station.Placement());
-                if (station.spot == Spot.Board || KitchenModel.IsStove(station.spot)) activeProcessingSpot=station.spot;
+                if (station.spot == Spot.Board || KitchenModel.IsStove(station.spot) || station.spot==Spot.Mixing || station.spot==Spot.Water) {
+                    activeProcessingSpot=station.spot; processingEffectOrigin=station.Placement();
+                }
                 catActionUntil = 0;
                 SetCatMotion(model.CanWorkPlate(model.At(station.spot)) ? "AddFilling" : station.spot == Spot.Board ? "PanChop" : "CookingLook");
                 string before=model.held!=null?model.held.Name:"";
@@ -261,7 +266,7 @@ namespace MeowKitchen
                 catActionUntil = 0;
                 bool mixing = floorFocus.onCountertop && model.CanMix(floorFocus.item);
                 SetCatMotion(mixing ? "CookingLook" : "AddFilling");
-                if (mixing) model.WorkMix(floorFocus.item,dt); else model.WorkPlate(floorFocus.item,dt);
+                if (mixing) { activeProcessingSpot=Spot.Mixing; processingEffectOrigin=floorFocus.transform.position; model.WorkMix(floorFocus.item,dt); } else model.WorkPlate(floorFocus.item,dt);
                 working=true;
                 if(!CanWorkLooseItem) { blockHeldKey=true; Sound(finishClip); }
             }
@@ -274,6 +279,7 @@ namespace MeowKitchen
         }
         void LateUpdate()
         {
+            UpdateWaterBowlVisibility();
             RefreshBusinessVisualReceivers();
             if (world == null || world.cat == null || world.cameraView == null || automated) return;
             if (!formalWorld) world.UpdateHeldAnchorPose();
@@ -553,7 +559,8 @@ namespace MeowKitchen
         public void RefreshVisuals(bool force=false)
         {
             if(formalWorld) { RefreshFormalVisuals(force); return; }
-            string key=ItemKey(model.held)+"|"+model.moneyOnTable+"|order:"+model.book.index+":"+model.served+":"+model.settled;
+            world.RefreshStockDisplays(model);
+            string key=ItemKey(model.held)+"|"+model.moneyOnTable+"|arrival:"+model.WaitingForCustomer+"|order:"+model.book.index+":"+model.served+":"+model.settled;
             // M2-W1：洗碗演出也要进缓存键，否则烟雾在 2 秒里只画第一帧、散不去。
             foreach (Spot spot in KitchenModel.BakingSpots) key+="|pan:"+model.PanPhase(spot);
             key+="|box:"+model.commerce.BoxWaiting;
@@ -561,7 +568,8 @@ namespace MeowKitchen
             foreach(var s in model.slots) key+="|"+s.Key+":"+ItemKey(s.Value);
             foreach(var f in floorItems) key+="|floor:"+ItemKey(f.item);
             if(!force && key==visualKey) return; visualKey=key;
-            world.ShowOrder(model.book.Current);
+            world.ShowOrder(model.DayOpen && !model.WaitingForCustomer ? model.book.Current : null);
+            if (artistTutorial && customerArrival == null) world.SetCustomerVisible(model.DayOpen);
             SetModelHighlight(null);
             Clear(world.viewRoot); Clear(world.heldAnchor); Clear(world.foodRoot); Clear(world.washRoot);
             world.placedVisuals.Clear();
@@ -650,7 +658,16 @@ namespace MeowKitchen
             if(!pref.SetMusicVolume(percent)) return false;
             ApplyBgm(pref.bgmOn,pref.musicVolume); return true;
         }
-        void SetCursor(bool locked) { Cursor.lockState=locked?CursorLockMode.Locked:CursorLockMode.None; Cursor.visible=!locked; }
+        Texture2D pawCursor;
+        bool pawCursorApplied;
+        internal static readonly Vector2 PawCursorHotspot = new Vector2(24,6);
+        void SetCursor(bool locked) {
+            if (!pawCursorApplied) {
+                pawCursor = Resources.Load<Texture2D>("UI/CatPawCursor");
+                if (pawCursor) { Cursor.SetCursor(pawCursor,PawCursorHotspot,CursorMode.Auto); pawCursorApplied=true; }
+            }
+            Cursor.lockState=locked?CursorLockMode.Locked:CursorLockMode.None; Cursor.visible=!locked;
+        }
         void OnApplicationFocus(bool focused)
         {
             RefreshCursor(focused);
@@ -692,6 +709,7 @@ namespace MeowKitchen
         void OnDestroy() {
             SetModelHighlight(null);
             foreach(Material material in modelHighlightMaterials.Values) if(material) Destroy(material);
+            Cursor.SetCursor(null,Vector2.zero,CursorMode.Auto);
             Cursor.lockState=CursorLockMode.None; Cursor.visible=true;
         }
         void Sound(AudioClip clip) { if(audioSource && clip) audioSource.PlayOneShot(clip); }

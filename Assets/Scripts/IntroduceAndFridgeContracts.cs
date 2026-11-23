@@ -11,6 +11,7 @@ namespace MeowKitchen
         Ham = 0,
         Strawberry = 1,
         Cream = 2,
+        Chocolate = 3,
     }
 
     /// <summary>首日开店前阶段；只表示流程位置，不写模型。</summary>
@@ -147,7 +148,7 @@ namespace MeowKitchen
 
         public static bool IsCold(Ingredient id)
         {
-            return id == Ingredient.Ham || id == Ingredient.Strawberry || id == Ingredient.Cream;
+            return id == Ingredient.Ham || id == Ingredient.Chocolate || id == Ingredient.Cream;
         }
 
         public static bool TryIngredientOf(ColdSku sku, out Ingredient id)
@@ -155,7 +156,7 @@ namespace MeowKitchen
             switch (sku)
             {
                 case ColdSku.Ham: id = Ingredient.Ham; return true;
-                case ColdSku.Strawberry: id = Ingredient.Strawberry; return true;
+                case ColdSku.Chocolate: id = Ingredient.Chocolate; return true;
                 case ColdSku.Cream: id = Ingredient.Cream; return true;
                 default: id = Ingredient.Potato; return false;
             }
@@ -166,7 +167,7 @@ namespace MeowKitchen
             switch (id)
             {
                 case Ingredient.Ham: sku = ColdSku.Ham; return true;
-                case Ingredient.Strawberry: sku = ColdSku.Strawberry; return true;
+                case Ingredient.Chocolate: sku = ColdSku.Chocolate; return true;
                 case Ingredient.Cream: sku = ColdSku.Cream; return true;
                 default: sku = ColdSku.Ham; return false;
             }

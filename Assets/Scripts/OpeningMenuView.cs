@@ -11,6 +11,8 @@ namespace MeowKitchen
         public GameObject mainMenu, settings, catSelection, tablet, endShift;
         public GameObject tabletDesktop;
         public GameObject cookingHud;
+        public GameObject tutorial;
+        public GameObject freezer;
         public UnityEngine.Video.VideoClip titleVideo;
 
         public bool IsComplete => mainMenu && settings && catSelection && tablet && endShift;

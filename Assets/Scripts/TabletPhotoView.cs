@@ -25,6 +25,7 @@ namespace MeowKitchen
         Quaternion savedRotation;
         float savedFieldOfView, cameraYaw, cameraPitch;
         public bool IsOpen { get; private set; }
+        public bool IsCameraOpen => IsOpen && cameraMode;
         public bool Busy { get; private set; }
         public string LastSavedPath { get; private set; }
         public int PhotoCount => files.Length;
@@ -82,7 +83,7 @@ namespace MeowKitchen
         void Update()
         {
             if (!IsOpen) return;
-            if (!game.started || !game.tablet.IsOpen || game.menuOpen || game.M3ModalOpen) { Close(); return; }
+            if (!game.started || !game.tablet.IsOpen || game.menuOpen || (game.M3ModalOpen && game.CurrentDayPhase != DayPhase.EndOptions)) { Close(); return; }
             if (!cameraMode || Busy || !Application.isFocused) return;
             var movement = new Vector3(Input.GetAxisRaw("Horizontal"),
                 (Input.GetKey(KeyCode.E) ? 1f : 0f) - (Input.GetKey(KeyCode.Q) ? 1f : 0f),

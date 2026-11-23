@@ -10,7 +10,7 @@ namespace MeowKitchen
         bool washing;
         bool frozen;
 
-        public void Present(KitchenWorld world, Spot? work, bool wash, bool paused)
+        public void Present(KitchenWorld world, Spot? work, bool wash, bool paused, Vector3? workOrigin = null)
         {
             if (work != activeSpot)
             {
@@ -19,7 +19,7 @@ namespace MeowKitchen
                 food.Stop(true, work.HasValue ? ParticleSystemStopBehavior.StopEmittingAndClear : ParticleSystemStopBehavior.StopEmitting);
                 if (work.HasValue)
                 {
-                    Vector3 origin=world.stations[work.Value].Placement();
+                    Vector3 origin=workOrigin ?? world.stations[work.Value].Placement();
                     Vector3 cloudCenter=origin;
                     if(work.Value==Spot.Board && world.placedVisuals.TryGetValue(Spot.Board,out var visual))
                     {
@@ -31,15 +31,17 @@ namespace MeowKitchen
                     }
                     else origin+=Vector3.up*.095f;
                     Transform fixture=world.stations[work.Value].binding.transform.parent;
-                    Bounds fixtureBounds=fixture.GetComponent<MeshRenderer>().bounds;
+                    var fixtureRenderer=fixture.GetComponent<MeshRenderer>();
+                    Bounds fixtureBounds=fixtureRenderer ? fixtureRenderer.bounds : new Bounds(origin,Vector3.one*.6f);
                     float coverWidth=work==Spot.Board
                         ? Mathf.Max(fixtureBounds.size.x,fixtureBounds.size.z)*1.55f
                         : Mathf.Min(fixtureBounds.size.x,fixtureBounds.size.z)*1.50f;
+                    if(work==Spot.Mixing)coverWidth=1.05f;
+                    if(work==Spot.Water)coverWidth=1.65f;
                     food.transform.position=origin;
                     var shape=food.shape;
                     shape.radius=coverWidth*.18f;
-                    food.Play();
-                    food.Emit(32);
+                    if(work!=Spot.Water) { food.Play(); food.Emit(32); }
                     if(work!=Spot.Board)
                         cloudCenter=origin+Vector3.up*.045f;
                     var cloudMain=cutCloud.main;
@@ -49,7 +51,7 @@ namespace MeowKitchen
                     cloudShape.scale=new Vector3(1f,.45f,1f);
                     cutCloud.transform.position=cloudCenter;
                     cutCloud.Play();
-                    cutCloud.Emit(36);
+                    cutCloud.Emit(work==Spot.Water?56:36);
                 }
             }
             if (wash != washing)
@@ -79,7 +81,7 @@ namespace MeowKitchen
             foreach (ParticleSystem particles in new[] { food, foam, water, splash, cutCloud })
             {
                 if (paused) particles.Pause();
-                else if (particles == cutCloud ? activeSpot.HasValue : particles == food ? activeSpot.HasValue : washing) particles.Play();
+                else if (particles == cutCloud ? activeSpot.HasValue : particles == food ? activeSpot.HasValue && activeSpot!=Spot.Water : washing) particles.Play();
             }
         }
 
@@ -89,7 +91,8 @@ namespace MeowKitchen
         public bool FoodCovered => cutCloud.isEmitting && cutCloud.particleCount>=12;
         public float WorkCoverWidth => cutCloud.shape.radius/.26f;
         public int LiveFoamCount => foam.particleCount;
-        public bool FoodPlaying => activeSpot.HasValue && food.isEmitting;
+        public bool FoodPlaying => activeSpot.HasValue && activeSpot!=Spot.Water && food.isEmitting;
+        public Vector3 WorkOrigin => cutCloud.transform.position;
         public bool WashPlaying => foam.isPlaying && water.isPlaying && splash.isPlaying;
     }
 }

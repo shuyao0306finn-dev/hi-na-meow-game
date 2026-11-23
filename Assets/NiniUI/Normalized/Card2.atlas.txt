@@ -1,4 +1,4 @@
-cat.png
+OrangeWhiteCard.png
 size:479,339
 filter:Linear,Linear
 01_选猫和起名画布_0000s_0003s_0003_图层26

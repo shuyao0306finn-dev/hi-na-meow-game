@@ -55,7 +55,8 @@ namespace MeowKitchen
             }
             if (!model.TryOpenDay()) return false;
 
-            model.message = model.OrderLine();
+            BeginCustomerArrival();
+            model.message = model.WaitingForCustomer ? "顾客正在走向点单台。" : model.OrderLine();
             if (world != null) world.SetCustomerVisible(true);
             if (world != null && world.door != null) world.door.SetOpened(true);
             RefreshVisuals(true);

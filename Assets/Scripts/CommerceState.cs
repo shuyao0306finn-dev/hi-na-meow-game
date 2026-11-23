@@ -406,7 +406,7 @@ namespace MeowKitchen
                 return false;
             }
             if (!item.coldRaw || item.kind != Ingredients.Of(id).rawKind
-                || item.contents.Count != 0 || item.cakes.Count != 0 || item.stock != 0) {
+                || item.contents.Count != 0 || item.cakes.Count != 0 || item.stock != 0 || item.progress > 0f) {
                 reason = "只能放回同种未加工原料。";
                 return false;
             }

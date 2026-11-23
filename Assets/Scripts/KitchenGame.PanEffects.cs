@@ -10,11 +10,20 @@ namespace MeowKitchen
     public partial class KitchenGame
     {
         Spot? activeProcessingSpot;
+        Vector3? processingEffectOrigin;
         bool processingLocked;
+
+        void UpdateWaterBowlVisibility()
+        {
+            if(!world || !world.heldAnchor || model==null)return;
+            bool receiving=activeProcessingSpot==Spot.Water && processingLocked && model.held?.kind==Kind.FlourBowl && !Paused;
+            if(world.heldAnchor.gameObject.activeSelf==receiving)world.heldAnchor.gameObject.SetActive(!receiving);
+        }
 
         void PresentWorkEffects()
         {
-            if (panWorkEffects) panWorkEffects.Present(world,activeProcessingSpot,model.wash.Running,false);
+            UpdateWaterBowlVisibility();
+            if (panWorkEffects) panWorkEffects.Present(world,activeProcessingSpot,model.wash.Running,false,processingEffectOrigin);
         }
         PanWorkEffects panWorkEffects;
 

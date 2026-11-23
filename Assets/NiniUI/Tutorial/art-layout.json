@@ -1,0 +1,52 @@
+[
+  {
+    "name": "主教学对话框",
+    "file": "DialogueFrame.png",
+    "rect": [
+      148,
+      781,
+      1830,
+      1044
+    ]
+  },
+  {
+    "name": "箭头(2)",
+    "file": "GuideArrow.png",
+    "rect": [
+      430,
+      578,
+      577,
+      713
+    ]
+  },
+  {
+    "name": "副引导框",
+    "file": "TaskFrame.png",
+    "rect": [
+      598,
+      32,
+      1320,
+      131
+    ]
+  },
+  {
+    "name": "步骤序号圆框",
+    "file": "NumberBadge.png",
+    "rect": [
+      628,
+      45,
+      686,
+      111
+    ]
+  },
+  {
+    "name": "引导的王大锤",
+    "file": "WangDachui.png",
+    "rect": [
+      76,
+      721,
+      330,
+      1016
+    ]
+  }
+]

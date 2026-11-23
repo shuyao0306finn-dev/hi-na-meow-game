@@ -1,0 +1,40 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fac40f03d4caac143a3e1a67c6bb2334, type: 3}
+  m_Name: FreezerCatalog
+  m_EditorClassIdentifier: 
+  foods:
+  - id: ING-HAM
+    displayName: "\u706B\u817F"
+    description: "\u3010\u751F\u9C9C\u3011\u9700\u8981\u5207\u6210\u7EC6\u788E\u7684\u5C0F\u4E01\uFF0C\u54B8\u9999\u6251\u9F3B\uFF0C\u94FA\u8FDB\u997C\u91CC\u7C92\u7C92\u90FD\u54AC\u5F97\u7740\uFF0C\u9694\u58C1\u70D9\u9505\u8D34\u8001\u677F\u998B\u54ED\u4E86\u3002"
+    icon: {fileID: 21300000, guid: 746ad61903c7a7540ad2965a81a4d149, type: 3}
+    sortOrder: 1
+    capacity: 10
+    requiresEmptyBowl: 0
+    unlockKey: "\u706B\u817F\u914D\u83DC\u5DF2\u5B66\u4F1A"
+  - id: ING-CREAM
+    displayName: "\u7A00\u5976\u6CB9"
+    description: "\u3010\u751F\u9C9C\u3011\u8F6F\u4E4E\u4E4E\u7684\u5976\u6CB9\u4E91\u6735\u8FD8\u5728\u7761\u89C9\uFF0C\u6253\u53D1\u4E00\u4E0B\u5C31\u84EC\u677E\u8D77\u6765\u5566\u3002\u5927\u9524\u60F3\u94BB\u8FDB\u53BB\u6253\u4E2A\u6EDA\uFF0C\u8001\u677F\u5FEB\u62E6\u4F4F\u8FD9\u53EA\u54AA\uFF01"
+    icon: {fileID: 21300000, guid: 389c4a73c5c9c9741bdf43a0079f0d84, type: 3}
+    sortOrder: 2
+    capacity: 10
+    requiresEmptyBowl: 1
+    unlockKey: "\u5976\u6CB9\u914D\u83DC\u5DF2\u5B66\u4F1A"
+  - id: ING-CHOCO
+    displayName: "\u5DE7\u514B\u529B"
+    description: "\u3010\u539F\u6599\u3011\u7A7A\u624B\u53D6\u51FA\u6574\u5757\u5DE7\u514B\u529B\uFF0C\u653E\u5230\u83DC\u677F\u6309\u4F4F
+      F \u5207\u788E\u3002\u5207\u597D\u540E\uFF0C\u7528\u767D\u8272\u5C0F\u7897\u88C5\u5DE7\u514B\u529B\u788E\u7ED9\u997C\u52A0\u6599\u3002"
+    icon: {fileID: 21300000, guid: 114d208f2c41d634eba1827ec8773dba, type: 3}
+    sortOrder: 3
+    capacity: 10
+    requiresEmptyBowl: 0
+    unlockKey: "\u5DE7\u514B\u529B\u788E\u914D\u83DC\u5DF2\u5B66\u4F1A"

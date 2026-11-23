@@ -5,6 +5,7 @@ using UnityEngine;
 using UnityEngine.UI;
 using UnityEngine.EventSystems;
 using Spine.Unity;
+using NiniUI.Shared;
 
 namespace NiniUI {
 public class FishSelectionPage : MonoBehaviour {
@@ -14,6 +15,8 @@ public class FishSelectionPage : MonoBehaviour {
  public Material graphicMaterial;
  public Material cardGraphicMaterial;
  public Font font;
+ public Texture2D orangeWhiteAvatar;
+ public string orangeWhiteName = "橘白猫";
  public event Action<int,string,string> StartRequested;
  public event Action<int> SelectionChanged;
  public int Selected {get; private set;}
@@ -29,9 +32,9 @@ public class FishSelectionPage : MonoBehaviour {
   var r=new GameObject(name,typeof(RectTransform)).GetComponent<RectTransform>();r.SetParent(parent,false);r.anchorMin=r.anchorMax=new Vector2(.5f,.5f);r.anchoredPosition=pos;r.sizeDelta=size;return r;
  }
  void Picture(string name,Texture2D tex,Transform parent,Vector2 pos,Vector2 size){float fit=Mathf.Min(size.x/tex.width,size.y/tex.height);size=new Vector2(tex.width*fit,tex.height*fit);var r=Node(name,parent,pos,size);var im=r.gameObject.AddComponent<RawImage>();im.texture=tex;im.raycastTarget=false;}
- Text Label(string name,string value,Transform parent,Vector2 pos,Vector2 size,int fontSize){var r=Node(name,parent,pos,size);var t=r.gameObject.AddComponent<Text>();t.font=font;t.text=value;t.fontSize=fontSize;t.color=new Color(.25f,.18f,.13f);t.alignment=TextAnchor.MiddleCenter;t.raycastTarget=false;return t;}
+ Text Label(string name,string value,Transform parent,Vector2 pos,Vector2 size,int fontSize){var r=Node(name,parent,pos,size);var t=r.gameObject.AddComponent<Text>();t.font=font;t.supportRichText=false;t.text=value;t.fontSize=fontSize;t.color=new Color(.25f,.18f,.13f);t.alignment=TextAnchor.MiddleCenter;t.raycastTarget=false;return t;}
  InputField Field(string name,string initial,Vector2 pos){
-  var r=Node(name,transform,pos,new Vector2(480,66));var image=r.gameObject.AddComponent<Image>();image.color=new Color(1,1,1,.01f);var f=r.gameObject.AddComponent<InputField>();f.targetGraphic=image;f.characterLimit=12;
+  var r=Node(name,transform,pos,new Vector2(480,66));var image=r.gameObject.AddComponent<Image>();image.color=new Color(1,1,1,.01f);var f=r.gameObject.AddComponent<InputField>();f.targetGraphic=image;f.characterLimit=0;
   var t=Label("Text",initial,r,Vector2.zero,new Vector2(460,60),30);t.alignment=TextAnchor.MiddleLeft;f.textComponent=t;f.text=initial;f.onValueChanged.AddListener(_=>Refresh());return f;
  }
  FishSpineButton SpineButton(string name,SkeletonDataAsset data,Vector2 pos,Vector2 size){
@@ -55,6 +58,10 @@ public class FishSelectionPage : MonoBehaviour {
    // but prevent whole-card scaling/shear from breaking the grid after hover.
    graphic.UpdateLocal += renderer=>{var root=renderer.Skeleton.RootBone.Pose;root.ScaleX=1;root.ScaleY=1;root.ShearX=0;root.ShearY=0;};
    var tex=cards[i].atlasAssets[0].PrimaryMaterial.mainTexture;int pad=i==0?2:0;mat.SetVector("_CardUV",new Vector4((float)pad/tex.width,(float)pad/tex.height,(float)(pad+411)/tex.width,(float)(pad+337)/tex.height));graphic.material=mat;effects[i].cardMaterial=mat;
+   if(i==2 && orangeWhiteAvatar){
+    Picture("OrangeWhiteAvatar",orangeWhiteAvatar,effects[i].transform,new Vector2(-111.5f,80.5f),new Vector2(148,148));
+    Label("OrangeWhiteName",orangeWhiteName,effects[i].transform,new Vector2(21,104.5f),new Vector2(138,56),41);
+   }
    var mark=Node("Selected",effects[i].transform,new Vector2(156,130),new Vector2(46,46));mark.gameObject.AddComponent<CanvasRenderer>();mark.gameObject.AddComponent<FishSelectionMark>().raycastTarget=false;effects[i].selectionMark=mark.gameObject;CardButtons[i]=effects[i].GetComponent<Button>();CardButtons[i].onClick.AddListener(()=>Select(index));
   }
   Picture("Tip",tip,transform,new Vector2(-407.5f,373),new Vector2(703,44));
@@ -72,8 +79,8 @@ public class FishSelectionPage : MonoBehaviour {
  }
  public void Select(int index){if(Busy)return;Selected=index;for(int i=0;i<4;i++)effects[i].SetSelected(i==index);SelectionChanged?.Invoke(index);Refresh();}
  public void ShowFeedback(string message){status.gameObject.SetActive(true);status.text=message;}
- void Refresh(){if(Confirm==null||PlayerName==null||ShopName==null)return;Confirm.interactable=!Busy&&!string.IsNullOrWhiteSpace(PlayerName.text)&&!string.IsNullOrWhiteSpace(ShopName.text);if(status!=null)status.text="UI测试页 · 开张只发出接口请求，不改变游戏进度";}
- IEnumerator Submit(FishSpineButton button){Busy=true;Refresh();var track=button.Play("pressed",false);float duration=track==null?.2f:track.Animation.Duration;yield return new WaitForSecondsRealtime(duration+.1f);CompletedClicks++;StartRequested?.Invoke(Selected,PlayerName.text.Trim(),ShopName.text.Trim());Busy=false;button.ResetPose();Refresh();}
+ void Refresh(){if(Confirm==null||PlayerName==null||ShopName==null)return;Confirm.interactable=!Busy&&NiniNameRules.TryValidate(PlayerName.text,out _)&&NiniNameRules.TryValidate(ShopName.text,out _);if(status!=null)status.text="UI测试页 · 开张只发出接口请求，不改变游戏进度";}
+ IEnumerator Submit(FishSpineButton button){if(Input.compositionString.Length>0||!NiniNameSession.Seed(PlayerName.text,ShopName.text))yield break;string boss=NiniNameSession.Boss,shop=NiniNameSession.Shop;Busy=true;PlayerName.interactable=ShopName.interactable=false;Refresh();var track=button.Play("pressed",false);float duration=track==null?.2f:track.Animation.Duration;yield return new WaitForSecondsRealtime(duration+.1f);CompletedClicks++;StartRequested?.Invoke(Selected,boss,shop);Busy=false;PlayerName.interactable=ShopName.interactable=true;button.ResetPose();Refresh();}
  IEnumerator Start(){
 
   if(!Application.isPlaying||Array.IndexOf(Environment.GetCommandLineArgs(),"-fish-ui-smoke")<0)yield break;

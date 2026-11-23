@@ -4,8 +4,8 @@ using UnityEngine;
 
 namespace MeowKitchen
 {
-    // UI indices keep the artist's four identities. The current playtest shares Biscuit's 3D visual.
-    public enum FishCatChoice { Cow, Tabby, Pink, Siamese }
+    // Card order differs from PlayerId enum order; map identities explicitly.
+    public enum FishCatChoice { Cow, Tabby, OrangeWhite, Siamese }
 
     public sealed class FishOpeningAdapter : MonoBehaviour
     {
@@ -56,7 +56,10 @@ namespace MeowKitchen
 
         internal void SelectFishCat(int index)
         {
-            if (PlayerSelectionOpen && index >= 0 && index < 4) SelectedFishCat = (FishCatChoice)index;
+            if (PlayerSelectionOpen && index >= 0 && index < 4) {
+                SelectedFishCat = (FishCatChoice)index;
+                SelectPlayer(CatModels.PlayerForCard(index));
+            }
         }
 
         internal bool StartFishShift(int index, string playerName, string shopName)
@@ -66,19 +69,22 @@ namespace MeowKitchen
                 string.IsNullOrWhiteSpace(playerName) || string.IsNullOrWhiteSpace(shopName)) return false;
             playerName = playerName.Trim();
             shopName = shopName.Trim();
-            if (playerName.Length > 12 || shopName.Length > 12 || !world || !world.catVisual) return false;
+            if (!NiniUI.Shared.NiniNameRules.TryValidate(playerName,out playerName) || !NiniUI.Shared.NiniNameRules.TryValidate(shopName,out shopName) || !world || !world.catVisual) return false;
+            PlayerId player=CatModels.PlayerForCard(index);
+            if(!ReplaceIntegratedPlayer(player))return false;
             SelectedFishCat = (FishCatChoice)index;
+            SelectedPlayerId=player;
             ConfirmedFishCat = SelectedFishCat;
             namedPlayer = playerName;
             model.shop.ownerName = playerName;
             model.shop.shopName = shopName.EndsWith("的蛋烘糕店") ? shopName : shopName + "的蛋烘糕店";
-            ConfirmedPlayerId = PlayerId.OrangeWhite;
+            ConfirmedPlayerId = player;
             started = true;
             PlayerStartsAccepted++;
             menuOpen = confirmRestart = false;
             tablet.Close();
             playerStartInputGate = blockHeldKey = true;
-            if (System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-opening-ui-smoke") < 0 &&
+            if (!tutorialIntegrationCheck && System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-opening-ui-smoke") < 0 &&
                 System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-cooking-hud-check") < 0 &&
                 System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-settings-ui-check") < 0)
             {
@@ -87,8 +93,20 @@ namespace MeowKitchen
                 PlayerPrefs.SetInt("hina.opening.v1.fishCat", index);
                 PlayerPrefs.Save();
             }
+            if (TutorialRuntimeEnabled) { model.BeginPreOpenDay(); BeginFirstDay(); }
             RefreshCursor();
             RefreshVisuals(true);
+            return true;
+        }
+
+        bool ReplaceIntegratedPlayer(PlayerId id)
+        {
+            if(!world || !world.TryReplacePlayerCat(id))return false;
+            catMotion=world.catVisual.GetComponentInChildren<Animation>(true);
+            var chop=Resources.Load<AnimationClip>("Cat/Animations/PanChop");
+            if(chop)catMotion.AddClip(chop,"PanChop");
+            currentCatMotion="Idle";catActionUntil=0;
+            catMotion.Play("Idle");
             return true;
         }
     }

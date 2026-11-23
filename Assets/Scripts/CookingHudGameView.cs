@@ -68,7 +68,7 @@ namespace MeowKitchen
         {
             if (!game || game.model == null || !Page) return;
             Snapshot = ReadSnapshot(game);
-            bool show = game.started && !game.PlayerSelectionOpen && !game.menuOpen && !game.tablet.IsOpen && !game.M3ModalOpen && !game.FirstDayModalOpen;
+            bool show = !game.ColdStorageOpen && game.started && !game.PlayerSelectionOpen && !game.menuOpen && !game.tablet.IsOpen && !game.M3ModalOpen && !game.FirstDayModalOpen;
             if (Page.gameObject.activeSelf != show) Page.gameObject.SetActive(show);
             aim.SetActive(show && game.ReadHudState().interactionVisible);
             rect.localScale = Vector3.one * Mathf.Min(canvas.rect.width / 1920f, canvas.rect.height / 1080f);
@@ -87,7 +87,7 @@ namespace MeowKitchen
                 photoAvailable = game.started && !game.menuOpen && !game.M3ModalOpen && !game.tablet.IsOpen && game.tabletPhotos,
                 phase = HudOrderPhase.None,
             };
-            if (!game.started || !game.BusinessOpen || model.settled || model.AllOrdersDone || order == null) return state;
+            if (!game.started || !game.BusinessOpen || model.WaitingForCustomer || model.settled || model.AllOrdersDone || order == null) return state;
             if (order.CakeCount > 2) throw new InvalidOperationException("HUD supports at most two plates per order");
             state.phase = model.served ? HudOrderPhase.AwaitPayment :
                 model.PendingDeliveredPlateCount > 0 ? HudOrderPhase.Partial : HudOrderPhase.Waiting;

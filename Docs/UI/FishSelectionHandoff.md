@@ -2,6 +2,9 @@
 
 2026-11-22，妮妮负责表现接入，瑞瑞负责业务与整包联调。
 
+> 2026-11-23 用户更新：玩家第三张卡改为橘白猫，使用用户提供的饼干头像。新增原头像 Texture2D 与独立角色名字段，第三张 Spine 卡面去除旧烘焙身份，材料绑定新卡面，原动画 JSON/atlas/高亮/按压/勾选保持。FishCatChoice 的索引2为 OrangeWhite；粉红猫仅作为顾客甄会烙的身份，不属于玩家卡。以下为原始交接记录。
+
+
 ## 基线与入口
 
 - 独立工程：D:/CodexProjects/meow-ui-nini；UI 分支 feature/nini-ui-fish-first-page。

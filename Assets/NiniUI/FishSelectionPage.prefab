@@ -1105,6 +1105,8 @@ MonoBehaviour:
   graphicMaterial: {fileID: 2100000, guid: b66cf7a186d13054989b33a5c90044e4, type: 2}
   cardGraphicMaterial: {fileID: 2100000, guid: e35d350334df4c4498c37535b067d7b8, type: 2}
   font: {fileID: 12800000, guid: 833e8878363888e45a15df0fdc93fb13, type: 3}
+  orangeWhiteAvatar: {fileID: 2800000, guid: 708dfd4590e248ecbd4e91e8bfa3cc1e, type: 3}
+  orangeWhiteName: "橘白猫"
 --- !u!1 &1824551857390143753
 GameObject:
   m_ObjectHideFlags: 0

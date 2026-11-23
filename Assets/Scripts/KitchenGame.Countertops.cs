@@ -31,17 +31,20 @@ namespace MeowKitchen
         {
             if (formalWorld || floorFocus || !focus || !IsSurfaceMarker(focus.spot)) return;
             FloorTarget nearestItem = null;
+            StationTarget nearestOccupiedStation = null;
             float nearest = 9f;
             int count = Physics.RaycastNonAlloc(ray, countertopHits, nearest, ~(1 << 2), QueryTriggerInteraction.Collide);
             for (int i = 0; i < count; i++)
             {
                 RaycastHit hit = countertopHits[i];
                 StationTarget station = hit.collider.GetComponentInParent<StationTarget>();
-                if (hit.distance >= nearest || station && IsSurfaceMarker(station.spot)) continue;
+                if (hit.distance >= nearest || station && IsSurfaceMarker(station.spot) && model.At(station.spot)==null) continue;
                 nearest = hit.distance;
                 nearestItem = hit.collider.GetComponentInParent<FloorTarget>();
+                nearestOccupiedStation = station;
             }
             if (nearestItem && FlatDistance(nearestItem.transform.position, world.cat.position) < 2.35f) floorFocus = nearestItem;
+            else if (nearestOccupiedStation && FlatDistance(nearestOccupiedStation.position,world.cat.position)<2.6f && ClearInteractionLine(nearestOccupiedStation.AimPosition)) focus=nearestOccupiedStation;
         }
 
         bool IsSurfaceMarker(Spot spot) => IsGeneralSurfaceStation(spot) ||

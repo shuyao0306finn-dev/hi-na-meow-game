@@ -105,9 +105,9 @@ namespace MeowKitchen
             KitchenChecks.Require(ConfirmedFishCat == FishCatChoice.Siamese && PlayerDisplayName == "测试老板" &&
                 ShopDisplayName == "鱼鱼的蛋烘糕店" && selection.CompletedClicks == 1,
                 "animated opening passes chosen identity and names exactly once");
-            KitchenChecks.Require(started && PlayerStartsAccepted == 1 && ConfirmedPlayerId == PlayerId.OrangeWhite &&
+            KitchenChecks.Require(started && PlayerStartsAccepted == 1 && ConfirmedPlayerId == PlayerId.Siamese &&
                 world.usingKitchenArt && model.EconomyEnabled && model.At(Spot.BowlShelf).sharedBowl,
-                "live Biscuit character, integrated kitchen and newest gameplay enter together");
+                "chosen Siamese character, integrated kitchen and newest gameplay enter together");
             KitchenChecks.Require(CurrentDayPhase == DayPhase.PreOpen && !model.DayOpen && model.waitingTime == 0f,
                 "confirmation enters pre-open with the order clock stopped");
             KitchenChecks.Require(world.door != null && world.door.GetComponent<Collider>() != null,

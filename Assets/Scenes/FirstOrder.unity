@@ -351,6 +351,7 @@ GameObject:
   m_Component:
   - component: {fileID: 81883216}
   - component: {fileID: 81883215}
+  - component: {fileID: 81883217}
   m_Layer: 0
   m_Name: "First order \xB7 runtime kitchen"
   m_TagString: Untagged
@@ -370,9 +371,10 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: e89174788036e0142a0cc8bed4add545, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
+  coldStorageView: {fileID: 0}
   settings:
     processingSeconds: 2
-    bakingStageSeconds: 8
+    bakingStageSeconds: 5
     initialBalance: 200
     prototypeShelfStock: 4
   economyMode: 1
@@ -386,6 +388,7 @@ MonoBehaviour:
   hudView: {fileID: 0}
   introView: {fileID: 0}
   pauseView: {fileID: 0}
+  firstDayView: {fileID: 0}
   m2Smoke: 0
   openingUiAssets:
     mainMenu: {fileID: 2922463487467413692, guid: 92791f4f765dc7d49b31c9eeb30a6e25, type: 3}
@@ -395,6 +398,8 @@ MonoBehaviour:
     endShift: {fileID: 2978476137483905560, guid: 15e304959e699344c9a5b2f98ad759c9, type: 3}
     tabletDesktop: {fileID: 3191504263510339704, guid: cd63e453c0220bf419a0bceb3df22b6a, type: 3}
     cookingHud: {fileID: 6529711162569623826, guid: c6032e0e1516acd4081e891d3b8d3394, type: 3}
+    tutorial: {fileID: 383959702282942539, guid: f7e2edb994d12e842b8589dac9911ac7, type: 3}
+    freezer: {fileID: 3543242781048845750, guid: d6222e5e2da74a4419eb2fbbf4345106, type: 3}
     titleVideo: {fileID: 32900000, guid: 26abb9529f4364a42a0edc3f451bf757, type: 3}
 --- !u!4 &81883216
 Transform:
@@ -411,6 +416,25 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &81883217
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 81883214}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 33e6dabc5cfa36c49ba76ce3a9a4845f, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  leftDoor: {fileID: 1947397700}
+  rightDoor: {fileID: 1947397701}
+  customerRoute:
+  - {x: 5.66, y: 0, z: 5.45}
+  - {x: 5.66, y: 0, z: 2.8}
+  - {x: 3.35, y: 0, z: 2.8}
+  - {x: 3.35, y: 0, z: -1.26}
 --- !u!1 &84178362
 GameObject:
   m_ObjectHideFlags: 0
@@ -9048,6 +9072,10 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 0}
     m_Modifications:
+    - target: {fileID: 321456055607511424, guid: 85081627f8ae73f489f6b873c1c8f5c1, type: 3}
+      propertyPath: m_IsActive
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 691471659581246066, guid: 85081627f8ae73f489f6b873c1c8f5c1, type: 3}
       propertyPath: m_LocalPosition.x
       value: 11.338
@@ -9103,6 +9131,14 @@ PrefabInstance:
     - target: {fileID: 3961003616353589756, guid: 85081627f8ae73f489f6b873c1c8f5c1, type: 3}
       propertyPath: m_LocalPosition.x
       value: 3.18
+      objectReference: {fileID: 0}
+    - target: {fileID: 5085979190650510276, guid: 85081627f8ae73f489f6b873c1c8f5c1, type: 3}
+      propertyPath: m_IsActive
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7442400902453068198, guid: 85081627f8ae73f489f6b873c1c8f5c1, type: 3}
+      propertyPath: m_IsActive
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 9041985700467492869, guid: 85081627f8ae73f489f6b873c1c8f5c1, type: 3}
       propertyPath: m_LocalScale.y
@@ -9205,6 +9241,16 @@ PrefabInstance:
 --- !u!4 &1947397699 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 1525001170053987129, guid: 85081627f8ae73f489f6b873c1c8f5c1, type: 3}
+  m_PrefabInstance: {fileID: 1947397698}
+  m_PrefabAsset: {fileID: 0}
+--- !u!4 &1947397700 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 8098584372288745248, guid: 85081627f8ae73f489f6b873c1c8f5c1, type: 3}
+  m_PrefabInstance: {fileID: 1947397698}
+  m_PrefabAsset: {fileID: 0}
+--- !u!4 &1947397701 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 6787020854812622070, guid: 85081627f8ae73f489f6b873c1c8f5c1, type: 3}
   m_PrefabInstance: {fileID: 1947397698}
   m_PrefabAsset: {fileID: 0}
 --- !u!1001 &1955126264

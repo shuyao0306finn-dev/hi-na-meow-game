@@ -93,6 +93,7 @@ namespace MeowKitchen
             {
                 if (!marker.placement || !marker.approach || !marker.GetComponent<BoxCollider>().isTrigger || stations.ContainsKey(marker.spot))
                     throw new InvalidOperationException("Invalid kitchen station: " + marker.spot);
+                if (marker.spot==Spot.DishSink) ExpandDishSinkInteraction(marker);
                 var target = marker.gameObject.AddComponent<StationTarget>();
                 target.spot = marker.spot;
                 target.title = marker.title;
@@ -122,6 +123,20 @@ namespace MeowKitchen
                 hit.center = sheet.interactionCenter;
                 hit.size = sheet.interactionSize;
             }
+        }
+
+        static void ExpandDishSinkInteraction(KitchenStationBinding marker)
+        {
+            var fixture=marker.transform.parent.GetComponent<MeshRenderer>();
+            if(!fixture)return;
+            Bounds footprint=fixture.bounds;
+            Vector3 center=new Vector3(footprint.center.x,marker.transform.position.y,footprint.center.z);
+            Vector3 size=new Vector3(footprint.size.x+.025f,.32f,footprint.size.z+.025f);
+            var inverse=marker.transform.worldToLocalMatrix;
+            Bounds local=new Bounds(inverse.MultiplyPoint3x4(center),Vector3.zero);
+            for(int x=-1;x<=1;x+=2)for(int y=-1;y<=1;y+=2)for(int z=-1;z<=1;z+=2)
+                local.Encapsulate(inverse.MultiplyPoint3x4(center+Vector3.Scale(size*.5f,new Vector3(x,y,z))));
+            var hit=marker.GetComponent<BoxCollider>();hit.center=local.center;hit.size=local.size;
         }
 
         public bool TryArtFloor(Vector3 point, out Vector3 surface)

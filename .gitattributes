@@ -7,3 +7,5 @@
 *.unity -whitespace
 *.meta -whitespace
 *.mat -whitespace
+# Preserve delivered FBX bytes and avoid treating ASCII exports as source text.
+*.fbx binary

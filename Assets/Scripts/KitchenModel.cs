@@ -122,7 +122,7 @@ namespace MeowKitchen
         /// </summary>
         static readonly Dictionary<Spot, Ingredient> formalShelf = new Dictionary<Spot, Ingredient> {
             { Spot.PotatoShelf, Ingredient.Potato },
-            { Spot.ChocolateShelf, Ingredient.Chocolate },
+            { Spot.ChocolateShelf, Ingredient.Strawberry },
             { Spot.FlossShelf, Ingredient.Floss },
         };
 
@@ -402,6 +402,8 @@ namespace MeowKitchen
         BakingPan PanState(Spot spot) => spot == Spot.Pan2 ? secondPan : firstPan;
         public static bool IsBakingSpot(Spot spot) => spot == Spot.Pan || spot == Spot.Pan2;
         /// <summary>M4：仓库冷冻柜的唯一入口；厨房冰箱的 StrawberryShelf/CreamShelf 不在此列。</summary>
+        // Keep the serialized station ID stable; its former chocolate basket is now the strawberry basket.
+        public const Spot StrawberryStockSpot = Spot.ChocolateShelf;
         public static bool IsColdStorageEntry(Spot spot) => spot == Spot.HamShelf;
         /// <summary>M4：厨房冰箱的两个层位；F1 的神奇冰箱从这里接入。</summary>
         public static bool IsKitchenFridge(Spot spot) => spot == Spot.StrawberryShelf || spot == Spot.CreamShelf;
@@ -415,6 +417,27 @@ namespace MeowKitchen
         public int PanPhase(Spot spot) => CakeInPan(spot) == null ? -1 : Math.Min(4,(int)(BakeTimeAt(spot)/config.bakingStageSeconds));
         public bool FireAt(Spot spot) => PanPhase(spot) == 4;
         public float waitingTime;
+        public bool WaitingForCustomer { get; internal set; }
+        public bool AutoCustomerFlow { get; internal set; }
+        public sealed class PendingPayment {
+            public string orderId, customer;
+            public int amount;
+        }
+        readonly List<PendingPayment> pendingPayments = new List<PendingPayment>();
+        public IReadOnlyList<PendingPayment> PendingPayments => pendingPayments;
+        public bool AdvanceCustomerAfterServing() {
+            if (!AutoCustomerFlow || !served || book.Done) return false;
+            book.Next(); served = false; settled = false; waitingTime = 0;
+            WaitingForCustomer = !book.Done;
+            return true;
+        }
+        bool TryCollectPendingPayment() {
+            if (held != null || pendingPayments.Count == 0) return false;
+            var payment = pendingPayments[0]; pendingPayments.RemoveAt(0);
+            balance += payment.amount; moneyOnTable -= payment.amount; RecordIncome(payment.amount);
+            message = "收下了" + payment.customer + "的 " + payment.amount + " 条小鱼干。";
+            return true;
+        }
         /// <summary>M4-D1：当日开店/门事实。旧模式 economy=false 不读 dayOpen。</summary>
         public DayRuntime dayRuntime;
         public bool DayOpen { get { return dayRuntime.dayOpen; } }
@@ -426,8 +449,8 @@ namespace MeowKitchen
         /// <summary>M4-T3：练习实际耗用的面粉/土豆成本；标准各一份为 15，未用不记。</summary>
         public int TeachingCost { get; private set; }
         // 标准练习各用一份 = 15；拆分只用于“只用了其中一种”的据实记账。
-        public const int TeachingFlourUnitCost = 10;
-        public const int TeachingPotatoUnitCost = 5;
+        public const int TeachingFlourUnitCost = 5;
+        public const int TeachingPotatoUnitCost = 10;
         /// <summary>M4-T3：经营利润只按实收、成功采购和练习耗用计算；教学成本不额外扣现金。</summary>
         public long TodayProfit { get { return TodayReceipts - TodayPurchases - TeachingCost; } }
         /// <summary>M4-T2：被丢进回收点/垃圾桶的对折饼累计数；导演只读此事实判断练习回收。</summary>
@@ -564,14 +587,14 @@ namespace MeowKitchen
 
         public void Reset()
         {
-            deliveredCakes.Clear();
+            deliveredCakes.Clear(); pendingPayments.Clear();
             slots.Clear(); onFloor.Clear(); foreach (Spot s in Enum.GetValues(typeof(Spot))) slots[s] = null;
             slots[Spot.BowlShelf] = useSharedBowl ? new Item(Kind.SmallBowl, true) : new Item(Kind.Bowl);
             slots[Spot.ToolShelf] = new Item(Kind.Mixer);
             slots[Spot.PlateShelf] = useSharedBowl ? null : new Item(Kind.Plate);
             slots[Spot.ExtinguisherShelf] = new Item(Kind.Extinguisher);
             firstPan.Clear(); secondPan.Clear();
-            held = null; waitingTime = 0; flourStock = 8;
+            held = null; waitingTime = 0; WaitingForCustomer = false; flourStock = 8;
             shelfStock.Clear();
             coldStock.Clear();
             if (economy) {
@@ -580,7 +603,7 @@ namespace MeowKitchen
                 foreach (IngredientDef def in Ingredients.All)
                     shelfStock[def.id] = def.id == Ingredient.Potato ? EconomyPotatoStock : 0;
                 coldStock[Ingredient.Ham] = 0;
-                coldStock[Ingredient.Strawberry] = 0;
+                coldStock[Ingredient.Chocolate] = 0;
                 coldStock[Ingredient.Cream] = 0;
             } else {
                 foreach (IngredientDef def in Ingredients.All) shelfStock[def.id] = config.prototypeShelfStock;
@@ -741,7 +764,7 @@ namespace MeowKitchen
         {
             if (paused) return;
             // M4-D1：开店前只推进烘饼/加工/洗碗；待客计时必须等店门真正打开。
-            if (!served && (!economy || dayRuntime.dayOpen)) waitingTime += dt;
+            if (!served && !WaitingForCustomer && (!economy || dayRuntime.dayOpen)) waitingTime += dt;
             foreach (Spot spot in BakingSpots)
             {
                 BakingPan oven = PanState(spot);
@@ -896,7 +919,7 @@ namespace MeowKitchen
                     oven.Clear();
                     message = "饼已拿在手上；放进白色圆盘后才能加料和对折，也可先暂放桌上或地上。"; return true;
                 }
-                message = FireAt(s) ? "拿灭火器，对准起火的锅按住 F。" : oven.Cake != null ? "还没熟；16 秒起可以出锅。" : "需要一盆搅拌好的面糊。";
+                message = FireAt(s) ? "拿灭火器，对准起火的锅按住 F。" : oven.Cake != null ? "还没熟；" + (config.bakingStageSeconds * 2).ToString("0.#") + " 秒起可以出锅。" : "需要一盆搅拌好的面糊。";
                 return false;
             }
             if (s == Spot.Flour) {
@@ -924,7 +947,9 @@ namespace MeowKitchen
                 else held = new Item(portion);
                 shelfStock[shelfDef.id] = left - 1;
                 // E2 边界③：零工序原料（肉松、草莓酱）的 prepPath 为空，不能写下标 0 的动作词。
-                message = useChilledFoodLayout && shelfDef.id == Ingredient.Cream
+                message = shelfDef.id == Ingredient.Strawberry
+                    ? "拿整颗草莓到厨房神奇的冰箱，放入后按住 F 两秒做草莓酱。"
+                    : useChilledFoodLayout && shelfDef.id == Ingredient.Cream
                     ? "把淡奶油放到空台面，拿搅拌器对准小碗按住 F 打发。"
                     : shelfDef.NeedsPrep && !readyChocolate
                     ? "把" + Ingredients.RawName(shelfDef.id) + "放到" + Ingredients.SpotName(shelfDef.prepPath[0]) + "，再按住 F " + shelfDef.stepVerbs[0] + "。"
@@ -943,6 +968,8 @@ namespace MeowKitchen
                 message = "奶油已装罐（" + held.stock + " 份）；对准盘里的饼按住 F 加料。"; return true;
             }
             if (s == Spot.Delivery) {
+                if (AutoCustomerFlow && TryCollectPendingPayment()) return true;
+                if (WaitingForCustomer && !settled && !served) { message = "顾客正在走向点单台，请稍等。"; return false; }
                 if (settled) {
                     // 本单的款已收：按 F 接待下一位客人。
                     if (book.Done) { message = "今天的客人都收到餐啦，按 Tab 看评价，或按 Esc 重新体验。"; return false; }
@@ -951,6 +978,7 @@ namespace MeowKitchen
                     message = OrderLine();
                     return true;
                 }
+                if (AutoCustomerFlow && served) { message = "顾客已收到餐，正在离开。"; return false; }
                 if (served) {
                     if (moneyOnTable == 0) { message = "这一单已经结算过啦。"; return false; }
                     if (held != null) { message = "空出手来收小鱼干。"; return false; }
@@ -991,7 +1019,11 @@ namespace MeowKitchen
                 rated = order;
                 // M2-U2（V9）：第三单交付的瞬间就上榜，不等末款到手；重开由 Reset 清零。
                 if (book.index == book.orders.Length - 1) ranking = TopRankingPosition;
-                served = true; moneyOnTable = order.price;
+                served = true;
+                if (AutoCustomerFlow) {
+                    pendingPayments.Add(new PendingPayment {orderId=order.id,customer=order.customer,amount=order.price});
+                    moneyOnTable += order.price;
+                } else moneyOnTable = order.price;
                 ReleaseDeliveredPlate();
                 message = order.customer + "：" + order.takeLine + "　空手按 F 收钱。"; return true;
             }
@@ -1047,7 +1079,7 @@ namespace MeowKitchen
         }
 
         bool ShelfNeedsSharedBowl(IngredientDef ingredient) => useSharedBowl &&
-            ingredient.id != Ingredient.Potato && ingredient.id != Ingredient.Ham;
+            ingredient.id != Ingredient.Potato && ingredient.id != Ingredient.Ham && ingredient.id != Ingredient.Strawberry;
 
         void SetBowlContents(Kind kind, int stock = 0)
         {
@@ -1078,7 +1110,7 @@ namespace MeowKitchen
         }
 
         static bool IsPreparedPortion(Spot spot, Item portion) => portion != null && (spot == Spot.Board
-            ? portion.kind == Kind.CutPotato || portion.kind == Kind.ChoppedHam
+            ? portion.kind == Kind.CutPotato || portion.kind == Kind.ChoppedHam || portion.kind == Kind.ChoppedChocolate
             : IsStove(spot) && portion.kind == Kind.CookedPotato);
 
         bool ReturnItem(Item item, Spot preferred)
@@ -1406,7 +1438,7 @@ namespace MeowKitchen
                 string reason;
                 if (magicFridge.TryTake(out jam, out reason))
                 {
-                    held = jam;
+                    if (held.sharedBowl) { held.kind = jam.kind; held.stock = 1; } else held = jam;
                     message = "铛铛！草莓酱变好啦！";
                     return true;
                 }
