@@ -4,6 +4,7 @@ using System.Collections;
 using System.IO;
 using UnityEngine;
 using UnityEngine.UI;
+using NiniUI.Integration;
 using UnityEngine.EventSystems;
 using System.Collections.Generic;
 
@@ -52,16 +53,23 @@ namespace MeowKitchen
             yield return new WaitForSecondsRealtime(.4f);
             KitchenChecks.Require(menu.CompletedClicks == requested + 1,
                 "repeated settings clicks send a single request");
-            ClickOpening(openingMenu.transform, "LightButton");
-            ClickOpening(openingMenu.transform, "BgmButton");
-            ClickOpening(openingMenu.transform, "VolPlus");
-            KitchenChecks.Require(!pref.lightsOn && !pref.bgmOn && pref.musicVolume == 70 &&
+            var settings = settingsUi != null ? settingsUi.page : null;
+            KitchenChecks.Require(settings != null && settings.gameObject.activeInHierarchy,
+                "hand-drawn settings page opens");
+            settings.lightsButton.onClick.Invoke();
+            settings.soundButton.onClick.Invoke();
+            settings.volumeSlider.value = 70f;
+            yield return new WaitForSecondsRealtime(.15f);
+            KitchenChecks.Require(!pref.lightsOn && !SettingsMasterAudio.Enabled && SettingsMasterAudio.Volume == 70 &&
                 Mathf.Approximately(world.sunLight.intensity, KitchenWorld.SunIntensityOff) &&
-                pref.Store.GetInt(LocalSettings.KeyVolume, -1) == 70, "settings page changes live lights, music and saved volume");
+                pref.Store.GetInt(SettingsMasterAudio.VolumeKey, -1) == 70,
+                "hand-drawn settings page changes live lights, master sound and saved volume");
             yield return CaptureOpening("开店设置.png");
-            ClickOpening(openingMenu.transform, "LightButton");
-            ClickOpening(openingMenu.transform, "BgmButton");
-            ClickOpening(openingMenu.transform, "BackButton");
+            settings.lightsButton.onClick.Invoke();
+            settings.soundButton.onClick.Invoke();
+            settings.backButton.onClick.Invoke();
+            yield return new WaitForSecondsRealtime(.55f);
+            KitchenChecks.Require(!settings.gameObject.activeInHierarchy, "settings back closes the hand-drawn page");
             ClickOpening(openingMenu.transform, "OpenBusinessButton");
             menu.openBusinessButton.onClick.Invoke();
             yield return new WaitForSecondsRealtime(.08f);
@@ -161,9 +169,20 @@ namespace MeowKitchen
                 KitchenChecks.Require(tablet.Current == TabletState.Apps[i] && tabletView.Frame.gameObject.activeInHierarchy &&
                     !tabletDesktop.page.gameObject.activeSelf, "tablet opens each real app without a second desktop");
                 yield return CaptureOpening("平板应用_"+i+".png");
-                ClickOpening(tabletView.transform.Find("Frame"), "Back");
-                tabletView.Refresh(true);
-                yield return null;
+                if (tablet.Current == TabletApp.Settings)
+                {
+                    var settingsPage = settingsUi != null ? settingsUi.page : null;
+                    KitchenChecks.Require(settingsPage != null && settingsPage.gameObject.activeInHierarchy,
+                        "tablet settings opens the hand-drawn settings page");
+                    settingsPage.backButton.onClick.Invoke();
+                    yield return new WaitForSecondsRealtime(.55f);
+                }
+                else
+                {
+                    ClickOpening(tabletView.transform.Find("Frame"), "Back");
+                    tabletView.Refresh(true);
+                    yield return null;
+                }
                 KitchenChecks.Require(tablet.Current == TabletApp.Desktop && tabletDesktop.page.gameObject.activeInHierarchy && Paused,
                     "application back returns to artist desktop and keeps business paused");
             }
@@ -297,7 +316,8 @@ namespace MeowKitchen
             string oldRound = model.reviews.RoundId;
             ClickOpening(end, "ReplayButton");
             KitchenChecks.Require(!started && PlayerSelectionOpen && model.reviews.RoundId != oldRound &&
-                model.reviews.Count == 0 && model.moneyOnTable == 0 && model.TodayReceipts == 0 && pref.musicVolume == 70,
+                model.reviews.Count == 0 && model.moneyOnTable == 0 && model.TodayReceipts == 0 &&
+                SettingsMasterAudio.Volume == 70 && SettingsMasterAudio.Enabled && pref.lightsOn,
                 "replay returns to selection, resets the shift and preserves preferences");
             for (int i = 0; i < 4; i++)
             {
