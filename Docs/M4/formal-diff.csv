@@ -6,3 +6,5 @@ E2-receive-stock,stock,"收货全部写 shelfStock","冷料写 coldStock；常�
 TUT-01..09,tutorial,"首单开始后才播营业内提示","开场/练习/三单分段播；旧编号不改，仅追加 TUT-00A..D 与 TUT-COLD-01/02","首日教程前移","T2","V6","planned"
 NEXT-DAY,dayflow,"三单后没有下一天","EndOptions 可进入次日 PreOpen；次日顾客/订单不做","本期只做次日备货","D3","V9","planned"
 STRAWBERRY-RAW,stock,"草莓货架直接给 StrawberryJar","冷柜取整颗 Strawberry，经厨房冰箱变 StrawberryJar","F1 整颗草莓形态","F1","V4","planned"
+PREOPEN,dayflow,"确认选猫后立即可营业并计时","先进入 PreOpen；开门后才显示顾客/订单并开始等待计时","首日开店前实操","D1","V5","planned"
+STORE-DOOR,door,"无店门交互；确认选猫即营业","出生点后方出现程序占位店门；F 只开一次","首日开店前实操","D2","V5","planned"

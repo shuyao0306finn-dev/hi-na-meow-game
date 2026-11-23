@@ -9,6 +9,7 @@ namespace MeowKitchen
     public enum DayPhase
     {
         SelectCat,
+        PreOpen,
         Playing,
         AwaitFinalMoney,
         EndOptions,
@@ -60,6 +61,18 @@ namespace MeowKitchen
         /// <summary>文本真源 v1.7 TXT-END-03 的后半句；前半句由名次生成。</summary>
         public const string EndRankSuffix = "重新亮灯的第一天，已经有人记住了这家小店。";
         public const string ShopPlaceholder = "{店名}";
+
+        /// <summary>
+        /// M4-D1：所有阶段判定的唯一纯函数入口。经济模式且已确认开局时，
+        /// 店门未开就是 PreOpen；开门后才交给日末事实判定。旧模式恒 Playing。
+        /// </summary>
+        public static DayPhase EvaluatePhase(KitchenModel model, bool started, bool dayOpen)
+        {
+            if (model == null || !model.EconomyEnabled) return DayPhase.Playing;
+            if (!started) return DayPhase.SelectCat;
+            if (!dayOpen) return DayPhase.PreOpen;
+            return EvaluateDayPhase(model);
+        }
 
         /// <summary>
         /// 只读模型事实。没有前三张订单、或当前回合不足三条有效交付时为 Playing；

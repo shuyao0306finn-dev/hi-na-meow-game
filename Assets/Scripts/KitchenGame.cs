@@ -40,6 +40,7 @@ namespace MeowKitchen
         CharacterController controller;
         StationTarget focus;
         FloorTarget floorFocus;
+        DoorInteractable doorFocus;
         readonly List<FloorTarget> floorItems = new List<FloorTarget>();
         float yaw, pitch=30, verticalSpeed;
         bool blockHeldKey;
@@ -107,9 +108,10 @@ namespace MeowKitchen
             if(formalWorld) InitializeFormalWorld();
             // 正式模式的缺件 gate 优先于一切旧 smoke 开关；旧模式分支保持原样。
             InstallPanEffects();
-            if(!formalWorld && artCheck) { automated=true; started=true; StartCoroutine(RunArtInteractionCheck()); }
-            else if(!formalWorld && m2Smoke) { automated=true; started=true; StartCoroutine(RunM2Smoke()); }
-            else if(!formalWorld && automated && !panPreview) { started=true; StartCoroutine(RunSmoke()); }
+            // 诊断/旧烟测直接进营业，不经过新选猫确认；显式开门，避免被 PreOpen 门禁挡住。
+            if(!formalWorld && artCheck) { automated=true; started=true; if(model!=null) model.SetBusinessOpen(true); StartCoroutine(RunArtInteractionCheck()); }
+            else if(!formalWorld && m2Smoke) { automated=true; started=true; if(model!=null) model.SetBusinessOpen(true); StartCoroutine(RunM2Smoke()); }
+            else if(!formalWorld && automated && !panPreview) { started=true; if(model!=null) model.SetBusinessOpen(true); StartCoroutine(RunSmoke()); }
             else RefreshCursor();
             if (openingSmoke) StartCoroutine(RunOpeningUiCheck());
             if (cookingHudCheck) StartCoroutine(RunCookingHudCheck());
@@ -171,6 +173,12 @@ namespace MeowKitchen
             activeProcessingSpot=null;
             processingLocked=false;
             StationTarget station = StationInteraction;
+            // M4-D2：开店前对准店门短按 F；只有 TryOpenDoor 能写开门事实。
+            if(down && !blockHeldKey && doorFocus != null && CurrentDayPhase == DayPhase.PreOpen) {
+                if (TryOpenDoor()) { Sound(finishClip); TriggerCatAction("Celebrate"); }
+                blockHeldKey=true;
+                return true;
+            }
             // M4-S1：正式模式在仓库冷冻柜入口按 F 打开整页；旧模式仍走原货架取料。
             if(down && !blockHeldKey && TryOpenColdStorageAt(station)) {
                 blockHeldKey=true;
@@ -349,9 +357,15 @@ namespace MeowKitchen
         }
         void FindFocus()
         {
-            focus=null; floorFocus=null; sheetFocus=null;
+            focus=null; floorFocus=null; sheetFocus=null; doorFocus=null;
             countertopAimed=false; groundAimed=false;
             if(world==null || world.cat==null || world.cameraView==null) { if(highlight) highlight.gameObject.SetActive(false); return; }
+            // M4-D2：门碰撞体只在开店前参与射线；旧模式与开门后都不能挡住工位选择。
+            if (world.door != null) {
+                Collider doorCollider = world.door.GetComponent<Collider>();
+                bool doorShouldBlock = CurrentDayPhase == DayPhase.PreOpen;
+                if (doorCollider != null && doorCollider.enabled != doorShouldBlock) doorCollider.enabled = doorShouldBlock;
+            }
             Ray ray=world.cameraView.ViewportPointToRay(new Vector3(.5f,.5f));
             if(Physics.Raycast(ray,out RaycastHit hit,9,~(1<<2),QueryTriggerInteraction.Collide)) {
                 StationTarget candidate=hit.collider.GetComponentInParent<StationTarget>();
@@ -360,9 +374,16 @@ namespace MeowKitchen
                 if(floor && FlatDistance(floor.transform.position,world.cat.position)<2.3f) floorFocus=floor;
                 SceneOrderSheetBinding sheet=hit.collider.GetComponentInParent<SceneOrderSheetBinding>();
                 if(sheet && FlatDistance(hit.point,world.cat.position)<2.6f && ClearInteractionLine(hit.point)) sheetFocus=sheet;
+                DoorInteractable doorHit=hit.collider.GetComponentInParent<DoorInteractable>();
+                if(doorHit && CurrentDayPhase==DayPhase.PreOpen && FlatDistance(doorHit.transform.position,world.cat.position)<3.2f && ClearInteractionLine(doorHit.AimPosition)) doorFocus=doorHit;
             }
             LookPastSurfaceMarker(ray);
             DetectPlacementSurface(ray);
+            if (doorFocus != null) {
+                SetModelHighlight(null, doorFocus.transform);
+                if (highlight) highlight.gameObject.SetActive(false);
+                return;
+            }
             if (!formalWorld) { UpdateArtHighlight(); return; }
             SetModelHighlight(focus ? focus.sceneBinding : null);
             bool useModelHighlight=selectedModelRenderers.Count>0;
@@ -619,6 +640,11 @@ namespace MeowKitchen
         {
             var state = new HudState { interactionVisible = started && !Paused };
             if(model==null) return state;
+            if (doorFocus != null && CurrentDayPhase == DayPhase.PreOpen) {
+                state.target = "店门";
+                state.hint = "F · 开门营业";
+                return state;
+            }
             StationTarget station = StationInteraction;
             state.target = sheetFocus ? "订货板" : station ? station.title : floorFocus ? floorFocus.item.Name :
                 countertopAimed ? "空台面" : groundAimed ? "地面" : "对准台面或物件";

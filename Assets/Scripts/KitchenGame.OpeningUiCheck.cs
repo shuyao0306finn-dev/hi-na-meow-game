@@ -100,6 +100,32 @@ namespace MeowKitchen
             KitchenChecks.Require(started && PlayerStartsAccepted == 1 && ConfirmedPlayerId == PlayerId.OrangeWhite &&
                 world.usingKitchenArt && model.EconomyEnabled && model.At(Spot.BowlShelf).sharedBowl,
                 "live Biscuit character, integrated kitchen and newest gameplay enter together");
+            KitchenChecks.Require(CurrentDayPhase == DayPhase.PreOpen && !model.DayOpen && model.waitingTime == 0f,
+                "confirmation enters pre-open with the order clock stopped");
+            KitchenChecks.Require(world.door != null && world.door.GetComponent<Collider>() != null,
+                "store door has an independent interaction collider");
+            Teleport(world.SpawnPosition);
+            blockHeldKey = false;
+            AimWithPlayerCamera(world.door.AimPosition);
+            Physics.SyncTransforms();
+            FindFocus();
+            HudState doorHud = ReadHudState();
+            KitchenChecks.Require(doorFocus != null && doorHud.target == "店门" && doorHud.hint.Contains("开门营业"),
+                "aiming at the store door shows the F prompt");
+            yield return CaptureOpening("开店前_店门提示.png");
+            // 截图会跨帧，期间正常 Update 可能重算焦点；开门前重新对准一次，避免把截图等待误判成输入失败。
+            Teleport(world.SpawnPosition);
+            blockHeldKey = false;
+            AimWithPlayerCamera(world.door.AimPosition);
+            Physics.SyncTransforms();
+            FindFocus();
+            bool doorOpened = ApplyInteraction(false, true, false, 0f);
+            KitchenChecks.Require(doorOpened && CurrentDayPhase == DayPhase.Playing && model.DayOpen && !TryOpenDoor(),
+                "F at the store door enters Playing exactly once [opened=" + doorOpened
+                    + " phase=" + CurrentDayPhase + " dayOpen=" + model.DayOpen
+                    + " openedOnce=" + model.DayOpenedOnce + " message=" + model.message + "]");
+            yield return null;
+            yield return CaptureOpening("开门后_第一单HUD.png");
 
             tablet.Open();
             RefreshCursor();

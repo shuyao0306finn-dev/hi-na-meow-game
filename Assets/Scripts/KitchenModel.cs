@@ -415,6 +415,10 @@ namespace MeowKitchen
         public int PanPhase(Spot spot) => CakeInPan(spot) == null ? -1 : Math.Min(4,(int)(BakeTimeAt(spot)/config.bakingStageSeconds));
         public bool FireAt(Spot spot) => PanPhase(spot) == 4;
         public float waitingTime;
+        /// <summary>M4-D1：当日开店/门事实。旧模式 economy=false 不读 dayOpen。</summary>
+        public DayRuntime dayRuntime;
+        public bool DayOpen { get { return dayRuntime.dayOpen; } }
+        public bool DayOpenedOnce { get { return dayRuntime.openedOnce; } }
         public int flourStock, balance, moneyOnTable, stars;
         public long TodayReceipts { get; private set; }
         // This playable slice contains the first business day; replay restarts that day.
@@ -572,6 +576,8 @@ namespace MeowKitchen
             }
             balance = config.initialBalance; moneyOnTable = stars = 0; served = settled = false; review = "";
             TodayReceipts = 0;
+            dayRuntime = default(DayRuntime);
+            dayRuntime.dayIndex = 1;
             // M2-B2：重开清空本回合评价并换回合 ID（reviewId = 回合ID + orderId），
             // 这样即使复用同三单，也不会把上一轮的评价误认成同一份交付。
             roundCount++;
@@ -720,7 +726,8 @@ namespace MeowKitchen
         public void Tick(float dt, bool paused)
         {
             if (paused) return;
-            if (!served) waitingTime += dt;
+            // M4-D1：开店前只推进烘饼/加工/洗碗；待客计时必须等店门真正打开。
+            if (!served && (!economy || dayRuntime.dayOpen)) waitingTime += dt;
             foreach (Spot spot in BakingSpots)
             {
                 BakingPan oven = PanState(spot);
@@ -846,6 +853,12 @@ namespace MeowKitchen
         }
         public bool Press(Spot s)
         {
+            // M4-D1：开门前禁止交付、收款和招呼下一位；失败不改变任何营业事实。
+            if (economy && s == Spot.Delivery && !dayRuntime.dayOpen)
+            {
+                message = "还没开门营业，先到店门按 F 开门。";
+                return false;
+            }
             if (s == Spot.PlateShelf && useSharedBowl && At(s) == null)
             {
                 message = "这里是脏盘子。先空手对准洗碗水槽按 F，洗好后才有干净盘子。";
@@ -1193,6 +1206,39 @@ namespace MeowKitchen
             if (item != null && item.kind == Kind.OpenCake) return "F 拿起饼；先装进圆盘，才能加料和对折";
             return item == null ? "空位置" : "空手 F · 拿起" + item.Name;
         }
+        /// <summary>M4-D1：确认选猫后进入开店前；只初始化当日事实，不碰库存与订单。</summary>
+        public void BeginPreOpenDay()
+        {
+            if (!economy) return;
+            dayRuntime.dayIndex = Math.Max(1, dayRuntime.dayIndex);
+            dayRuntime.dayOpen = false;
+            dayRuntime.openedOnce = false;
+        }
+
+        /// <summary>
+        /// M4-D1：唯一的开门写入点，由 KitchenGame.TryOpenDoor 调用。
+        /// 旧模式没有开店前，直接视为已开门；经济模式一天只成功一次。
+        /// </summary>
+        public bool TryOpenDay()
+        {
+            if (!economy)
+            {
+                dayRuntime.dayOpen = true;
+                return true;
+            }
+            if (dayRuntime.dayOpen || dayRuntime.openedOnce) return false;
+            dayRuntime.dayOpen = true;
+            dayRuntime.openedOnce = true;
+            return true;
+        }
+
+        /// <summary>M4-D1/D3：仅供开门和次日流程使用的显式写入口。</summary>
+        public void SetBusinessOpen(bool open)
+        {
+            dayRuntime.dayOpen = open;
+            if (open) dayRuntime.openedOnce = true;
+        }
+
         /// <summary>M4-F2：日结只清神奇冰箱的加工态；台面/手持的通用清理由 D3 的跨日流程负责。</summary>
         public void ClearMagicFridgeForDayEnd()
         {
@@ -1273,7 +1319,7 @@ namespace MeowKitchen
             if (s == Spot.Flour) return flourStock <= 0 ? "面粉已用完" : CanTakeFlour ? "F · 取面粉" : useSharedBowl ? "拿空的白色小碗来取面粉" : "拿空铁盆来取面粉";
             if (CanHold(s)) return "按住 F · " + WorkName(s) + "（松开保留进度）";
             if (IsBakingSpot(s)) return CakeInPan(s) == null ? IsHeld(Kind.Batter) ? "F · 倒入面糊" : "拿搅拌好的面糊来烘饼" : FireAt(s) ? "拿灭火器 · 按住 F 灭火" : PanPhase(s) >= 2 ? "空手 F · 把饼拿在手上" : "正在自动烘饼，可先加工" + Ingredients.Of(Ingredient.Potato).name;
-            if (s == Spot.Delivery) return settled ? book.Done ? "订单已完成" : "空手 F · 招呼下一位客人" : served ? "空手 F · 收起 " + moneyOnTable + " 小鱼干" : "F · 交付圆盘内的一份成品";
+            if (s == Spot.Delivery) return economy && !dayRuntime.dayOpen ? "还没开门营业；先到店门按 F 开门" : settled ? book.Done ? "订单已完成" : "空手 F · 招呼下一位客人" : served ? "空手 F · 收起 " + moneyOnTable + " 小鱼干" : "F · 交付圆盘内的一份成品";
             if (s == Spot.Trash) return "F · 丢弃手里的材料／食物";
             // M2-U2：补货窗的提示分「有箱 / 没箱」两态，没箱时直接指向平板下单。
             if (s == Spot.SupplyWindow) return commerce.BoxWaiting ? "空手 F · 收取订货箱（" + commerce.Box.TotalLines + " 种原料）" : "现在没有待收的箱子；在平板「订货」里下单";

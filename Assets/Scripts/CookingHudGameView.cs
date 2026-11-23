@@ -87,7 +87,7 @@ namespace MeowKitchen
                 photoAvailable = game.started && !game.menuOpen && !game.M3ModalOpen && !game.tablet.IsOpen && game.tabletPhotos,
                 phase = HudOrderPhase.None,
             };
-            if (!game.started || model.settled || model.AllOrdersDone || order == null) return state;
+            if (!game.started || !game.BusinessOpen || model.settled || model.AllOrdersDone || order == null) return state;
             if (order.CakeCount > 2) throw new InvalidOperationException("HUD supports at most two plates per order");
             state.phase = model.served ? HudOrderPhase.AwaitPayment :
                 model.PendingDeliveredPlateCount > 0 ? HudOrderPhase.Partial : HudOrderPhase.Waiting;

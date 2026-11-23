@@ -200,14 +200,24 @@ namespace MeowKitchen
             key += "|wash:" + (model.wash.Running ? model.wash.Elapsed.ToString("0.00") : "-");
             key += "|box:" + model.commerce.BoxWaiting;
             key += "|fire:" + model.IsFire;
+            key += "|dayOpen:" + model.DayOpen;
             foreach (var s in model.slots) key += "|" + s.Key + ":" + ItemKey(s.Value);
             foreach (var f in floorItems) key += "|floor:" + ItemKey(f.item);
             if (!force && key == visualKey) return;
             visualKey = key;
 
             var failures = new List<string>();
-            string customerIssue;
-            if (!world.TrySetFormalCustomer(model.book.Current, out customerIssue)) failures.Add(customerIssue);
+            if (model.DayOpen)
+            {
+                string customerIssue;
+                if (!world.TrySetFormalCustomer(model.book.Current, out customerIssue)) failures.Add(customerIssue);
+                world.SetFormalCustomerVisible(true);
+            }
+            else
+            {
+                // 开店前不创建订单顾客 visual，只保留隐藏的实体根。
+                world.SetFormalCustomerVisible(false);
+            }
 
             ClearFormalRoot(world.viewRoot);
             ClearFormalRoot(world.heldAnchor);

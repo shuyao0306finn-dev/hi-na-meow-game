@@ -103,12 +103,17 @@ namespace MeowKitchen
         /// </summary>
         public static KitchenModel Formal()
         {
-            return new KitchenModel(FormalConfigSample(), null, true);
+            KitchenModel model = new KitchenModel(FormalConfigSample(), null, true);
+            // M4-D1：M2 的纯模型用例直接代表营业中状态，不经过选猫/店门。
+            model.SetBusinessOpen(true);
+            return model;
         }
 
         public static KitchenModel Formal(OrderDef[] orders)
         {
-            return new KitchenModel(FormalConfigSample(), orders, true);
+            KitchenModel model = new KitchenModel(FormalConfigSample(), orders, true);
+            model.SetBusinessOpen(true);
+            return model;
         }
 
         /// <summary>造一车：每个 sku 一包（用于"解锁后仍能付费订货"这类最小用例）。</summary>
@@ -1268,8 +1273,15 @@ namespace MeowKitchen
                 if (kindOk) kindsOk++;
                 sh.held = null;
             }
-            Case("V7", "S-formal-six", "正式六架各自能否空手取货并扣 1 份", "6|6",
+            // M4-I1：正式常温室只剩土豆/肉松/巧克力三架；冷料走冷柜页与厨房冰箱。
+            Case("V7", "S-formal-ambient-three", "正式常温室三架各自能否空手取货并扣 1 份", "3|3",
                 reachable + "|" + kindsOk);
+            IngredientDef coldDef;
+            bool coldDirect = Ingredients.TryFromFormalShelf(Spot.HamShelf, out coldDef)
+                || Ingredients.TryFromFormalShelf(Spot.StrawberryShelf, out coldDef)
+                || Ingredients.TryFromFormalShelf(Spot.CreamShelf, out coldDef);
+            Case("V7", "S-formal-cold-not-direct", "M4-I1 冷料三架不再走正式常温室直接取货", "false",
+                coldDirect ? "true" : "false");
             Case("V7", "S-legacy-three", "旧静态三架不受影响（E2 边界①）", "3",
                 Ingredients.ShelfSpots.Length.ToString());
 
@@ -1279,25 +1291,26 @@ namespace MeowKitchen
             zp.shelfStock[Ingredient.Floss] = 1;
             zp.Press(Spot.FlossShelf);
             string flossKind = zp.held == null ? "null" : zp.held.kind.ToString();
-            zp.held = null;
-            zp.shelfStock[Ingredient.Strawberry] = 1;
-            zp.Press(Spot.StrawberryShelf);
-            string berryKind = zp.held == null ? "null" : zp.held.kind.ToString();
-            Case("V7", "S-zero-prep-ready", "肉松 / 草莓酱拿起来即是成品形态", "FlossJar|StrawberryJar",
-                flossKind + "|" + berryKind);
+            // M4-F1：整颗草莓改走冷柜取料 + 厨房冰箱加工；这里只保留仍未改语义的肉松。
+            Case("V7", "S-zero-prep-ready", "肉松拿起来即是成品形态（草莓已转 M4-F1）", "FlossJar",
+                flossKind);
 
-            // 奶油按 5 份工厂：取瓶 → 放面糊台 → 拿搅拌器打发 2 秒 → 放回搅拌器 → 取回 → 装罐台 → 罐内 5 份（E2 边界④）。
+            // 奶油来源已从 CreamShelf 迁到冷柜（M4-I1/I3）。正式小碗的一盘一份与奶油工厂
+            // 在 Q1 才收口，因此 V7 这里只验证新的冷柜取料门槛，不把旧的 5 份工厂当成仍可用。
             KitchenModel cr = M2Fixture.Formal();
-            cr.shelfStock[Ingredient.Cream] = 1;
-            bool creamSteps = cr.Press(Spot.CreamShelf);
-            creamSteps &= cr.Press(Spot.Mixing);
-            creamSteps &= cr.Press(Spot.ToolShelf);
-            cr.Work(Spot.Mixing, cr.config.processingSeconds + .01f);
-            creamSteps &= cr.Press(Spot.ToolShelf);
-            creamSteps &= cr.Press(Spot.Mixing);
-            bool jarred = cr.Press(Spot.Filling2);
-            Case("V7", "S-cream-jar-five", "奶油打发装罐后的可加料次数", "5",
-                (creamSteps && jarred && cr.held != null) ? cr.held.stock.ToString() : "miss");
+            cr.coldStock[Ingredient.Cream] = 1;
+            string creamWhy;
+            cr.commerce.TryUnlock(Ingredient.Cream, out creamWhy);
+            bool noBowlTake = cr.commerce.TryTakeCold(SupplySku.Cream, out creamWhy);
+            KitchenModel crBowl = new KitchenModel(M2Fixture.FormalConfigSample(), null, true, true);
+            crBowl.SetBusinessOpen(true);
+            crBowl.coldStock[Ingredient.Cream] = 1;
+            crBowl.commerce.TryUnlock(Ingredient.Cream, out creamWhy);
+            crBowl.held = new Item(Kind.SmallBowl, true);
+            bool bowlTake = crBowl.commerce.TryTakeCold(SupplySku.Cream, out creamWhy);
+            string bowlKind = crBowl.held == null ? "null" : crBowl.held.kind.ToString();
+            Case("V7", "S-cream-cold-gate", "M4-I3 淡奶油必须拿空小碗从冷柜取出", "false|true|CreamBottle",
+                noBowlTake.ToString().ToLowerInvariant() + "|" + bowlTake.ToString().ToLowerInvariant() + "|" + bowlKind);
 
             // 空架提示：库存为 0 时拒绝取货，且提示要说出「已用完」而不是静默失败。
             KitchenModel em = M2Fixture.Formal();
@@ -1312,7 +1325,7 @@ namespace MeowKitchen
 
             int fail = CountFailures();
             Require(fail == 0, "V7 有 " + fail + " 条用例不符");
-            Require(Rows.Count == 24, "V7 用例数应为 24（19 + E2 五条），实际 " + Rows.Count);
+            Require(Rows.Count == 25, "V7 用例数应为 25（19 + M4 冷料分流后的六条），实际 " + Rows.Count);
         }
 
         // ─── V8：禁止负余额与标准账（E1）─────────────────────────────────────
@@ -1721,6 +1734,7 @@ namespace MeowKitchen
             DeliverOnly(c);
             int rankingBeforeRestart = c.ranking;
             c.Reset();
+            c.SetBusinessOpen(true);
             DeliverAndAdvance(c);
             Case("V9", "R-ranking-again", "重开后重新走到第三单才再记排名", "true|0",
                 (rankingBeforeRestart == 999).ToString().ToLowerInvariant() + "|" + c.ranking);

@@ -44,6 +44,8 @@ namespace MeowKitchen
         public bool usingKitchenArt => kitchenArt != null;
         public Transform kitchenArtRoot => kitchenArt ? kitchenArt.transform : null;
         public Transform cat, heldAnchor, viewRoot, foodRoot, customerRoot;
+        /// <summary>M4-D2：独立店门命中体；不占 Spot，也不参与任何工位绑定。</summary>
+        public DoorInteractable door;
         /// <summary>M2-W1：洗碗烟雾的父节点；演出结束整段清掉，不留在场景里。</summary>
         public Transform washRoot;
         /// <summary>玩家猫用的新场景模型预制体。缺失时退回旧模型。</summary>
@@ -112,6 +114,7 @@ namespace MeowKitchen
             viewRoot=new GameObject("Runtime item visuals").transform; foodRoot=new GameObject("Runtime pan content").transform;
             // M2-W1：洗碗烟雾单独挂一个 root，整段演出结束后只需清这一个节点。
             washRoot=new GameObject("Runtime wash effect").transform;
+            BuildDoorInteractable(transform);
         }
         void LinkClothToPlayer()
         {
@@ -154,6 +157,102 @@ namespace MeowKitchen
             if(billboard) o.AddComponent<FaceCamera>();
             if(orderSign) orderSignText=tm;
         }
+        /// <summary>M4-D1：旧世界有占位顾客时才切换显隐；正式世界走 formalCustomerRoot。</summary>
+        public void SetCustomerVisible(bool visible)
+        {
+            if (customerRoot != null && customerRoot.gameObject.activeSelf != visible)
+                customerRoot.gameObject.SetActive(visible);
+        }
+
+        /// <summary>
+        /// M4-D2：在出生点附近选一个视线无遮挡的位置生成程序占位店门。
+        /// 正式门模型/动画不在本期；这里只提供可瞄准的碰撞体、可见占位板和文字提示。
+        /// </summary>
+        void BuildDoorInteractable(Transform parent)
+        {
+            if (door != null)
+            {
+                Destroy(door.gameObject);
+                door = null;
+            }
+
+            // 门模型是程序占位；先在出生点周围选一个视线无遮挡的落点，
+            // 避免出生点背后正好是墙体时准星永远打不到门。
+            Physics.SyncTransforms();
+            Vector3 eye = SpawnPosition + Vector3.up * 1.05f;
+            Vector3[] offsets =
+            {
+                new Vector3(.9f, 0f, -1.2f),
+                new Vector3(0f, 0f, -1.2f),
+                new Vector3(-1.2f, 0f, 0f),
+                new Vector3(1.2f, 0f, 0f),
+                new Vector3(0f, 0f, -1.8f),
+                new Vector3(-1.8f, 0f, 0f),
+                new Vector3(1.8f, 0f, 0f),
+                new Vector3(-1.4f, 0f, 1.4f),
+                new Vector3(1.4f, 0f, 1.4f),
+                new Vector3(0f, 0f, 1.8f),
+            };
+            Vector3 doorPosition = SpawnPosition - SpawnRotation * Vector3.forward * 1.8f;
+            string chosen = "fallback-back";
+            for (int i = 0; i < offsets.Length; i++)
+            {
+                Vector3 candidate = SpawnPosition + SpawnRotation * offsets[i];
+                Vector3 aim = candidate + Vector3.up * 1.2f;
+                Vector3 delta = aim - eye;
+                if (delta.sqrMagnitude < .01f) continue;
+                if (Physics.Raycast(eye, delta.normalized, delta.magnitude - .05f, ~(1 << 2), QueryTriggerInteraction.Ignore))
+                    continue;
+                doorPosition = candidate;
+                chosen = "offset-" + i;
+                break;
+            }
+            Debug.Log("[MeowKitchen][M4-D2] door placement " + chosen + " at " + doorPosition);
+
+            GameObject root = new GameObject("M4 store door");
+            root.transform.SetParent(parent, false);
+            root.transform.SetPositionAndRotation(doorPosition, SpawnRotation);
+
+            // 程序占位只做一块小立牌，不做整面门板；避免挡住厨房视野。
+            GameObject post = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            post.name = "Door post";
+            post.transform.SetParent(root.transform, false);
+            post.transform.localPosition = new Vector3(0f, .55f, 0f);
+            post.transform.localScale = new Vector3(.08f, 1.1f, .08f);
+            Collider postCollider = post.GetComponent<Collider>();
+            if (postCollider) Destroy(postCollider);
+            post.GetComponent<Renderer>().sharedMaterial = Mat(new Color(.52f, .34f, .20f));
+
+            GameObject panel = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            panel.name = "Door sign board";
+            panel.transform.SetParent(root.transform, false);
+            panel.transform.localPosition = new Vector3(0f, 1.22f, 0f);
+            panel.transform.localScale = new Vector3(.74f, .50f, .06f);
+            Collider panelCollider = panel.GetComponent<Collider>();
+            if (panelCollider) Destroy(panelCollider);
+            panel.GetComponent<Renderer>().sharedMaterial = Mat(new Color(.82f, .67f, .44f));
+
+            BoxCollider hit = root.AddComponent<BoxCollider>();
+            hit.isTrigger = true;
+            hit.center = new Vector3(0f, 1.05f, 0f);
+            hit.size = new Vector3(.9f, 1.9f, .3f);
+            door = root.AddComponent<DoorInteractable>();
+
+            GameObject sign = new GameObject("Door sign");
+            sign.transform.SetParent(root.transform, false);
+            sign.transform.localPosition = new Vector3(0f, 1.22f, -.045f);
+            TextMesh label = sign.AddComponent<TextMesh>();
+            label.font = chineseFont;
+            label.text = "F · 开门营业";
+            label.fontSize = 36;
+            label.characterSize = .023f;
+            label.anchor = TextAnchor.MiddleCenter;
+            label.color = new Color(.24f, .14f, .06f);
+            sign.GetComponent<MeshRenderer>().sharedMaterial = chineseFont.material;
+            sign.AddComponent<FaceCamera>();
+            door.BindLabel(label);
+        }
+
         /// <summary>M1-D2a：门口那只占位猫和它头上的订单牌跟着当前订单走，不再写死第一单。</summary>
         public void ShowOrder(OrderDef order)
         {

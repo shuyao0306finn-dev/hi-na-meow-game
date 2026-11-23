@@ -70,6 +70,8 @@ namespace MeowKitchen
             try
             {
                 model.Reset();
+                // M4-D1：M2 烟测是直接进入营业的诊断路径，不经过选猫/店门；重置后显式开门。
+                model.SetBusinessOpen(true);
                 var rows = new List<string> { "route,station,order,approachX,approachZ,hit,distance,verdict" };
                 failure = RouteRows(rows, "legacy18", LegacyRoute(), dir);
                 if (failure == null) failure = RouteRows(rows, "current23", AllRoute(), dir);
@@ -162,6 +164,7 @@ namespace MeowKitchen
 
                 // 第三单交付瞬间固定 999（不等末款），重开清零。
                 var rank = new KitchenModel(new PrototypeConfig(), null, true);
+                rank.SetBusinessOpen(true);
                 for (int i = 0; i < Orders.All.Length; i++)
                 {
                     OrderDef order = rank.book.Current;

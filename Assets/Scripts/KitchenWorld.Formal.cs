@@ -160,6 +160,14 @@ namespace MeowKitchen
             return true;
         }
 
+        /// <summary>M4-D1：只切换顾客实体根的显隐；PreOpen 不创建订单顾客 visual。</summary>
+        public bool SetFormalCustomerVisible(bool visible)
+        {
+            if (formalCustomerRoot == null) return false;
+            if (formalCustomerRoot.activeSelf != visible) formalCustomerRoot.SetActive(visible);
+            return true;
+        }
+
         /// <summary>实体根固定；三张订单只替换当前顾客的 visual 子节点。</summary>
         public bool TrySetFormalCustomer(OrderDef order, out string issue)
         {
@@ -319,6 +327,7 @@ namespace MeowKitchen
             formalPlayerVisual = null;
             formalCustomerRoot = null;
             formalCustomerVisual = null;
+            door = null;
             formalSupplyRoot = null;
             formalPaymentRoot = null;
             formalEffectRoot = null;
@@ -381,6 +390,7 @@ namespace MeowKitchen
             formalPaymentRoot = new GameObject("Formal runtime payment").transform;
             formalPaymentRoot.SetParent(formalWorldRoot.transform, false);
             BuildFormalSelectionOutline();
+            BuildDoorInteractable(formalWorldRoot.transform);
         }
 
         void BuildFormalStation(M3AssetManifest assets, M3StationBinding binding, Spot spot, List<string> issues)
@@ -500,10 +510,8 @@ namespace MeowKitchen
             formalCustomerRoot.transform.localPosition = first == null ? Vector3.zero : first.localPosition;
             formalCustomerRoot.transform.localRotation = first == null ? Quaternion.identity : Quaternion.Euler(first.localEulerAngles);
             customerRoot = formalCustomerRoot.transform;
-
-            string initialIssue;
-            if (Orders.All != null && Orders.All.Length > 0 && !TrySetFormalCustomer(Orders.All[0], out initialIssue))
-                issues.Add(initialIssue);
+            // M4-D1：顾客 visual 延迟到 TryOpenDoor 后的 RefreshFormalVisuals 才创建。
+            formalCustomerRoot.SetActive(false);
         }
 
         void ValidateManifest(M3AssetManifest assets, List<string> issues)

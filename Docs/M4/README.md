@@ -79,3 +79,28 @@ F1 边界：仍用程序占位视觉；正式冰箱动画、烟雾与音效不�
 - 音效只沿用既有 `fridge_open` / `finish` cue，不新增音频资源。
 
 F2 边界：通用台面/手持的跨日清理仍归 D3；F2 只清神奇冰箱加工态。
+
+
+## D1
+
+- `Assets/Scripts/DayFlowState.cs`：`DayPhase` 增加 `PreOpen`；新增 `EvaluatePhase(model, started, dayOpen)`，旧模式恒 `Playing`，经济模式未开门为 `PreOpen`。
+- `Assets/Scripts/KitchenModel.cs`：新增 `DayRuntime` 日运行事实、`BeginPreOpenDay()`、`TryOpenDay()`、`SetBusinessOpen()`；开店前 `Tick` 冻结 `waitingTime`，交付口按 F 返回“先开门营业”且零修改。
+- `Assets/Scripts/KitchenGame.DayFlow.cs` / `KitchenGame.Selection.cs`：确认选猫后进入 `PreOpen`；`CurrentDayPhase` 与 `BusinessOpen` 是 HUD/顾客/交付的唯一读取点。
+- `Assets/Scripts/CookingHudGameView.cs`：开店前不生成订单 HUD 快照；`KitchenWorld.Formal.cs` 与 `KitchenWorld.cs` 在开店前隐藏顾客，开门后由正式表现刷新创建。
+- `Assets/Editor/M4D1Checks.cs`：只跑阶段、等待冻结、交付拒绝、开门一次与模型重置检查，不启动 Play Mode。
+
+D1 边界：不接店门碰撞体与准星提示（D2）；不接首日练习门禁（T2）；次日 `PreOpen` 结转归 D3。
+
+D1 回归迁移：M2 的正式纯模型 fixture 显式 `SetBusinessOpen(true)`；V7 的正式六架断言改为常温室三架 + 冷料不直取，奶油来源改为冷柜空碗门槛；V9 重开后再次交付前显式开门。旧模式与 `-prototype-smoke` 断言不变。
+
+
+## D2
+
+- `Assets/Scripts/DoorInteractable.cs`：独立店门命中体，不新增 `Spot`；只提供瞄准点，不写营业状态。
+- `Assets/Scripts/KitchenWorld.cs` / `KitchenWorld.Formal.cs`：在出生点附近按视线无遮挡选点，生成小立牌式程序占位店门（立牌、`F · 开门营业` 文字、Trigger 碰撞体）；正式门模型/动画不做。
+- `Assets/Scripts/KitchenGame.cs`：准星命中店门时显示 `F · 开门营业`，短按 F 只调用 `TryOpenDoor()`；开门后顾客出现、第一单文案出现、等待计时开始，店牌改为 `已开门`，再次按 F 无事件。
+- `Assets/Scripts/KitchenGame.DayFlow.cs`：`TryOpenDoor()` 拒绝未确认、已开门、已开过、菜单/平板/冷冻柜/选猫结束模态；成功路径统一刷新表现与光标。
+
+D2 边界：店门是程序占位；不做开门动画、门模型、音效资源；首日练习未完成时的门禁仍归 T2。
+
+本地目视核对（2026-11-23）：通过。检查 `outputs/M4-D2-visual-final/开店前_店门提示.png`、`outputs/M4-D2-visual-final/开门后_第一单HUD.png`；小立牌不遮挡主厨房视野，开门前显示 `F · 开门营业`，开门后改为 `已开门`，HUD 出现第一单。截图仅保留本机，正式门模型与最终位置仍待美术确认。

@@ -25,10 +25,30 @@ namespace MeowKitchen
         {
             get
             {
-                if (!formalWorld && !OpeningUiEnabled) return DayPhase.Playing;
-                if (!started) return DayPhase.SelectCat;
-                return DayFlowState.EvaluateDayPhase(model);
+                return DayFlowState.EvaluatePhase(model, started, model != null && model.DayOpen);
             }
+        }
+
+        /// <summary>M4-D1：顾客显隐、订单 HUD 与交付门禁只读这一个开门事实。</summary>
+        public bool BusinessOpen { get { return model != null && model.DayOpen; } }
+
+        /// <summary>
+        /// M4-D1/D2：开门的唯一判定点。D1 先冻结规则；D2 的门碰撞体只调用这里。
+        /// 拒绝路径零修改，成功后才显示顾客、订单并开始等待计时。
+        /// </summary>
+        public bool TryOpenDoor()
+        {
+            if (model == null || !model.EconomyEnabled || !started) return false;
+            if (CurrentDayPhase != DayPhase.PreOpen) return false;
+            if (M3ModalOpen || menuOpen || tablet.IsOpen || ColdStorageOpen) return false;
+            if (!model.TryOpenDay()) return false;
+
+            model.message = model.OrderLine();
+            if (world != null) world.SetCustomerVisible(true);
+            if (world != null && world.door != null) world.door.SetOpened(true);
+            RefreshVisuals(true);
+            RefreshCursor();
+            return true;
         }
 
         /// <summary>

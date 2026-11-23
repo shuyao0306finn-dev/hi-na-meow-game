@@ -51,6 +51,11 @@ namespace MeowKitchen
             fishOpening.Page.Confirm.onClick.Invoke();
             yield return new WaitForSecondsRealtime(1.4f);
             KitchenChecks.Require(started, "HUD check begins a live isolated first day");
+            KitchenChecks.Require(CurrentDayPhase == DayPhase.PreOpen && model.waitingTime == 0f,
+                "HUD check starts in pre-open");
+            KitchenChecks.Require(TryOpenDoor() && CurrentDayPhase == DayPhase.Playing,
+                "HUD check opens the door before reading the first order");
+            yield return null;
             if (selectionOnly)
             {
                 KitchenChecks.Require(cookingHud.Page.gameObject.activeInHierarchy && FindObjectsOfType<HudView>(true).Length == 0,

@@ -137,6 +137,7 @@ namespace MeowKitchen
             // 到这里才产生开局事实。上面的失败路径都保留 ConfirmedPlayerId=null / started=false / 模型原状。
             ConfirmedPlayerId = SelectedPlayerId;
             started = true;
+            if (model != null && model.EconomyEnabled) model.BeginPreOpenDay();
             PlayerStartsAccepted++;
             menuOpen = false;
             confirmRestart = false;
@@ -146,6 +147,9 @@ namespace MeowKitchen
             // UI 点击或键盘确认可能和 F/E/确认键同帧；开局面板消失后先等这些键全部松开。
             playerStartInputGate = true;
             blockHeldKey = true;
+            if (world != null) world.SetCustomerVisible(false);
+            if (world != null && world.door != null) world.door.SetOpened(false);
+            RefreshVisuals(true);
             RefreshCursor();
             return true;
         }
