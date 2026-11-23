@@ -170,12 +170,13 @@ MonoBehaviour:
   m2Smoke: 0
   openingUiAssets:
     mainMenu: {fileID: 2922463487467413692, guid: 92791f4f765dc7d49b31c9eeb30a6e25, type: 3}
-    settings: {fileID: 4153740712068041782, guid: ac4130027db24fb5e982da97e40ce282, type: 3}
+    settings: {fileID: 8221500425685074551, guid: 1b552d2f8dc57464c81e0149ff1e9aa9, type: 3}
     catSelection: {fileID: 1697478132316360344, guid: c583d61ea2066c1499e0741b4a7dad9f, type: 3}
     tablet: {fileID: 1895978995266204500, guid: 351ebdd42d706d53c81fa5d66208069d, type: 3}
     endShift: {fileID: 2978476137483905560, guid: 15e304959e699344c9a5b2f98ad759c9, type: 3}
     tabletDesktop: {fileID: 3191504263510339704, guid: cd63e453c0220bf419a0bceb3df22b6a, type: 3}
     cookingHud: {fileID: 6529711162569623826, guid: c6032e0e1516acd4081e891d3b8d3394, type: 3}
+    titleVideo: {fileID: 32900000, guid: 26abb9529f4364a42a0edc3f451bf757, type: 3}
 --- !u!4 &81883216
 Transform:
   m_ObjectHideFlags: 0

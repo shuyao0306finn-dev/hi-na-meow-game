@@ -2,6 +2,9 @@
 
 2026-11-22，妮妮负责UI表现；瑞瑞负责接入主场景和业务。
 
+> 2026-11-23 更新：白底已替换为用户提供的循环视频；旧切图已用透明 PSD/PNG 重新导出，右上角改为电脑现实时钟。“成都”保留。当前实现见 StartMenuArtAndClock.md 和 TitleVideoIntegration.md，下文为最初交接记录。
+
+
 ## 导入与使用
 
 - 交付包：StartMenuUI.unitypackage。Unity版本2022.3.62f3c1，需要工程已有Unity UI（com.unity.ugui 1.0.0）。不依赖Spine、TMP或额外字体。

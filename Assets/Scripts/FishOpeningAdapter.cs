@@ -78,7 +78,8 @@ namespace MeowKitchen
             tablet.Close();
             playerStartInputGate = blockHeldKey = true;
             if (System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-opening-ui-smoke") < 0 &&
-                System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-cooking-hud-check") < 0)
+                System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-cooking-hud-check") < 0 &&
+                System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-settings-ui-check") < 0)
             {
                 PlayerPrefs.SetString("hina.opening.v1.playerName", namedPlayer);
                 PlayerPrefs.SetString("hina.opening.v1.shopName", model.shop.shopName);
