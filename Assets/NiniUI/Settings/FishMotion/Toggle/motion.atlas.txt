@@ -1,0 +1,7 @@
+art.png
+size:228,63
+filter:Linear,Linear
+未标题-1_0000_关闭按钮
+bounds:0,0,114,63
+未标题-1_0001_打开按钮
+bounds:114,0,114,63

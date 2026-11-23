@@ -106,6 +106,8 @@ namespace MeowKitchen
             // S4：开场、暂停菜单位于平板之上，沿用旧 OnGUI 的页面优先级。
             if (opening != null && opening.cookingHud)
                 game.InstallCookingHud(canvas, opening.cookingHud);
+            if (opening != null && opening.settings)
+                game.InstallSettingsUi(canvas, view, opening.settings);
             if (opening == null)
                 game.introView = InstallShiftMenu(IntroResource, "Intro", game, canvas, scaler, uiLayer);
             else

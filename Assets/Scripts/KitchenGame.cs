@@ -95,7 +95,10 @@ namespace MeowKitchen
             bgmSource=gameObject.AddComponent<AudioSource>(); bgmSource.clip=bgmLoop; bgmSource.loop=true; bgmSource.playOnAwake=false;
             bool openingSmoke = Array.IndexOf(Environment.GetCommandLineArgs(), "-opening-ui-smoke") >= 0;
             cookingHudCheck = Array.IndexOf(Environment.GetCommandLineArgs(), "-cooking-hud-check") >= 0;
-            pref = openingSmoke || cookingHudCheck ? new LocalSettings(new MemoryStore()) : new LocalSettings();
+            settingsUiCheck = Array.IndexOf(Environment.GetCommandLineArgs(), "-settings-ui-check") >= 0;
+            titleVideoCheck = Array.IndexOf(Environment.GetCommandLineArgs(), "-title-video-check") >= 0;
+            fridgeCollisionCheck = Array.IndexOf(Environment.GetCommandLineArgs(), "-fridge-collision-check") >= 0;
+            pref = openingSmoke || cookingHudCheck || settingsUiCheck || titleVideoCheck || fridgeCollisionCheck ? new LocalSettings(new MemoryStore()) : new LocalSettings();
             ApplyLights(pref.lightsOn);
             ApplyBgm(pref.bgmOn,pref.musicVolume);
             if(!formalWorld) {
@@ -115,6 +118,9 @@ namespace MeowKitchen
             else RefreshCursor();
             if (openingSmoke) StartCoroutine(RunOpeningUiCheck());
             if (cookingHudCheck) StartCoroutine(RunCookingHudCheck());
+            if (settingsUiCheck) StartCoroutine(RunSettingsUiCheck());
+            if (titleVideoCheck) StartCoroutine(RunTitleVideoCheck());
+            if (fridgeCollisionCheck) StartCoroutine(RunFridgeCollisionCheck());
 
         }
         void Update()
@@ -123,7 +129,7 @@ namespace MeowKitchen
             // 否则残留的按住键会在页面恢复后直接漏进厨房；它本身不是暂停源。
             bool startInputHold = (formalWorld || OpeningUiEnabled) && PlayerStartInputShouldHold();
             UpdatePanPreview();
-            if (cookingHudCheck) return;
+            if (cookingHudCheck || settingsUiCheck || titleVideoCheck || fridgeCollisionCheck) return;
             if(automated) return;
             if(formalWorld && FormalBlocked) { RefreshCursor(); return; }
             // U1：Esc 的优先级固定 —— 重开确认 → 平板（软件内先回桌面，桌面再关）→ 暂停菜单。
@@ -611,20 +617,23 @@ namespace MeowKitchen
             RenderSettings.ambientLight=new Color(ambient,ambient*1.057f,ambient*1.028f);
         }
         /// <summary>
-        /// U1 / 冻结点③：环境音乐总线。开关只控制 bgmSource，关键 SFX（audioSource: 点击 / 完成 / 火情）不受影响。
+        /// 旧界面保留环境音乐总线；新版设置通过 AudioListener 统一控制音乐和 SFX。
         /// 音量换算唯一口径 = percent / 100（误差 ≤0.0001）。
         /// </summary>
         public void ApplyBgm(bool on,int percent)
         {
+            // The artist settings page owns master gain; do not attenuate BGM twice.
+            if(settingsUi) { on=true; percent=100; NiniUI.Integration.SettingsMasterAudio.Apply(); }
             if(bgmSource==null) return;
             bgmSource.volume=LocalSettings.VolumeFromPercent(percent);
             if(on) { if(!bgmSource.isPlaying) bgmSource.Play(); }
             else bgmSource.Stop();
         }
         public void SetLights(bool on) { pref.lightsOn=on; pref.Save(); ApplyLights(on); }
-        public void SetBgm(bool on) { pref.bgmOn=on; pref.Save(); ApplyBgm(on,pref.musicVolume); }
+        public void SetBgm(bool on) { if(settingsUi) { NiniUI.Integration.SettingsMasterAudio.SetEnabled(on); return; } pref.bgmOn=on; pref.Save(); ApplyBgm(on,pref.musicVolume); }
         public bool SetMusicVolume(int percent)
         {
+            if(settingsUi) { if(percent<0||percent>100)return false; NiniUI.Integration.SettingsMasterAudio.SetVolume(percent); return true; }
             if(!pref.SetMusicVolume(percent)) return false;
             ApplyBgm(pref.bgmOn,pref.musicVolume); return true;
         }

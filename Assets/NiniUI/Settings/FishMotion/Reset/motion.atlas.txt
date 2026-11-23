@@ -1,0 +1,5 @@
+art.png
+size:126,58
+filter:Linear,Linear
+Reset
+bounds:0,0,126,58
