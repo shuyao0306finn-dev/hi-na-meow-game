@@ -107,8 +107,11 @@ namespace MeowKitchen
             // 生产传入的 paused 与当前唯一 PauseGate 都必须放行；夹具不能绕过真实暂停。
             if (paused || Paused) return false;
             if (model.IsFire) return false;
-            // PresentCurrent 只能在核心明确知道 HUD 可显示时发生，HUD 绘制本身永不消费集合。
-            if (hudView == null || !hudView.isActiveAndEnabled) return false;
+            // PresentCurrent 只能在核心明确知道显示层可用时发生，绘制本身永不消费集合。
+            bool hudAvailable = (hudView != null && hudView.isActiveAndEnabled)
+                || cookingHud != null
+                || (firstDayView != null && firstDayView.isActiveAndEnabled);
+            if (!hudAvailable) return false;
             return true;
         }
 

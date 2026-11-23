@@ -104,3 +104,94 @@ D1 回归迁移：M2 的正式纯模型 fixture 显式 `SetBusinessOpen(true)`�
 D2 边界：店门是程序占位；不做开门动画、门模型、音效资源；首日练习未完成时的门禁仍归 T2。
 
 本地目视核对（2026-11-23）：通过。检查 `outputs/M4-D2-visual-final/开店前_店门提示.png`、`outputs/M4-D2-visual-final/开门后_第一单HUD.png`；小立牌不遮挡主厨房视野，开门前显示 `F · 开门营业`，开门后改为 `已开门`，HUD 出现第一单。截图仅保留本机，正式门模型与最终位置仍待美术确认。
+
+## T1
+
+- `Assets/Scripts/FirstDayDirector.cs`：开场 `TXT-OPEN-01..03` 的气泡索引、老板名/店名采集、默认名、12 字上限、空名/控制字符校验、同一次确认只写一次；移动累计口径复用 `IntroduceAndFridgeContract.MoveDone`。
+- `Assets/Scripts/FirstDayTutorialView.cs`：程序合同壳；开场/命名模态，空格或点击只续一个气泡，命名框聚焦时文本输入不进入场景。
+- `Assets/Scripts/KitchenGame.FirstDay.cs`：正式选猫确认后接入导演；模态期间 `PauseGate.openingModalOpen` 暂停四类营业时钟并释放光标；店名确认后统一松键门。
+- `Assets/Scripts/PauseGate.cs`、`M3UiCommand.cs`、`KitchenGame.Commands.cs`、`KitchenGame.cs`：接入 `openingModalOpen`；旧调用点默认 false。
+- `Assets/Editor/M4T1Checks.cs`：开场/命名/输入矩阵/占位符检查；不启动 Play Mode。
+
+T1 边界：不做王大锤头像、正式对话框、场景箭头与正式命名页美术；开场只做 `01..03`，不把命名再次提交给对白。
+
+## T2
+
+- `Assets/Scripts/FirstDayDirector.cs`：练习 `Batter → Bake → PlateFold → Recycle → Done`，按模型事实取最远步；移动阈值后进入练习；着火/熟饼/焦饼优先于普通练习提示。
+- `Assets/Scripts/KitchenModel.cs`：新增 `ClearPracticeItems()` 与 `TrashedFoldedCakeCount`；回收只把对折饼计入事实，清理只重置台面/手持/饼锅/洗碗并恢复碗、搅拌器、盘、灭火器，不回补库存、不改余额/订单/评价。
+- `Assets/Scripts/FirstDayTutorialView.cs`：顶部任务标题+补充提示、底部王大锤短台词、`1/3`–`3/3` 练习进度、二次确认跳过按钮；进度只在练习阶段显示。
+- `Assets/Scripts/KitchenGame.DayFlow.cs`：`TryOpenDoor()` 在练习完成/跳过且清理落地前拒绝开门；完成或跳过后才进入可开门态。
+- `Assets/Scripts/TutorialState.cs`：`TUT-00A..D` 的触发/完成接入导演事实；文本占位符 `{老板名}`、`{店名}`、`{名次}` 从模型店铺档案取同一真源。
+- `Assets/Editor/M4T2Checks.cs`：练习顺序、事实超前、回收、跳过幂等、清理、开门门禁与优先级检查；不启动 Play Mode。
+
+T2 边界：不做正式箭头、头像、语音、逐字机与正式跳过按钮美术；首单必须另做一份，练习饼不进订单、不结账。
+
+## T1/T2 本地检查
+
+```text
+Unity.exe -batchmode -quit -projectPath D:\Projects\Hi-na-meow\hi-na-meow-game ^
+  -executeMethod M4T1Checks.Run -evidence-dir D:\Projects\Hi-na-meow\outputs\M4-T1
+
+Unity.exe -batchmode -quit -projectPath D:\Projects\Hi-na-meow\hi-na-meow-game ^
+  -executeMethod M4T2Checks.Run -evidence-dir D:\Projects\Hi-na-meow\outputs\M4-T2
+```
+
+最近结果：`M4_T1_CHECKS_PASS 29/0`、`M4_T2_CHECKS_PASS 17/0`；M4 C1/C2/D1 回归分别 `22/0`、`23/0`、`15/0`。证据仅保留在本机 `outputs/`，不入库。
+
+## T3
+
+- `Assets/Scripts/SupplyGuideState.cs`：第二单 `TXT-SUP-01..06` 的六步供给导演：打开上新、确认五项免费学习、订货、关平板、收箱、就绪；供给步骤优先于 `TUT-07/08/09`。
+- `Assets/Scripts/TutorialState.cs`：`TUT-07/08/09` 保持原有触发/完成；新增 `TUT-COLD-01/02` 的第三单草莓与神奇冰箱事实，完成条件读取整颗草莓、冰箱加工态和草莓酱。
+- `Assets/Scripts/TutorialPresentation.cs`：`TutorialCardInfo` / `TutorialBubbleState`，提供顶部标题、补充提示、单目标和「／」气泡推进；不写已播集合。
+- `Assets/Scripts/KitchenModel.cs`、`CommerceState.cs`：最小日账本 `TodayPurchases`、`TeachingCost`、`TodayReceipts`、`TodayProfit`；成功下单记采购，实收记收入，练习清理按实际耗用记教学成本。
+- `Assets/Editor/M4T3Checks.cs`：供给六步、冷柜/冰箱提示、TUT-07/08/09 与标准账本检查，不启动 Play Mode。
+
+T3 边界：不代玩家解锁、下单、收箱或交付；不做利润 UI、日报、图表；教学成本不额外扣现金。
+
+## T4
+
+- `Assets/Scripts/FirstDayTutorialView.cs`：营业中叠层显示顶部任务标题/补充提示/单目标、底部王大锤短台词；练习进度和跳过只在练习阶段显示；业务提示不显示进度和跳过。
+- `Assets/Scripts/KitchenGame.FirstDay.cs`：营业中空格只推进教程气泡；`F/E` 仍走取放/加工；平板/菜单/冷冻柜打开或火情时不消费。
+- `Assets/Scripts/KitchenGame.Tutorial.cs`：`InitializeTutorial` 接入 Awake 的教程采样；正式 HUD、手绘 HUD 或教程叠层任一可用即可呈现，不再依赖旧 `hudView`。
+- `Assets/Editor/M4T4Checks.cs`：C2 的 17 个 ID 全部有卡面、`TXT-SUP-01..06` 全部可查、气泡单步推进、UI 关闭重算与输入矩阵检查，不启动 Play Mode。
+
+T4 边界：不做正式箭头、头像、对话框和跳过按钮美术；单目标以程序壳文字/标记表示，不绑正式美术目标。
+
+## T3/T4 本地检查
+
+```text
+Unity.exe -batchmode -quit -projectPath D:\Projects\Hi-na-meow\hi-na-meow-game ^
+  -executeMethod M4T3Checks.Run -evidence-dir D:\Projects\Hi-na-meow\outputs\M4-T3
+
+Unity.exe -batchmode -quit -projectPath D:\Projects\Hi-na-meow\hi-na-meow-game ^
+  -executeMethod M4T4Checks.Run -evidence-dir D:\Projects\Hi-na-meow\outputs\M4-T4
+```
+
+最近结果：`M4_T3_CHECKS_PASS 19/0`、`M4_T4_CHECKS_PASS 12/0`；C1/C2/D1/T1/T2 回归分别 `22/0`、`23/0`、`15/0`、`29/0`、`17/0`。当前构建 `outputs/M4-T3T4-build/MeowKitchen.exe`，`-prototype-smoke`、`-m2-smoke`、`-opening-ui-smoke` 均 PASS。
+
+## D3
+
+- `Assets/Scripts/KitchenModel.cs`：新增 `BeginNextDay()`；保留余额、常温/冷冻库存、解锁、评价、排行、店铺档案，清空台面/手持/饼锅/洗碗/当日订单/收款/账本并恢复基础器皿。
+- `Assets/Scripts/CommerceState.cs`：`BeginNextDay()` 保留已解锁配方，只清当日货箱、序号与事件。
+- `Assets/Scripts/KitchenGame.DayFlow.cs`：新增 `TryStartNextDay()`；先置 `nextDayApplied` 再执行，双击/连按只成功一次；次日进入 `PreOpen`，顾客隐藏、店门关闭，F 开门返回“次日营业内容尚未接入”。
+- `Assets/Scripts/EndShiftView.cs`：EndOptions 增加程序按钮“开始下一天”；AwaitFinalMoney 隐藏，不挡收款。
+- `Assets/Editor/M4D3Checks.cs`：保留/清空字段、次日 PreOpen、器皿恢复与重复调用检查，不启动 Play Mode。
+
+D3 边界：不做磁盘存档/读档、次日顾客、次日订单和多日剧情。
+
+## Q1
+
+- `Assets/Scripts/KitchenGame.cs`：正式模式使用 `shareSingleBowl=true`；启动烟测/旧 M2 保持 false，当前非正式开场试玩保持原有共享碗行为。
+- `Assets/Scripts/KitchenModel.cs`：正式第三单按已有 `deliveredCakes` 走第一盘 `已交 1 / 2`、第二盘交齐才 `served` 和收款；旧同盘模型保留为 legacy-only。
+- `Assets/Editor/M4Q1Checks.cs`：正式两盘、错料/焦饼仍接收、重复收款与 legacy 同盘对照，不启动 Play Mode。
+- `Assets/Editor/M3D3Checks.cs`：DayPhase 期望迁移到 `SelectCat/PreOpen/Playing/AwaitFinalMoney/EndOptions`，主三单 fixture 显式开门；同盘语义在该历史诊断中继续按 legacy-only 保留。
+
+Q1 边界：不改订单价格、配料规则和评价规则；正式美术/两盘专用提示仍归后续 UI 任务。
+
+## Q2
+
+- `Assets/Editor/M4Q2Checks.cs`：开门、冷柜取放、下单/收箱、跳过、开始下一天各连按 20 次；暂停 60 秒恢复不补帧；生成 `idempotence` 与本地 `evidence-index.csv`。
+- 本地回归已完成：M2 CP2 `14 PASS / 0 FAIL / 2 NOT_IMPLEMENTED`（V11/V12 仍按未实现记录）；M3-D3 `56/0 PASS`；M3-D2 confirm fixture `PASS`；M4 I1/I2/I3/F1/F2/S2 分别 `22/19/15/18/13/18` 全 PASS。
+- 最终构建 `outputs/M4-FINAL-build/MeowKitchen.exe`；`-prototype-smoke`、`-m2-smoke`、`-opening-ui-smoke` 均 PASS。
+
+Q2 已知项：M3-D1 正式资源门仍按 83 项缺件 `BLOCKED`，其历史 baseline capture 仍报既有 `WORLD_BASELINE_CAPTURE_EXCEPTION`；本次没有把缺件或该历史诊断包装成通过。M3 Play/V5 真人证据仍需正式资源齐全后补跑。

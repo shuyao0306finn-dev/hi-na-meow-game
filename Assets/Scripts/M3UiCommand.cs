@@ -50,6 +50,8 @@ namespace MeowKitchen
         public bool m3ModalOpen;
         /// <summary>M4-S1 冷冻柜整页；打开时解锁光标，允许滚轮与按钮。</summary>
         public bool coldStorageOpen;
+        /// <summary>M4-T1 开场/命名模态；解锁光标让玩家输入。</summary>
+        public bool openingModalOpen;
     }
 
     /// <summary>
@@ -99,6 +101,7 @@ namespace MeowKitchen
             if (s.tabletOpen) return false;
             if (s.m3ModalOpen) return false;
             if (s.coldStorageOpen) return false;
+            if (s.openingModalOpen) return false;
             if (!s.focused) return false;
             if (s.rightButtonHeld) return false;
             return true;

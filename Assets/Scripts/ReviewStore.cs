@@ -13,8 +13,11 @@ namespace MeowKitchen
         public const string DefaultName = "我的蛋烘糕店";
         public const string DefaultCoverKey = "shop.cover";
 
+        public const string DefaultOwnerName = "新老板";
         public string shopName = DefaultName;
         public string coverKey = DefaultCoverKey;
+        /// <summary>M4-T1：老板名与店名同属店铺档案，文本占位符从这里取同一份真源。</summary>
+        public string ownerName = DefaultOwnerName;
 
         public ShopProfile() { }
 

@@ -202,7 +202,7 @@ public static class M4C2Checks
         var text = new StringBuilder();
         text.AppendLine(fail == 0 ? PassLine : FailLine);
         text.AppendLine("pass=" + pass + " fail=" + fail);
-        text.AppendLine("criterion=contract-only; HUD/model integration deferred to T1/T2");
+        text.AppendLine("criterion=contract-only; runtime integration is covered by T1/T2/T3/T4");
         foreach (string row in rows) text.AppendLine(row);
         File.WriteAllText(Path.Combine(dir, "m4-c2-checks.txt"), text.ToString(), new UTF8Encoding(false));
 

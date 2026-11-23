@@ -34,10 +34,18 @@ namespace MeowKitchen
         {
             float processing = model == null || model.config == null ? 2f : model.config.processingSeconds;
             float baking = model == null || model.config == null ? 8f : model.config.bakingStageSeconds;
+            string owner = model == null || model.shop == null || string.IsNullOrEmpty(model.shop.ownerName)
+                ? ShopProfile.DefaultOwnerName : model.shop.ownerName;
+            string shop = model == null || model.shop == null || string.IsNullOrEmpty(model.shop.shopName)
+                ? ShopProfile.DefaultName : model.shop.shopName;
+            int rank = model == null || model.ranking <= 0 ? 1 : model.ranking;
             return (textTemplate ?? string.Empty)
                 .Replace("{proc}", Seconds(processing))
                 .Replace("{bake}", Seconds(baking))
-                .Replace("{wash}", Seconds(WashState.Duration));
+                .Replace("{wash}", Seconds(WashState.Duration))
+                .Replace("{老板名}", owner)
+                .Replace("{店名}", shop)
+                .Replace("{名次}", "第" + rank + "名");
         }
 
         static string Seconds(float value)
@@ -232,6 +240,7 @@ namespace MeowKitchen
             true);
 
         readonly HashSet<string> played = new HashSet<string>(StringComparer.Ordinal);
+        FirstDayDirector firstDay;
         string playedRoundId = string.Empty;
         TutorialHint current;
         string activeId = string.Empty;
@@ -241,6 +250,9 @@ namespace MeowKitchen
         TutorialEventFact lastPresented;
 
         public event Action<TutorialEventFact> HintPresented;
+
+        /// <summary>T1/T2：绑定首日导演后，TUT-00A..D 的触发/完成改由导演事实回答。</summary>
+        public void BindFirstDay(FirstDayDirector director) { firstDay = director; }
 
         public TutorialHint Current { get { return current; } }
         public string CurrentId { get { return current == null ? string.Empty : current.id; } }
@@ -432,6 +444,21 @@ namespace MeowKitchen
                     return model.served && model.moneyOnTable > 0;
                 case "TUT-09":
                     return TargetReviewIsUnread(model);
+                case "TUT-00A":
+                    return firstDay != null && firstDay.Active && !firstDay.MoveDone
+                        && firstDay.Stage == PreOpenStage.Move;
+                case "TUT-00B":
+                    return firstDay != null && firstDay.Active && firstDay.Stage == PreOpenStage.Practice
+                        && firstDay.Step == PracticeStep.Batter;
+                case "TUT-00C":
+                    return firstDay != null && firstDay.Active && firstDay.Stage == PreOpenStage.Practice
+                        && firstDay.Step == PracticeStep.Recycle;
+                case "TUT-00D":
+                    return firstDay != null && firstDay.Active && firstDay.Stage == PreOpenStage.ReadyToOpen;
+                case "TUT-COLD-01":
+                    return Cold01Active(model);
+                case "TUT-COLD-02":
+                    return Cold02Active(model);
                 case SupplyHintId:
                     return SupplyTriggered(model);
                 default:
@@ -510,6 +537,21 @@ namespace MeowKitchen
                     return model.served && model.moneyOnTable > 0;
                 case "TUT-09":
                     return model.reviews != null && model.reviews.HasUnread;
+                case "TUT-00A":
+                    return firstDay != null && firstDay.Active && !firstDay.MoveDone
+                        && firstDay.Stage == PreOpenStage.Move;
+                case "TUT-00B":
+                    return firstDay != null && firstDay.Active && firstDay.Stage == PreOpenStage.Practice
+                        && firstDay.Step == PracticeStep.Batter;
+                case "TUT-00C":
+                    return firstDay != null && firstDay.Active && firstDay.Stage == PreOpenStage.Practice
+                        && firstDay.Step == PracticeStep.Recycle;
+                case "TUT-00D":
+                    return firstDay != null && firstDay.Active && firstDay.Stage == PreOpenStage.ReadyToOpen;
+                case "TUT-COLD-01":
+                    return Cold01Active(model);
+                case "TUT-COLD-02":
+                    return Cold02Active(model);
                 case SupplyHintId:
                     return SupplyTriggered(model);
                 default:
@@ -552,11 +594,77 @@ namespace MeowKitchen
                     return model.moneyOnTable <= 0;
                 case "TUT-09":
                     return TargetReviewIsRead(model);
+                case "TUT-00A":
+                    return firstDay == null || !firstDay.Active || firstDay.Stage != PreOpenStage.Move;
+                case "TUT-00B":
+                    return firstDay == null || !firstDay.Active || firstDay.Stage != PreOpenStage.Practice
+                        || firstDay.Step != PracticeStep.Batter;
+                case "TUT-00C":
+                    return firstDay == null || !firstDay.Active || firstDay.PracticeClosed
+                        || firstDay.Stage != PreOpenStage.Practice;
+                case "TUT-00D":
+                    return model.DayOpen;
+                case "TUT-COLD-01":
+                    return Cold01Completed(model);
+                case "TUT-COLD-02":
+                    return Cold02Completed(model);
                 case SupplyHintId:
                     return SupplyCompleted(model);
                 default:
                     return false;
             }
+        }
+
+        static bool ThirdOrderActive(KitchenModel model)
+        {
+            return model.book != null && model.book.index == 2 && !model.book.Done && !model.served;
+        }
+
+        static bool Cold01Active(KitchenModel model)
+        {
+            return ThirdOrderActive(model) && model.magicFridge.phase == MagicFridgePhase.Idle
+                && !HasKind(model, Kind.Strawberry) && !HasKind(model, Kind.StrawberryJar);
+        }
+
+        static bool Cold01Completed(KitchenModel model)
+        {
+            return HasKind(model, Kind.Strawberry) || HasKind(model, Kind.StrawberryJar)
+                || model.magicFridge.phase != MagicFridgePhase.Idle;
+        }
+
+        static bool Cold02Active(KitchenModel model)
+        {
+            if (!ThirdOrderActive(model) || HasKind(model, Kind.StrawberryJar) || HasStrawberryInCake(model))
+                return false;
+            return HasKind(model, Kind.Strawberry) || model.magicFridge.phase != MagicFridgePhase.Idle;
+        }
+
+        static bool Cold02Completed(KitchenModel model)
+        {
+            return HasKind(model, Kind.StrawberryJar) || HasStrawberryInCake(model);
+        }
+
+        static bool HasStrawberryInCake(KitchenModel model)
+        {
+            if (model.slots != null)
+                foreach (KeyValuePair<Spot, Item> pair in model.slots)
+                    if (ContainsIngredient(pair.Value, Ingredient.Strawberry)) return true;
+            if (model.held != null && ContainsIngredient(model.held, Ingredient.Strawberry)) return true;
+            if (model.onFloor != null)
+                for (int i = 0; i < model.onFloor.Count; i++)
+                    if (ContainsIngredient(model.onFloor[i], Ingredient.Strawberry)) return true;
+            return false;
+        }
+
+        static bool ContainsIngredient(Item item, Ingredient id)
+        {
+            if (item == null) return false;
+            if (item.contents != null && item.contents.Contains(id)) return true;
+            if (item.kind != Kind.Plate || item.cakes == null) return false;
+            for (int i = 0; i < item.cakes.Count; i++)
+                if (item.cakes[i] != null && item.cakes[i].contents != null && item.cakes[i].contents.Contains(id))
+                    return true;
+            return false;
         }
 
         // 熟饼/收款/评价/供给优先；静态数组避免 GUI 每帧新建。

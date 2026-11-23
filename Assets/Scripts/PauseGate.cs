@@ -20,6 +20,8 @@ namespace MeowKitchen
         public bool m3ModalOpen;
         /// <summary>M4-S1 冷冻柜整页；打开时暂停四类营业时钟并释放光标。</summary>
         public bool coldStorageOpen;
+        /// <summary>M4-T1 开场/命名模态；名字确认后释放输入。</summary>
+        public bool openingModalOpen;
 
         public static PauseInputs Idle { get { return new PauseInputs { started = true, menuOpen = false, tabletOpen = false, focused = true, automated = false }; } }
     }
@@ -28,7 +30,7 @@ namespace MeowKitchen
     {
         public static bool IsPaused(PauseInputs i)
         {
-            return !i.started || i.menuOpen || i.tabletOpen || i.m3ModalOpen || i.coldStorageOpen || (!i.focused && !i.automated);
+            return !i.started || i.menuOpen || i.tabletOpen || i.m3ModalOpen || i.coldStorageOpen || i.openingModalOpen || (!i.focused && !i.automated);
         }
 
         /// <summary>

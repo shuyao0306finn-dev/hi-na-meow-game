@@ -44,7 +44,7 @@ namespace MeowKitchen
             if (aim) Destroy(aim);
         }
 
-        bool CanUse => game && game.started && !game.menuOpen && !game.M3ModalOpen && !game.tablet.IsOpen;
+        bool CanUse => game && game.started && !game.menuOpen && !game.M3ModalOpen && !game.tablet.IsOpen && !game.FirstDayModalOpen;
 
         void Phone()
         {
@@ -68,7 +68,7 @@ namespace MeowKitchen
         {
             if (!game || game.model == null || !Page) return;
             Snapshot = ReadSnapshot(game);
-            bool show = game.started && !game.PlayerSelectionOpen && !game.menuOpen && !game.tablet.IsOpen && !game.M3ModalOpen;
+            bool show = game.started && !game.PlayerSelectionOpen && !game.menuOpen && !game.tablet.IsOpen && !game.M3ModalOpen && !game.FirstDayModalOpen;
             if (Page.gameObject.activeSelf != show) Page.gameObject.SetActive(show);
             aim.SetActive(show && game.ReadHudState().interactionVisible);
             rect.localScale = Vector3.one * Mathf.Min(canvas.rect.width / 1920f, canvas.rect.height / 1080f);

@@ -106,6 +106,8 @@ namespace MeowKitchen
             // S4：开场、暂停菜单位于平板之上，沿用旧 OnGUI 的页面优先级。
             if (opening != null && opening.cookingHud)
                 game.InstallCookingHud(canvas, opening.cookingHud);
+            // M4-T1/T2：首日教程叠层与模态；安装在 HUD 之上、暂停/平板之下。
+            game.InstallFirstDayTutorial(canvas, scaler);
             if (opening != null && opening.settings)
                 game.InstallSettingsUi(canvas, view, opening.settings);
             if (opening == null)

@@ -65,7 +65,7 @@ namespace MeowKitchen
         /// U1：整局唯一的暂停判定。四条营业时钟（待客 / 烘饼 / 加工 / 洗碗）都靠这一个值停，
         /// 不许在别处再写第二份 `timeScale` 或 `if(paused)`。公式见冻结点③ / PauseGate。
         /// </summary>
-        public PauseInputs Inputs { get { return new PauseInputs { started = started, menuOpen = menuOpen, tabletOpen = tablet.IsOpen, m3ModalOpen = M3ModalOpen, coldStorageOpen = ColdStorageOpen, focused = Application.isFocused, automated = automated }; } }
+        public PauseInputs Inputs { get { return new PauseInputs { started = started, menuOpen = menuOpen, tabletOpen = tablet.IsOpen, m3ModalOpen = M3ModalOpen, coldStorageOpen = ColdStorageOpen, openingModalOpen = FirstDayModalOpen, focused = Application.isFocused, automated = automated }; } }
         public bool Paused => PauseGate.IsPaused(Inputs);
         void Awake()
         {
@@ -81,7 +81,7 @@ namespace MeowKitchen
             bool wantEconomy = formalWorld || (economyMode && !automated) || Array.IndexOf(Environment.GetCommandLineArgs(),"-economy")>=0;
             bool artCheck = Array.IndexOf(Environment.GetCommandLineArgs(),"-art-interaction-check")>=0;
             // The older diagnostic suites still exercise the original inventory contract.
-            model=new KitchenModel(settings, null, wantEconomy, shareSingleBowl: !formalWorld && !automated && !m2Smoke);
+            model=new KitchenModel(settings, null, wantEconomy, shareSingleBowl: formalWorld || (!automated && !m2Smoke));
             model.useChilledFoodLayout = !formalWorld;
             world=gameObject.AddComponent<KitchenWorld>();
             if(formalWorld) world.BuildDiagnosticHost();
@@ -108,6 +108,8 @@ namespace MeowKitchen
             // 放在光标逻辑之前：RefreshCursor 依赖 tablet.IsOpen，而 UI 本身不改任何状态。
             if (artCheck && !formalWorld) automated = true;
             tabletView=KitchenUi.Install(this,transform);
+            InitializeFirstDay();
+            InitializeTutorial();
             if(formalWorld) InitializeFormalWorld();
             // 正式模式的缺件 gate 优先于一切旧 smoke 开关；旧模式分支保持原样。
             InstallPanEffects();
@@ -132,6 +134,10 @@ namespace MeowKitchen
             if (cookingHudCheck || settingsUiCheck || titleVideoCheck || fridgeCollisionCheck) return;
             if(automated) return;
             if(formalWorld && FormalBlocked) { RefreshCursor(); return; }
+            // M4-T1：开场/命名模态只处理空格续气泡；F/E/移动由 Paused 门挡住。
+            if (FirstDayModalOpen) { UpdateFirstDayModalInput(); RefreshCursor(); return; }
+            // T4：营业中空格只续教程气泡；F/E 仍照常进入取放/加工。
+            if (formalWorld && Input.GetKeyDown(KeyCode.Space) && !Paused) AdvanceBusinessTutorialBubble();
             // U1：Esc 的优先级固定 —— 重开确认 → 平板（软件内先回桌面，桌面再关）→ 暂停菜单。
             // 平板吃掉的那一次 Esc 不得再传给厨房，避免"关平板同时弹菜单"。
             if(Input.GetKeyDown(KeyCode.Escape)) {
@@ -149,6 +155,10 @@ namespace MeowKitchen
             if(started && !menuOpen && !ColdStorageOpen && Input.GetKeyDown(KeyCode.Tab)) { if(tabletPhotos) tabletPhotos.Close(); tablet.Toggle(); RefreshCursor(); }
             // 松键事实已在 Update 入口采样；这里只消费，不再新增暂停源。
             if(Paused) { if(panWorkEffects) panWorkEffects.SetPaused(true); if(highlight) highlight.gameObject.SetActive(false); SetModelHighlight(null); return; }
+            bool sampleFirstDayMove = formalWorld && firstDay.Active && firstDay.Stage == PreOpenStage.Move
+                && world != null && world.cat != null;
+            Vector3 firstDayBefore = sampleFirstDayMove ? world.cat.position : Vector3.zero;
+            float firstDayYawBefore = yaw;
             bool pointer=Input.GetMouseButton(1);
             RefreshCursor();
             if(!pointer && Cursor.lockState==CursorLockMode.Locked) { yaw+=Input.GetAxis("Mouse X")*2.1f; pitch=ClampCameraPitch(pitch-Input.GetAxis("Mouse Y")*1.6f); }
@@ -162,6 +172,8 @@ namespace MeowKitchen
                 working=ApplyInteraction(f,down,!startInputHold && Input.GetKeyDown(KeyCode.E),dt);
                 if(!working) MovePlayer(dt);
             }
+            if (sampleFirstDayMove && world != null && world.cat != null)
+                ObserveFirstDayMovement(firstDayBefore, world.cat.position, Mathf.DeltaAngle(firstDayYawBefore, yaw));
             if (pointer) SetCatMotion("Idle");
             RecordBusinessVisualWork(working);
             PresentWorkEffects();
@@ -171,6 +183,7 @@ namespace MeowKitchen
                 if(phase>=2 && phase!=lastPanStage[i]) Sound(phase>=3?warningClip:finishClip);
                 lastPanStage[i]=phase;
             }
+            TickFirstDay();
             RefreshVisuals();
         }
         bool ApplyInteraction(bool f, bool down, bool foldDown, float dt)

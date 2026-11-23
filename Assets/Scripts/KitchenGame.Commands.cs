@@ -139,6 +139,7 @@ namespace MeowKitchen
                 tabletOpen = tablet.IsOpen,
                 m3ModalOpen = M3ModalOpen,
                 coldStorageOpen = ColdStorageOpen,
+                openingModalOpen = FirstDayModalOpen,
                 focused = focusOverride.HasValue ? focusOverride.Value : Application.isFocused,
                 automated = automated,
                 rightButtonHeld = Input.GetMouseButton(1),

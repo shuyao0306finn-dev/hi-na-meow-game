@@ -132,6 +132,7 @@ public static class M3D3Checks
         // D3 主三单按正式经济模型验：交付盘随餐离开，不会因 PlateShelf 已有默认盘
         // 而在旧 ReturnItem 路径里把手持盘退回，后续“空手收款”才是真实正式行为。
         KitchenModel model = new KitchenModel(new PrototypeConfig(), null, true);
+        model.SetBusinessOpen(true); // D1/D2 之后交付需显式开门；本组保留旧同盘语义作 legacy-only
         OrderBook book = model.book;
 
         Add(result, "D3-DF-01", "new KitchenModel(settings, null, true).book", "index=0，三单 ORDER-01/02/03",
@@ -722,10 +723,10 @@ public static class M3D3Checks
             eval == null ? "<missing>" : eval.ToString());
         string[] phaseNames = Enum.GetNames(typeof(DayPhase));
         Add(result, "D3-API-07", "DayPhase 成员",
-            "SelectCat / Playing / AwaitFinalMoney / EndOptions，顺序固定",
-            phaseNames.Length == 4 && phaseNames[0] == "SelectCat"
-                && phaseNames[1] == "Playing" && phaseNames[2] == "AwaitFinalMoney"
-                && phaseNames[3] == "EndOptions",
+            "SelectCat / PreOpen / Playing / AwaitFinalMoney / EndOptions，顺序固定",
+            phaseNames.Length == 5 && phaseNames[0] == "SelectCat"
+                && phaseNames[1] == "PreOpen" && phaseNames[2] == "Playing"
+                && phaseNames[3] == "AwaitFinalMoney" && phaseNames[4] == "EndOptions",
             string.Join(",", phaseNames));
 
         MethodInfo validate = typeof(M3EndAssets).GetMethod(

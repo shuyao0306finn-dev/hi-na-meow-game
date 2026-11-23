@@ -56,6 +56,7 @@ namespace MeowKitchen
         RectTransform fallbackPanel;
         Text dayMessage, shopName, rankMessage, statusText;
         Button reviewsButton, rankingButton, replayButton, quitButton;
+        Button nextDayButton;
 
         M3EndAssets assets;
         bool assetsLoaded;
@@ -182,7 +183,11 @@ namespace MeowKitchen
             IsVisible = visible;
             VisiblePhase = phase;
             SetActive(contentRoot, visible);
-            if (!visible) ClearHiddenSelection();
+            if (!visible)
+            {
+                if (nextDayButton != null) nextDayButton.gameObject.SetActive(false);
+                ClearHiddenSelection();
+            }
         }
 
         void RefreshUnpaid()
@@ -196,6 +201,7 @@ namespace MeowKitchen
             // 未收态：正式页整棵子树的 Graphic 不接收射线、CanvasGroup 不拦点击也不可交互，
             // 保证出餐口收款照常；这里不写任何暂停源。
             SetFormalRaycastsBlocked(true);
+            if (nextDayButton != null) nextDayButton.gameObject.SetActive(false);
             if (formalPage != null)
             {
                 SetText(formalAwaitMessage, message);
@@ -241,6 +247,25 @@ namespace MeowKitchen
             SetButton(formalRanking, true);
             SetButton(formalReplay, true);
             SetButton(formalQuit, true);
+
+            bool showNextDay = game != null && game.formalWorld;
+            if (showNextDay) EnsureNextDayButton();
+            if (nextDayButton != null)
+            {
+                nextDayButton.gameObject.SetActive(showNextDay);
+                if (showNextDay) nextDayButton.transform.SetAsLastSibling();
+                SetButton(nextDayButton, showNextDay);
+            }
+        }
+
+        void EnsureNextDayButton()
+        {
+            if (nextDayButton != null || contentRoot == null) return;
+            nextDayButton = CreateButton(contentRoot, "NextDayButton");
+            SetBottomCenter((RectTransform)nextDayButton.transform, 260f, 56f, 0f, 24f);
+            SetButtonLabel(nextDayButton, "开始下一天", 19);
+            nextDayButton.onClick.RemoveAllListeners();
+            nextDayButton.onClick.AddListener(OnNextDayClicked);
         }
 
         /// <summary>
@@ -516,6 +541,13 @@ namespace MeowKitchen
         {
             if (game == null) return;
             game.Replay();
+            Refresh();
+        }
+
+        void OnNextDayClicked()
+        {
+            if (game == null) return;
+            game.TryStartNextDay();
             Refresh();
         }
 

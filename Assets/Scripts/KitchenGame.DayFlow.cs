@@ -41,11 +41,57 @@ namespace MeowKitchen
             if (model == null || !model.EconomyEnabled || !started) return false;
             if (CurrentDayPhase != DayPhase.PreOpen) return false;
             if (M3ModalOpen || menuOpen || tablet.IsOpen || ColdStorageOpen) return false;
+            if (model.dayRuntime.nextDayApplied && model.dayRuntime.dayIndex > 1)
+            {
+                model.message = "次日营业内容尚未接入；店门保持关闭。";
+                return false;
+            }
+            if (!FirstDayCanOpenDoor)
+            {
+                model.message = firstDay.Stage == PreOpenStage.Practice || firstDay.Stage == PreOpenStage.Move
+                    ? "先把开门前练习做完，或点「跳过教学」；完成/跳过后才能开门。"
+                    : "先把王大锤的开场和命名走完。";
+                return false;
+            }
             if (!model.TryOpenDay()) return false;
 
             model.message = model.OrderLine();
             if (world != null) world.SetCustomerVisible(true);
             if (world != null && world.door != null) world.door.SetOpened(true);
+            RefreshVisuals(true);
+            RefreshCursor();
+            return true;
+        }
+
+        /// <summary>
+        /// M4-D3：EndOptions 的唯一结转入口。先把 nextDayApplied 置位再执行，
+        /// 双击/连按只会成功一次；失败不吞库存、不重复加钱。
+        /// </summary>
+        public bool TryStartNextDay()
+        {
+            if (!formalWorld || model == null || model.dayRuntime.nextDayApplied) return false;
+            if (CurrentDayPhase != DayPhase.EndOptions) return false;
+
+            model.dayRuntime.nextDayApplied = true;
+            if (!model.BeginNextDay())
+            {
+                model.dayRuntime.nextDayApplied = false;
+                return false;
+            }
+
+            firstDay.Reset();
+            businessTutorial.Reset();
+            tutorial.Reset(CurrentTutorialRoundId());
+            tablet.Close();
+            menuOpen = false;
+            confirmRestart = false;
+            playerStartInputGate = true;
+            blockHeldKey = true;
+            if (world != null)
+            {
+                world.SetCustomerVisible(false);
+                if (world.door != null) world.door.SetOpened(false);
+            }
             RefreshVisuals(true);
             RefreshCursor();
             return true;
@@ -161,6 +207,7 @@ namespace MeowKitchen
             {
                 model.shop.shopName = ShopProfile.DefaultName;
                 model.shop.coverKey = ShopProfile.DefaultCoverKey;
+                model.shop.ownerName = ShopProfile.DefaultOwnerName;
             }
 
             SelectedPlayerId = PlayerId.OrangeWhite;

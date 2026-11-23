@@ -228,6 +228,7 @@ namespace MeowKitchen
                 created.packs[sku] = n + cart[i].packs;  // 同 SKU 多行合并
             }
             box = created;
+            model.RecordPurchase((int)total);
             events.Add("submit:" + id + ":total=" + total + ":balance=" + before + "->" + model.balance);
             reason = "";
             return true;
@@ -455,7 +456,15 @@ namespace MeowKitchen
                 && item.cakes.Count == 0;
         }
 
-        // ── 重开 ───────────────────────────────────────────────────────────────
+        // ── 跨日 / 重开 ────────────────────────────────────────────────────────
+
+        /// <summary>D3：保留已解锁配方，只清当日的货箱、序号和事件；库存/余额由模型保留。</summary>
+        public void BeginNextDay()
+        {
+            box = null;
+            boxSeq = 0;
+            events.Clear();
+        }
 
         /// <summary>重开：解锁回到只有土豆、箱子与事件清零、换回合 ID。余额与库存由 KitchenModel.Reset 负责。</summary>
         public void Reset(string newRoundId)

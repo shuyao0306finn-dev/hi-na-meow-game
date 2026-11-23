@@ -138,6 +138,7 @@ namespace MeowKitchen
             ConfirmedPlayerId = SelectedPlayerId;
             started = true;
             if (model != null && model.EconomyEnabled) model.BeginPreOpenDay();
+            BeginFirstDay();
             PlayerStartsAccepted++;
             menuOpen = false;
             confirmRestart = false;

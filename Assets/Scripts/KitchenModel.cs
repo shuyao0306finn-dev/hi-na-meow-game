@@ -421,6 +421,17 @@ namespace MeowKitchen
         public bool DayOpenedOnce { get { return dayRuntime.openedOnce; } }
         public int flourStock, balance, moneyOnTable, stars;
         public long TodayReceipts { get; private set; }
+        /// <summary>M4-T3：首日最小账本。进货按成功下单的实付总额累计，不重复计入收箱。</summary>
+        public int TodayPurchases { get; private set; }
+        /// <summary>M4-T3：练习实际耗用的面粉/土豆成本；标准各一份为 15，未用不记。</summary>
+        public int TeachingCost { get; private set; }
+        // 标准练习各用一份 = 15；拆分只用于“只用了其中一种”的据实记账。
+        public const int TeachingFlourUnitCost = 10;
+        public const int TeachingPotatoUnitCost = 5;
+        /// <summary>M4-T3：经营利润只按实收、成功采购和练习耗用计算；教学成本不额外扣现金。</summary>
+        public long TodayProfit { get { return TodayReceipts - TodayPurchases - TeachingCost; } }
+        /// <summary>M4-T2：被丢进回收点/垃圾桶的对折饼累计数；导演只读此事实判断练习回收。</summary>
+        public int TrashedFoldedCakeCount { get; private set; }
         // This playable slice contains the first business day; replay restarts that day.
         public int BusinessDay => 1;
         public bool useChilledFoodLayout;
@@ -576,6 +587,9 @@ namespace MeowKitchen
             }
             balance = config.initialBalance; moneyOnTable = stars = 0; served = settled = false; review = "";
             TodayReceipts = 0;
+            TodayPurchases = 0;
+            TeachingCost = 0;
+            TrashedFoldedCakeCount = 0;
             dayRuntime = default(DayRuntime);
             dayRuntime.dayIndex = 1;
             // M2-B2：重开清空本回合评价并换回合 ID（reviewId = 回合ID + orderId），
@@ -943,7 +957,7 @@ namespace MeowKitchen
                     string paidBy = CustomerName;
                     int paid = moneyOnTable;
                     balance += paid; moneyOnTable = 0;
-                    TodayReceipts += paid;
+                    RecordIncome(paid);
                     settled = true; book.Next();
                     message = "收下了" + paidBy + "的 " + paid + " 条小鱼干。" + (book.Done ? "今天的客人都收到餐啦，按 Tab 看评价。" : "按 F 招呼下一位客人。");
                     return true;
@@ -989,7 +1003,8 @@ namespace MeowKitchen
                     message = "已倒掉碗里的材料，空碗可以继续使用。"; return true;
                 }
                 if (IsHeld(Kind.Mixer) || IsHeld(Kind.Extinguisher) || IsHeld(Kind.Bowl)) { message = "工具可以放回台面，先留着。"; return false; }
-                if (IsHeld(Kind.Plate)) { held.cakes.Clear(); message = "盘内食物已丢弃，盘子保留。"; return true; }
+                if (IsHeld(Kind.Plate)) { TrashedFoldedCakeCount += CountFoldedCakes(held); held.cakes.Clear(); message = "盘内食物已丢弃，盘子保留。"; return true; }
+                if (IsHeld(Kind.FoldedCake)) { TrashedFoldedCakeCount++; held = null; message = "对折饼已丢进回收点。"; return true; }
                 if (IsHeld(Kind.FlourBowl) || IsHeld(Kind.WetBowl) || IsHeld(Kind.Batter)) { held.kind = Kind.Bowl; held.progress = 0; held.task = null; }
                 else held = null;
                 message = "已经丢弃；消耗的原料不会退回。"; return true;
@@ -1206,6 +1221,51 @@ namespace MeowKitchen
             if (item != null && item.kind == Kind.OpenCake) return "F 拿起饼；先装进圆盘，才能加料和对折";
             return item == null ? "空位置" : "空手 F · 拿起" + item.Name;
         }
+        /// <summary>
+        /// M4-D3：首日结束后的内存结转。只清日用状态和当日账本；
+        /// 余额、常温/冷冻库存、已解锁配方、评价、排行和店铺档案保持不变。
+        /// 次日只到 PreOpen，不生成顾客或订单。
+        /// </summary>
+        public bool BeginNextDay()
+        {
+            if (!economy || book == null || book.index < book.orders.Length)
+                return false;
+
+            deliveredCakes.Clear();
+            slots.Clear();
+            onFloor.Clear();
+            foreach (Spot spot in Enum.GetValues(typeof(Spot))) slots[spot] = null;
+            slots[Spot.BowlShelf] = useSharedBowl ? new Item(Kind.SmallBowl, true) : new Item(Kind.Bowl);
+            slots[Spot.ToolShelf] = new Item(Kind.Mixer);
+            slots[Spot.PlateShelf] = useSharedBowl ? null : new Item(Kind.Plate);
+            slots[Spot.ExtinguisherShelf] = new Item(Kind.Extinguisher);
+
+            firstPan.Clear();
+            secondPan.Clear();
+            held = null;
+            waitingTime = 0f;
+            moneyOnTable = 0;
+            stars = 0;
+            served = false;
+            settled = false;
+            review = "";
+            TodayReceipts = 0;
+            TodayPurchases = 0;
+            TeachingCost = 0;
+            TrashedFoldedCakeCount = 0;
+            wash.Reset();
+            magicFridge.ResetDay();
+            rated = null;
+            book.Reset();
+
+            dayRuntime.dayIndex = Math.Max(1, dayRuntime.dayIndex) + 1;
+            dayRuntime.dayOpen = false;
+            dayRuntime.openedOnce = false;
+            if (commerce != null) commerce.BeginNextDay();
+            message = "次日开店前：台面和当日订单已清空；次日顾客与营业内容尚未接入。";
+            return true;
+        }
+
         /// <summary>M4-D1：确认选猫后进入开店前；只初始化当日事实，不碰库存与订单。</summary>
         public void BeginPreOpenDay()
         {
@@ -1239,10 +1299,64 @@ namespace MeowKitchen
             if (open) dayRuntime.openedOnce = true;
         }
 
+        /// <summary>M4-T3：成功下单的唯一采购记账口；余额已经由 CommerceState 扣除。</summary>
+        public void RecordPurchase(int amount)
+        {
+            if (amount <= 0) return;
+            TodayPurchases += amount;
+        }
+
+        /// <summary>M4-T3：练习耗用只记成本，不额外扣余额；一次性调用由首日清理保证。</summary>
+        public void RecordTeachingCost(int amount)
+        {
+            if (amount <= 0) return;
+            TeachingCost += amount;
+        }
+
+        /// <summary>M4-T3：实收唯一入口；未收款的 moneyOnTable 不计入今日收入。</summary>
+        public void RecordIncome(int amount)
+        {
+            if (amount <= 0) return;
+            TodayReceipts += amount;
+        }
+
         /// <summary>M4-F2：日结只清神奇冰箱的加工态；台面/手持的通用清理由 D3 的跨日流程负责。</summary>
         public void ClearMagicFridgeForDayEnd()
         {
             magicFridge.ResetDay();
+        }
+
+        /// <summary>
+        /// M4-T2：练习完成/跳过后只回收本次练习产生的动态物件，恢复工位和器皿。
+        /// 不动 flourStock / shelfStock / coldStock / 余额 / 订单 / 评价；已取出的原料视为教学耗用，
+        /// 未取出的库存也不回补。开门第一单必须另做一份。
+        /// </summary>
+        public void ClearPracticeItems()
+        {
+            if (!economy) return;
+            held = null;
+            if (onFloor != null) onFloor.Clear();
+            if (slots != null)
+            {
+                foreach (Spot spot in Enum.GetValues(typeof(Spot))) slots[spot] = null;
+                slots[Spot.BowlShelf] = useSharedBowl ? new Item(Kind.SmallBowl, true) : new Item(Kind.Bowl);
+                slots[Spot.ToolShelf] = new Item(Kind.Mixer);
+                slots[Spot.PlateShelf] = useSharedBowl ? null : new Item(Kind.Plate);
+                slots[Spot.ExtinguisherShelf] = new Item(Kind.Extinguisher);
+            }
+            firstPan.Clear();
+            secondPan.Clear();
+            wash.Reset();
+            message = "练习结束：练习物件已回收，工位和器皿已恢复；消耗的原料不会退回。";
+        }
+
+        static int CountFoldedCakes(Item plate)
+        {
+            if (plate == null || plate.cakes == null) return 0;
+            int count = 0;
+            for (int i = 0; i < plate.cakes.Count; i++)
+                if (plate.cakes[i] != null && plate.cakes[i].kind == Kind.FoldedCake) count++;
+            return count;
         }
 
         bool HasEmptyMagicBowl
