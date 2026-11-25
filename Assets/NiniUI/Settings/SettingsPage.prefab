@@ -3268,7 +3268,7 @@ MonoBehaviour:
     m_HorizontalOverflow: 0
     m_VerticalOverflow: 0
     m_LineSpacing: 1
-  m_Text: "\u8C03\u6574\u540E\uFF0C\u80CC\u666F\u97F3\u4E50\u548C\u6E38\u620F\u97F3\u6548\u90FD\u4F1A\u53D7\u5230\u5F71\u54CD"
+  m_Text: "仅调整背景音乐（K/L 切歌），操作提示音保持播放。"
 --- !u!114 &581526518988935678
 MonoBehaviour:
   m_ObjectHideFlags: 0

@@ -187,7 +187,7 @@ namespace MeowKitchen
             model.held = null;
             visual.name = dropped.Name;
             model.message = "已放到脚前地面，低头对准后按 F 可拿回；散饼要先装盘才能加料和对折。";
-            Sound(clickClip);
+            ObserveAudioNow();
         }
 
         void RefreshFormalVisuals(bool force)

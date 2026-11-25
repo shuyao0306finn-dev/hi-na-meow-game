@@ -154,6 +154,15 @@ namespace MeowKitchen
                 rightButtonHeld = Input.GetMouseButton(1),
             };
             SetCursor(UiCommandRules.CursorShouldLock(s));
+            // Modal commands refresh the cursor on their accepted state change.
+            // Freeze/resume positional audio in that same frame, using the same
+            // composed pause facts as the business clocks.
+            if (AudioManager != null)
+            {
+                PauseInputs audioInputs = Inputs;
+                audioInputs.focused = s.focused;
+                AudioManager.SetScenePaused(PauseGate.IsPaused(audioInputs));
+            }
         }
 
         /// <summary>供取证用：给定输入快照算出的光标期望值，不触碰真实 `Cursor`。</summary>

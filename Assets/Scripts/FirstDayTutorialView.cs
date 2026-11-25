@@ -105,7 +105,7 @@ namespace MeowKitchen
             SubmitName();
         }
 
-        void SubmitName()
+        void SubmitName(Button source = null)
         {
             if (game == null || nameInput == null) return;
             if (!FirstDayInputRules.CanSubmitName(true, Input.compositionString))
@@ -114,8 +114,11 @@ namespace MeowKitchen
                 nameInput.ActivateInputField();
                 return;
             }
-            if (!game.FirstDayConfirmName(nameInput.text))
-                nameInput.ActivateInputField();
+            if (game.FirstDayConfirmName(nameInput.text))
+            {
+                if (source != null) KitchenAudioUi.PlayAccepted(source, "tutorial.name-confirm");
+            }
+            else nameInput.ActivateInputField();
         }
 
         void Refresh()
@@ -355,7 +358,7 @@ namespace MeowKitchen
             advanceButton = openingRoot.AddComponent<Button>();
             advanceButton.targetGraphic = bg;
             advanceButton.transition = Selectable.Transition.None;
-            advanceButton.onClick.AddListener(() => { if (ModalInputReady) game.FirstDayAdvanceDialogue(); });
+            advanceButton.onClick.AddListener(() => { if (ModalInputReady) KitchenAudioUi.Run(advanceButton, "tutorial.advance", () => game.FirstDayAdvanceDialogue()); });
 
             dialoguePanel = CreatePanel("DialoguePanel", openingRoot.transform, new Color(0.97f, 0.94f, 0.86f, 0.99f), false);
             var dp = (RectTransform)dialoguePanel.transform;
@@ -459,7 +462,7 @@ namespace MeowKitchen
             var cr = (RectTransform)nameConfirm.transform;
             cr.anchorMin = cr.anchorMax = cr.pivot = new Vector2(0.5f, 0f);
             cr.anchoredPosition = new Vector2(0f, 70f);
-            nameConfirm.onClick.AddListener(SubmitName);
+            nameConfirm.onClick.AddListener(() => { if (KitchenAudioUi.CanAccept(nameConfirm)) SubmitName(nameConfirm); });
 
             nameStatus = CreateText(namePanel.transform, "NameStatus", "", 16, TextAnchor.MiddleCenter,
                 new Color(0.78f, 0.28f, 0.22f));
@@ -550,7 +553,7 @@ namespace MeowKitchen
             sr.pivot = new Vector2(1f, 0f);
             sr.anchoredPosition = new Vector2(-26f, 22f);
             skipLabel = skipButton.GetComponentInChildren<Text>();
-            skipButton.onClick.AddListener(() => { if (game != null) game.FirstDayRequestSkip(); });
+            skipButton.onClick.AddListener(() => { if (game != null) KitchenAudioUi.Run(skipButton, "tutorial.skip", () => game.FirstDayRequestSkip()); });
         }
 
         GameObject CreatePanel(string name, Transform parent, Color color, bool raycast)

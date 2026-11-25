@@ -21,17 +21,20 @@ namespace MeowKitchen
                 if (!more) break;
                 yield return check.Current;
             }
-            FinishSmoke(true, "Settings integration only: title and tablet entry, real light/master audio, slider/fill, persistence, defaults, animated return and cancelled close.");
+            FinishSmoke(true, "Settings integration: title and tablet entry, real lights, BGM-only controls with independent SFX, slider/fill, persistence, defaults, animated return and cancelled close.");
         }
 
         IEnumerator CheckSettingsUi()
         {
             System.IO.Directory.CreateDirectory(EvidenceDirectory);
-            while (!UnityEngine.Rendering.SplashScreen.isFinished) yield return null;
+            while (!Application.isBatchMode && !UnityEngine.Rendering.SplashScreen.isFinished) yield return null;
             yield return new WaitForSecondsRealtime(.4f);
             var input = EventSystem.current.GetComponent<StandaloneInputModule>();
             if (input) input.enabled = false;
             var page = settingsUi.page;
+            var musicDescription = page.transform.Find("SoundDescription").GetComponent<UnityEngine.UI.Text>();
+            KitchenChecks.Require(musicDescription.text.Contains("背景音乐") && musicDescription.text.Contains("操作提示音保持播放"),
+                "settings description explains BGM-only controls and independent operation sounds");
             var menu = openingMenu.GetComponentInChildren<NiniUI.StartMenu.StartMenuPage>(true);
             yield return CaptureOpening("设置检查_入口.png");
             Canvas.ForceUpdateCanvases();
@@ -52,13 +55,12 @@ namespace MeowKitchen
             KitchenChecks.Require(page.lightsMotion.completedAnimations > 0, "original Spine toggle completes while game is paused");
             ClickCookingHud(page.soundButton);
             page.volumeSlider.value = 37;
-            KitchenChecks.Require(!SettingsMasterAudio.Enabled && AudioListener.volume == 0 && SettingsMasterAudio.Volume == 37,
-                "muted master retains the chosen volume");
+            KitchenChecks.Require(!SettingsMasterAudio.Enabled && Mathf.Approximately(AudioListener.volume, 1f) && SettingsMasterAudio.Volume == 37,
+                "muted BGM retains the chosen volume and leaves the SFX listener audible");
             ClickCookingHud(page.soundButton);
-            KitchenChecks.Require(Mathf.Approximately(AudioListener.volume, .37f) && Mathf.Approximately(audioSource.volume, .25f) &&
-                Mathf.Approximately(bgmSource.volume, 1f) && bgmSource.isPlaying &&
-                !audioSource.ignoreListenerVolume && !bgmSource.ignoreListenerVolume,
-                "master gain applies to music and work sounds without a second BGM attenuation");
+            KitchenChecks.Require(Mathf.Approximately(AudioListener.volume, 1f) && Mathf.Approximately(audioSource.volume, .25f) &&
+                SettingsMasterAudio.Enabled && SettingsMasterAudio.Volume == 37 && AudioManager != null,
+                "BGM settings keep independent operation sounds audible and use the unified manager");
             // The real slider receives a pointer gesture through its existing input handler.
             var area = (RectTransform)page.volumeSlider.handleRect.parent;
             var pointer = new PointerEventData(EventSystem.current) { button = PointerEventData.InputButton.Left,
@@ -71,7 +73,7 @@ namespace MeowKitchen
             foreach (int volume in new[] { 0, 100, 37 })
             {
                 page.volumeSlider.value = volume;
-                KitchenChecks.Require(Mathf.Approximately(AudioListener.volume, volume / 100f) &&
+                KitchenChecks.Require(Mathf.Approximately(AudioListener.volume, 1f) && SettingsMasterAudio.Volume == volume &&
                     Mathf.Approximately(page.volumeFill.fillAmount, volume / 100f), "master range and fill " + volume);
             }
             SettingsMasterAudio.InitializeWithStore(pref.Store);
@@ -80,7 +82,7 @@ namespace MeowKitchen
             yield return CaptureOpening("设置_主菜单入口_1440x900.png");
             ClickCookingHud(page.defaultsButton);
             KitchenChecks.Require(pref.lightsOn && SettingsMasterAudio.Enabled && SettingsMasterAudio.Volume == 60 &&
-                Mathf.Approximately(AudioListener.volume, .6f), "restore defaults updates saved state, actual light and global audio");
+                Mathf.Approximately(AudioListener.volume, 1f), "restore defaults updates saved state and actual light while SFX remains independent");
             ClickCookingHud(page.backButton);
             yield return new WaitForSecondsRealtime(.55f);
             KitchenChecks.Require(!TitleSettingsOpen && !page.gameObject.activeSelf && menu.gameObject.activeInHierarchy,

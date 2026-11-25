@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.IO;
+using MeowKitchen;
 using UnityEngine;
 using UnityEngine.UI;
 using UnityEngine.EventSystems;
@@ -62,7 +63,7 @@ public class FishSelectionPage : MonoBehaviour {
     Picture("OrangeWhiteAvatar",orangeWhiteAvatar,effects[i].transform,new Vector2(-111.5f,80.5f),new Vector2(148,148));
     Label("OrangeWhiteName",orangeWhiteName,effects[i].transform,new Vector2(21,104.5f),new Vector2(138,56),41);
    }
-   var mark=Node("Selected",effects[i].transform,new Vector2(156,130),new Vector2(46,46));mark.gameObject.AddComponent<CanvasRenderer>();mark.gameObject.AddComponent<FishSelectionMark>().raycastTarget=false;effects[i].selectionMark=mark.gameObject;CardButtons[i]=effects[i].GetComponent<Button>();CardButtons[i].onClick.AddListener(()=>Select(index));
+   var mark=Node("Selected",effects[i].transform,new Vector2(156,130),new Vector2(46,46));mark.gameObject.AddComponent<CanvasRenderer>();mark.gameObject.AddComponent<FishSelectionMark>().raycastTarget=false;effects[i].selectionMark=mark.gameObject;CardButtons[i]=effects[i].GetComponent<Button>();var cardButton=CardButtons[i];cardButton.onClick.AddListener(()=>KitchenAudioUi.Run(cardButton,"fish.card."+index,()=>Select(index)));
   }
   Picture("Tip",tip,transform,new Vector2(-407.5f,373),new Vector2(703,44));
   Picture("InputPanel",inputPanel,transform,new Vector2(441,148),new Vector2(651,369));
@@ -72,7 +73,7 @@ public class FishSelectionPage : MonoBehaviour {
   ((RectTransform)ShopName.transform).sizeDelta=new Vector2(380,66);((RectTransform)ShopName.textComponent.transform).sizeDelta=new Vector2(360,60);
   Label("PlayerSuffix","老板",transform,new Vector2(650,222),new Vector2(100,50),28);
   Label("ShopSuffix","的蛋烘糕店",transform,new Vector2(620,85),new Vector2(180,50),28);
-  var start=SpineButton("ConfirmButton",startButton,new Vector2(519,-292),new Vector2(461,142));Confirm=start.GetComponent<Button>();Confirm.onClick.AddListener(()=>{if(!Busy&&Confirm.interactable)StartCoroutine(Submit(start));});
+  var start=SpineButton("ConfirmButton",startButton,new Vector2(519,-292),new Vector2(461,142));Confirm=start.GetComponent<Button>();Confirm.onClick.AddListener(()=>{if(Busy)return;KitchenAudioUi.Run(Confirm,"fish.confirm",()=>StartCoroutine(Submit(start)));});
   status=Label("PreviewStatus","",transform,new Vector2(0,-508),new Vector2(1600,30),16);
   status.gameObject.SetActive(false);
   Select(0);Refresh();

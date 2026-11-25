@@ -296,7 +296,7 @@ namespace MeowKitchen
             view.note.horizontalOverflow = HorizontalWrapMode.Wrap;
             view.note.verticalOverflow = VerticalWrapMode.Truncate;
 
-            view.button.onClick.AddListener(() => SelectCard(id));
+            view.button.onClick.AddListener(() => KitchenAudioUi.Run(view.button, "cat.card." + (int)id, () => SelectCard(id)));
             return view;
         }
 
@@ -519,7 +519,7 @@ namespace MeowKitchen
                 PlayerId id = M3SelectionAssets.AllPlayerIds[i];
                 Button captured = parts.cardButtons[i];
                 captured.onClick.RemoveAllListeners();
-                captured.onClick.AddListener(() => SelectCard(id));
+                captured.onClick.AddListener(() => KitchenAudioUi.Run(captured, "cat.card." + (int)id, () => SelectCard(id)));
                 if (game.OpeningUiEnabled)
                 {
                     var label = captured.transform.Find("Label")?.GetComponent<Text>();
@@ -732,17 +732,24 @@ namespace MeowKitchen
 
         void OnConfirmClicked()
         {
-            if (game == null) return;
+            Button source = formalConfirm != null && formalConfirm.isActiveAndEnabled ? formalConfirm : confirmButton;
+            if (game == null || source == null || !KitchenAudioUi.CanAccept(source)) return;
             bool accepted = game.ConfirmPlayer(game.SelectedPlayerId);
             if (accepted)
+            {
+                KitchenAudioUi.PlayAccepted(source, "cat.confirm");
                 ClearSelectionFocus();
+            }
+            else KitchenAudioUi.PlayAccepted(source, "cat.confirm.rejected");
             Refresh();
         }
 
         void OnQuitClicked()
         {
-            if (game == null) return;
+            Button source = formalQuit != null && formalQuit.isActiveAndEnabled ? formalQuit : quitButton;
+            if (game == null || source == null || !KitchenAudioUi.CanAccept(source)) return;
             game.DispatchUiCommand(M3UiCommand.Quit);
+            KitchenAudioUi.PlayAccepted(source, "cat.quit");
             Refresh();
         }
 

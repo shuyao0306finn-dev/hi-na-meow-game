@@ -91,15 +91,17 @@ namespace MeowKitchen
             if(!formalWorld) yaw=world.SpawnRotation.eulerAngles.y;
             audioSource=gameObject.AddComponent<AudioSource>(); audioSource.volume=.25f;
             clickClip=Tone(620,.07f); finishClip=Tone(860,.17f); warningClip=Tone(340,.24f);
-            bgmLoop=Tone(196,.5f);
-            bgmSource=gameObject.AddComponent<AudioSource>(); bgmSource.clip=bgmLoop; bgmSource.loop=true; bgmSource.playOnAwake=false;
+            // bgmLoop/bgmSource stay as compatibility fields for historical checks, but
+            // the generated loop is no longer created or played. BGM is owned by KitchenAudioManager.
             bool openingSmoke = Array.IndexOf(Environment.GetCommandLineArgs(), "-opening-ui-smoke") >= 0;
+            bool audioSmoke = Array.IndexOf(Environment.GetCommandLineArgs(), "-audio-smoke") >= 0;
             cookingHudCheck = Array.IndexOf(Environment.GetCommandLineArgs(), "-cooking-hud-check") >= 0;
             settingsUiCheck = Array.IndexOf(Environment.GetCommandLineArgs(), "-settings-ui-check") >= 0;
             titleVideoCheck = Array.IndexOf(Environment.GetCommandLineArgs(), "-title-video-check") >= 0;
             fridgeCollisionCheck = Array.IndexOf(Environment.GetCommandLineArgs(), "-fridge-collision-check") >= 0;
             tutorialIntegrationCheck = Array.IndexOf(Environment.GetCommandLineArgs(), "-tutorial-integration-check") >= 0;
-            pref = tutorialIntegrationCheck || openingSmoke || cookingHudCheck || settingsUiCheck || titleVideoCheck || fridgeCollisionCheck ? new LocalSettings(new MemoryStore()) : new LocalSettings();
+            pref = tutorialIntegrationCheck || openingSmoke || audioSmoke || cookingHudCheck || settingsUiCheck || titleVideoCheck || fridgeCollisionCheck ? new LocalSettings(new MemoryStore()) : new LocalSettings();
+            InitializeAudio();
             ApplyLights(pref.lightsOn);
             ApplyBgm(pref.bgmOn,pref.musicVolume);
             if(!formalWorld) {
@@ -126,6 +128,9 @@ namespace MeowKitchen
             if (settingsUiCheck) StartCoroutine(RunSettingsUiCheck());
             if (titleVideoCheck) StartCoroutine(RunTitleVideoCheck());
             if (fridgeCollisionCheck) StartCoroutine(RunFridgeCollisionCheck());
+            // Any state prepared during Awake is the startup baseline; never ring a
+            // historical customer bell or replay a status cue on scene rebuild.
+            RebaselineAudioScene();
 
         }
         void Update()
@@ -134,6 +139,9 @@ namespace MeowKitchen
             // 开局确认/重开后的松键门必须先于 automated / FormalBlocked 早退，
             // 否则残留的按住键会在页面恢复后直接漏进厨房；它本身不是暂停源。
             bool startInputHold = (formalWorld || OpeningUiEnabled) && PlayerStartInputShouldHold();
+            // Audio sees every early exit, including focus loss, modals and diagnostic
+            // modes; SetScenePaused freezes positional loops while UI/music continue.
+            ObserveAudioFrame();
             UpdatePanPreview();
             if (tutorialIntegrationCheck || cookingHudCheck || settingsUiCheck || titleVideoCheck || fridgeCollisionCheck) return;
             if(automated) return;
@@ -178,17 +186,16 @@ namespace MeowKitchen
             }
             if (sampleFirstDayMove && world != null && world.cat != null)
                 ObserveFirstDayMovement(firstDayBefore, world.cat.position, Mathf.DeltaAngle(firstDayYawBefore, yaw));
-            if (pointer) SetCatMotion("Idle");
+            if (pointer) {
+                SetCatMotion("Idle");
+                if (!Paused) StopAudioWork("pointer-view");
+            }
             RecordBusinessVisualWork(working);
             PresentWorkEffects();
             TickCustomerArrival(PauseGate.BusinessDelta(dt,Paused));
             model.Tick(PauseGate.BusinessDelta(dt,Paused),false);
-            for (int i=0; i<KitchenModel.BakingSpots.Length; i++) {
-                int phase=model.PanPhase(KitchenModel.BakingSpots[i]);
-                if(phase>=2 && phase!=lastPanStage[i]) Sound(phase>=3?warningClip:finishClip);
-                lastPanStage[i]=phase;
-            }
             TickFirstDay();
+            ObserveAudioNow();
             RefreshVisuals();
         }
         bool ApplyInteraction(bool f, bool down, bool foldDown, float dt)
@@ -196,16 +203,19 @@ namespace MeowKitchen
             bool working=false;
             activeProcessingSpot=null; processingEffectOrigin=null;
             processingLocked=false;
+            ResetAudioWorkFrame();
             StationTarget station = StationInteraction;
             // M4-D2：开店前对准店门短按 F；只有 TryOpenDoor 能写开门事实。
             if(down && !blockHeldKey && doorFocus != null && CurrentDayPhase == DayPhase.PreOpen) {
                 if (TryOpenDoor()) { Sound(finishClip); TriggerCatAction("Celebrate"); }
                 blockHeldKey=true;
+                CommitAudioWorkFrame();
                 return true;
             }
             // M4-S1：正式模式在仓库冷冻柜入口按 F 打开整页；旧模式仍走原货架取料。
             if(down && !blockHeldKey && TryOpenColdStorageAt(station)) {
                 blockHeldKey=true;
+                CommitAudioWorkFrame();
                 return true;
             }
             if(down && !blockHeldKey) {
@@ -229,7 +239,9 @@ namespace MeowKitchen
                             model.message = "这里是加工器具。请把物件放到旁边的空台面。";
                         else if (model.Press(spot))
                         {
-                            Sound(clickClip);
+                            // Pickup/putdown/cash/customer entry owns this success. The
+                            // legacy feedback tone remains only for unlisted successes.
+                            if (!ObserveAudioNow()) Sound(clickClip);
                             TriggerCatAction(pouring ? "TurnPan" : filling ? "AddFilling" : collecting ? "Celebrate" : "Use");
                         }
                         blockHeldKey = true;
@@ -260,7 +272,12 @@ namespace MeowKitchen
                 catActionUntil = 0;
                 SetCatMotion(model.CanWorkPlate(model.At(station.spot)) ? "AddFilling" : station.spot == Spot.Board ? "PanChop" : "CookingLook");
                 string before=model.held!=null?model.held.Name:"";
+                Item audioItem=model.At(station.spot);
+                Kind audioKindBefore=audioItem!=null?audioItem.kind:Kind.Bowl;
+                bool audioWorkCalled=audioItem!=null && dt>0f;
                 model.Work(station.spot,dt); working=true;
+                bool audioCompleted=!model.CanHold(station.spot);
+                if(audioWorkCalled) ObserveActualWork(station.spot,audioItem,audioKindBefore,audioCompleted);
                 if(!model.CanHold(station.spot) || (model.held!=null && before!=model.held.Name)) { blockHeldKey=true; Sound(finishClip); }
             }
             if(f && !blockHeldKey && CanWorkLooseItem) {
@@ -268,8 +285,11 @@ namespace MeowKitchen
                 catActionUntil = 0;
                 bool mixing = floorFocus.onCountertop && model.CanMix(floorFocus.item);
                 SetCatMotion(mixing ? "CookingLook" : "AddFilling");
+                Item audioMixItem=mixing?floorFocus.item:null;
+                Kind audioMixKind=audioMixItem!=null?audioMixItem.kind:Kind.Bowl;
                 if (mixing) { activeProcessingSpot=Spot.Mixing; processingEffectOrigin=floorFocus.transform.position; model.WorkMix(floorFocus.item,dt); } else model.WorkPlate(floorFocus.item,dt);
                 working=true;
+                if(mixing && dt>0f) ObserveActualCreamWork(audioMixItem,audioMixKind,!model.CanMix(floorFocus.item));
                 if(!CanWorkLooseItem) { blockHeldKey=true; Sound(finishClip); }
             }
             if(foldDown) {
@@ -277,6 +297,7 @@ namespace MeowKitchen
                 if(folded) { Sound(clickClip); TriggerCatAction("Use"); }
             }
             processingLocked = working && (station != null ? model.CanHold(station.spot) : CanWorkLooseItem);
+            CommitAudioWorkFrame();
             return working;
         }
         void LateUpdate()
@@ -563,13 +584,13 @@ namespace MeowKitchen
             foreach(var other in floorItems) if(FlatDistance(other.transform.position,p)<.65f) { model.message="这里已有物件，换个空位。"; return; }
             GameObject visual=world.ItemVisual(model.held,null,p); var floor=visual.AddComponent<FloorTarget>(); floor.item=model.held;
             var box=visual.AddComponent<BoxCollider>(); box.center=Vector3.up*.3f; box.size=new Vector3(.65f,.7f,.65f); box.isTrigger=true;
-            floorItems.Add(floor); model.onFloor.Add(model.held); model.held=null; model.message="已放到脚前地面，低头对准后按 F 可拿回；散饼要先装盘才能加料和对折。"; Sound(clickClip);
+            floorItems.Add(floor); model.onFloor.Add(model.held); model.held=null; model.message="已放到脚前地面，低头对准后按 F 可拿回；散饼要先装盘才能加料和对折。"; ObserveAudioNow();
         }
         void PickFloor()
         {
             model.held=floorFocus.item;
             RemoveLooseItem();
-            Sound(clickClip);
+            ObserveAudioNow();
         }
         void RemoveLooseItem()
         {
@@ -641,7 +662,7 @@ namespace MeowKitchen
         {
             processingLocked=false;
             if(panWorkEffects) panWorkEffects.Present(world, null, false, false);
-            model.Reset(); foreach(var f in floorItems) if(f) Destroy(f.gameObject); floorItems.Clear();
+            model.Reset(); ResetAudioScene("legacy-restart"); foreach(var f in floorItems) if(f) Destroy(f.gameObject); floorItems.Clear();
             if(controller!=null) controller.enabled=false;
             if(world!=null && world.cat!=null) { world.cat.SetPositionAndRotation(world.SpawnPosition,world.SpawnRotation); }
             if(controller!=null) controller.enabled=true;
@@ -667,18 +688,27 @@ namespace MeowKitchen
         /// </summary>
         public void ApplyBgm(bool on,int percent)
         {
-            // The artist settings page owns master gain; do not attenuate BGM twice.
-            if(settingsUi) { on=true; percent=100; NiniUI.Integration.SettingsMasterAudio.Apply(); }
-            if(bgmSource==null) return;
-            bgmSource.volume=LocalSettings.VolumeFromPercent(percent);
-            if(on) { if(!bgmSource.isPlaying) bgmSource.Play(); }
-            else bgmSource.Stop();
+            // SettingsMasterAudio is the BGM-only settings store. Sound effects stay on
+            // KitchenAudioManager's independent sources.
+            if(settingsUi) { on=NiniUI.Integration.SettingsMasterAudio.Enabled; percent=NiniUI.Integration.SettingsMasterAudio.Volume; }
+            if(AudioManager==null) return;
+            AudioManager.SetMusicEnabled(on,LocalSettings.VolumeFromPercent(percent));
         }
         public void SetLights(bool on) { pref.lightsOn=on; pref.Save(); ApplyLights(on); }
-        public void SetBgm(bool on) { if(settingsUi) { NiniUI.Integration.SettingsMasterAudio.SetEnabled(on); return; } pref.bgmOn=on; pref.Save(); ApplyBgm(on,pref.musicVolume); }
+        public void SetBgm(bool on)
+        {
+            if(settingsUi) { NiniUI.Integration.SettingsMasterAudio.SetEnabled(on); ApplyBgm(on,pref.musicVolume); return; }
+            pref.bgmOn=on; pref.Save(); ApplyBgm(on,pref.musicVolume);
+        }
         public bool SetMusicVolume(int percent)
         {
-            if(settingsUi) { if(percent<0||percent>100)return false; NiniUI.Integration.SettingsMasterAudio.SetVolume(percent); return true; }
+            if(settingsUi)
+            {
+                if(percent<0||percent>100)return false;
+                NiniUI.Integration.SettingsMasterAudio.SetVolume(percent);
+                ApplyBgm(NiniUI.Integration.SettingsMasterAudio.Enabled,percent);
+                return true;
+            }
             if(!pref.SetMusicVolume(percent)) return false;
             ApplyBgm(pref.bgmOn,pref.musicVolume); return true;
         }
@@ -696,6 +726,7 @@ namespace MeowKitchen
         {
             RefreshCursor(focused);
             if(hudView!=null) hudView.Refresh(focused);
+            if(AudioManager!=null) AudioManager.SetScenePaused(!focused || Paused);
         }
 
         /// <summary>HUD 读取交互目标的唯一入口，不暴露或修改工位选择状态。</summary>
@@ -731,6 +762,9 @@ namespace MeowKitchen
             return state;
         }
         void OnDestroy() {
+            DisposeAudio();
+            if(audioSource!=null) audioSource.Stop();
+            if(bgmSource!=null) bgmSource.Stop();
             SetModelHighlight(null);
             foreach(Material material in modelHighlightMaterials.Values) if(material) Destroy(material);
             Cursor.SetCursor(null,Vector2.zero,CursorMode.Auto);

@@ -25,11 +25,17 @@ namespace MeowKitchen {
    TutorialRequire(!artistTutorial.Adapter.page.gameObject.activeInHierarchy,"ingredient page hides the entire tutorial overlay");
    tablet.Close();artistTutorial.Sync();TutorialRequire(artistTutorial.CurrentId=="TXT-SUP-03","learning resumes after closing the tablet");
    int before=model.balance;yield return ReadTutorial("TXT-SUP-03");
+   // The delivered new-items page grants each ingredient only after its card
+   // request succeeds. Reading the dialogue alone no longer unlocks all five.
+   yield return OpenNews();
+   foreach(string key in new[]{"X","J","H","C","R"})yield return NewsCard(key);
+   tablet.Close();newItemsUi.Sync();artistTutorial.Sync();
    TutorialRequire(SupplyGuideState.AllFiveUnlocked(model)&&model.balance==before,"all five learnings are free");
    TutorialRequire(model.commerce.TrySubmitOrder(new[]{new CartLine(SupplySku.Ham,1),new CartLine(SupplySku.Floss,1),new CartLine(SupplySku.Strawberry,1),new CartLine(SupplySku.Cream,1),new CartLine(SupplySku.Chocolate,1)},out _)&&model.balance==before-100,"the teaching supply order costs money");
    model.held=null;TutorialRequire(model.commerce.TryReceiveBox(out _),"paid ingredients require actual receipt");
    artistTutorial.Sync();yield return ReadTutorial("TXT-SUP-07");artistTutorial.Sync();
-   TutorialRequire(!artistTutorial.Adapter.page.gameObject.activeInHierarchy,"receipt ends supply teaching without repeated cooking dialogue");
+   TutorialRequire(!(artistTutorial.CurrentId??string.Empty).StartsWith("TXT-SUP-",StringComparison.Ordinal),
+    "receipt ends supply teaching while preserving first freezer guidance: "+artistTutorial.CurrentId);
    // Preparation was tested separately. Real deliveries and receipts exercise the new day lifecycle.
    model.book.index=0;
    foreach(var order in model.book.orders.ToArray()){
@@ -49,7 +55,8 @@ namespace MeowKitchen {
    TutorialRequire(businessSaves.TryRead(out var closing,out _)&&closing.phase=="Closing","saved continuation is Closing");
    TutorialRequire(closing.rules.completedNotices.Contains("TXT-END-FEE-01"),"daily-fee explanation completion persists with the closing checkpoint");
    TutorialRequire(TryStartNextDay()&&model.BusinessDay==2&&CurrentDayPhase==DayPhase.PreOpen,"saved closing permits next day without repeating first-day teaching");
-   artistTutorial.Sync();TutorialRequire(!artistTutorial.Adapter.page.gameObject.activeInHierarchy,"later day has no repeated tutorial");
+   artistTutorial.Sync();TutorialRequire(!firstDay.Active,
+    "later day does not restart opening or practice; pending one-time guidance remains: "+artistTutorial.CurrentId);
    TutorialRequire(businessSaves.TryRead(out var last,out _)&&last.day==1,"mid-next-day progress cannot overwrite completed checkpoint");
    TutorialRequire(TryOpenDoor(),"actual door accepts later-day opening");
    TutorialRequire(TryContinueBusiness(out _)&&model.BusinessDay==1&&CurrentDayPhase==DayPhase.Closing&&model.held==null,"continue restores completed day without phantom held objects");

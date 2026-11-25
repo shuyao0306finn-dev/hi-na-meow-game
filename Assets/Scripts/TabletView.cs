@@ -206,30 +206,30 @@ namespace MeowKitchen
 
         void WireCallbacks()
         {
-            if (backButton != null) backButton.onClick.AddListener(() => { if (game != null) game.tablet.Back(); });
+            if (backButton != null) backButton.onClick.AddListener(() => { if (game != null) KitchenAudioUi.Run(backButton, "tablet.back", () => game.tablet.Back()); });
             for (int i = 0; i < 5; i++)
             {
                 int index = i;
                 Button b = tiles[i] != null ? tiles[i].GetComponentInChildren<Button>(true) : null;
-                if (b != null) b.onClick.AddListener(() => { if (game != null) game.tablet.OpenApp(TabletState.Apps[index]); });
+                if (b != null) b.onClick.AddListener(() => { if (game != null) KitchenAudioUi.Run(b, "tablet.app." + index, () => game.tablet.OpenApp(TabletState.Apps[index])); });
             }
 
             // I-44：设置页 6 个控件直调 public setter，不经过命令层。
-            if (lightButton != null) lightButton.onClick.AddListener(() => { if (game != null) game.SetLights(!game.pref.lightsOn); });
-            if (bgmButton != null) bgmButton.onClick.AddListener(() => { if (game != null) game.SetBgm(!game.pref.bgmOn); });
-            if (vol0 != null) vol0.onClick.AddListener(() => { if (game != null) game.SetMusicVolume(0); });
-            if (volMinus != null) volMinus.onClick.AddListener(() => { if (game != null) game.SetMusicVolume(Mathf.Max(0, game.pref.musicVolume - 10)); });
-            if (volPlus != null) volPlus.onClick.AddListener(() => { if (game != null) game.SetMusicVolume(Mathf.Min(100, game.pref.musicVolume + 10)); });
-            if (vol100 != null) vol100.onClick.AddListener(() => { if (game != null) game.SetMusicVolume(100); });
+            if (lightButton != null) lightButton.onClick.AddListener(() => { if (game != null) KitchenAudioUi.Run(lightButton, "tablet.settings.lights", () => game.SetLights(!game.pref.lightsOn)); });
+            if (bgmButton != null) bgmButton.onClick.AddListener(() => { if (game != null) KitchenAudioUi.Run(bgmButton, "tablet.settings.music", () => game.SetBgm(!game.pref.bgmOn)); });
+            if (vol0 != null) vol0.onClick.AddListener(() => { if (game != null) KitchenAudioUi.Run(vol0, "tablet.settings.volume0", () => game.SetMusicVolume(0)); });
+            if (volMinus != null) volMinus.onClick.AddListener(() => { if (game != null) KitchenAudioUi.Run(volMinus, "tablet.settings.volume-minus", () => game.SetMusicVolume(Mathf.Max(0, game.pref.musicVolume - 10))); });
+            if (volPlus != null) volPlus.onClick.AddListener(() => { if (game != null) KitchenAudioUi.Run(volPlus, "tablet.settings.volume-plus", () => game.SetMusicVolume(Mathf.Min(100, game.pref.musicVolume + 10))); });
+            if (vol100 != null) vol100.onClick.AddListener(() => { if (game != null) KitchenAudioUi.Run(vol100, "tablet.settings.volume100", () => game.SetMusicVolume(100)); });
 
             // 订货页：加减只动购物车；下单只走 TabletCart.TrySubmit → CommerceState。
             for (int i = 0; i < 7; i++)
             {
                 int index = i;
-                if (supplyMinus[i] != null) supplyMinus[i].onClick.AddListener(() => { if (game != null) game.cart.Remove((SupplySku)index); });
-                if (supplyPlus[i] != null) supplyPlus[i].onClick.AddListener(() => { if (game != null) game.cart.Add((SupplySku)index); });
+                if (supplyMinus[i] != null) supplyMinus[i].onClick.AddListener(() => { if (game != null) KitchenAudioUi.Run(supplyMinus[index], "tablet.supply.minus." + index, () => game.cart.Remove((SupplySku)index)); });
+                if (supplyPlus[i] != null) supplyPlus[i].onClick.AddListener(() => { if (game != null) KitchenAudioUi.Run(supplyPlus[index], "tablet.supply.plus." + index, () => game.cart.Add((SupplySku)index)); });
             }
-            if (supplySubmit != null) supplySubmit.onClick.AddListener(SubmitOrder);
+            if (supplySubmit != null) supplySubmit.onClick.AddListener(() => KitchenAudioUi.Run(supplySubmit, "tablet.supply.submit", SubmitOrder));
         }
 
         void SubmitOrder()

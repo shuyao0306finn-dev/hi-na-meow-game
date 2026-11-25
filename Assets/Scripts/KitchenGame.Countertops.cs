@@ -93,7 +93,7 @@ namespace MeowKitchen
             model.onFloor.Add(item);
             model.held = null;
             model.message = countertopAimed ? "已放到台面。" : "已放到地面。";
-            Sound(clickClip);
+            ObserveAudioNow();
         }
 
         bool PlacementOccupied(Bounds contact, Bounds body)

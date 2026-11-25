@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using MeowKitchen;
 using UnityEngine;
 using UnityEngine.Events;
 using UnityEngine.UI;
@@ -18,8 +19,8 @@ public sealed class StartMenuPage:MonoBehaviour {
  public int CompletedClicks {get;private set;}
  Vector3 openScale=Vector3.one,settingsScale=Vector3.one;
  void Awake(){openScale=openBusinessButton.transform.localScale;settingsScale=settingsButton.transform.localScale;openBusinessButton.onClick.AddListener(Open);settingsButton.onClick.AddListener(Settings);}
- void Open(){if(isActiveAndEnabled&&!IsAnimating)StartCoroutine(Pulse(openBusinessButton.transform,openScale,onOpenBusinessRequested));}
- void Settings(){if(isActiveAndEnabled&&!IsAnimating)StartCoroutine(Pulse(settingsButton.transform,settingsScale,onSettingsRequested));}
+ void Open(){if(isActiveAndEnabled&&!IsAnimating)KitchenAudioUi.Run(openBusinessButton,"start.open",()=>StartCoroutine(Pulse(openBusinessButton.transform,openScale,onOpenBusinessRequested)));}
+ void Settings(){if(isActiveAndEnabled&&!IsAnimating)KitchenAudioUi.Run(settingsButton,"start.settings",()=>StartCoroutine(Pulse(settingsButton.transform,settingsScale,onSettingsRequested)));}
  IEnumerator Pulse(Transform target,Vector3 start,UnityEvent callback){
   IsAnimating=true;LastPeak=1;EnableButtons(false);
   float t=0;while(t<growSeconds){t+=Time.unscaledDeltaTime;float k=Mathf.SmoothStep(0,1,Mathf.Clamp01(t/Mathf.Max(.001f,growSeconds)));target.localScale=start*Mathf.Lerp(1,clickScale,k);LastPeak=Mathf.Max(LastPeak,target.localScale.x/start.x);yield return null;}

@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Globalization;
+using MeowKitchen;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -67,7 +68,7 @@ namespace NiniUI.TabletDesktop
         void Request(Button button, TabletDesktopAction action)
         {
             if (!isActiveAndEnabled || Busy || !snapshot.canInteract || !button.interactable) return;
-            StartCoroutine(Press(button, action));
+            KitchenAudioUi.Run(button, "tablet.desktop." + (int)action, () => StartCoroutine(Press(button, action)));
         }
 
         IEnumerator Press(Button button, TabletDesktopAction action)

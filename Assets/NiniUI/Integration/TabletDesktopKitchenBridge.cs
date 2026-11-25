@@ -41,7 +41,7 @@ namespace NiniUI.Integration
         public void OpenFromPhone()
         {
             if (!CanUse()) return;
-            game.tablet.Toggle(); game.RefreshCursor(); Sync();
+            game.tablet.Toggle(); game.RefreshCursor(); Sync(); KitchenAudioUi.ObserveOpen();
         }
 
         bool CanUse() { return game && game.started && !game.menuOpen && !game.M3ModalOpen; }
