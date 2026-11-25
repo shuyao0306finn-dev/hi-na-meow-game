@@ -1,4 +1,5 @@
 using System;
+using MeowKitchen;
 using UnityEngine;
 using UnityEngine.UI;
 using UnityEngine.Events;
@@ -27,7 +28,7 @@ namespace NiniUI.CookingHud {
    balanceText.resizeTextForBestFit=true;balanceText.resizeTextMinSize=16;balanceText.resizeTextMaxSize=38;
    phoneButton.onClick.AddListener(()=>Request(phoneButton,onPhoneRequested));photoButton.onClick.AddListener(()=>Request(photoButton,onPhotoRequested));
   }
-  void Request(Button button,UnityEvent request){if(Busy||!button.interactable)return;StartCoroutine(Press(button));request.Invoke();}
+  void Request(Button button,UnityEvent request){if(Busy||!button.interactable)return;StartCoroutine(Press(button));request.Invoke();KitchenAudioUi.ObserveOpen();}
   // Request immediately: opening a modal must pause the model on the click,
   // rather than waiting for the decorative scale animation to finish.
   System.Collections.IEnumerator Press(Button b){Busy=true;var r=b.transform;float t=0;while(t<.24f){t+=Time.unscaledDeltaTime;r.localScale=Vector3.one*(1+.06f*Mathf.Sin(Mathf.Clamp01(t/.24f)*Mathf.PI));yield return null;}r.localScale=Vector3.one;Busy=false;}

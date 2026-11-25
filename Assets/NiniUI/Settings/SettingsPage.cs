@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using MeowKitchen;
 using UnityEngine;
 using UnityEngine.Events;
 using UnityEngine.UI;
@@ -31,10 +32,10 @@ namespace NiniUI.Settings
 
         void Awake()
         {
-            lightsButton.onClick.AddListener(() => { if (!Busy && snapshot != null) onLightsRequested.Invoke(!snapshot.lightsOn); });
-            soundButton.onClick.AddListener(() => { if (!Busy && snapshot != null) onSoundRequested.Invoke(!snapshot.soundOn); });
-            defaultsButton.onClick.AddListener(() => { if (!Busy) { defaultsMotion.Highlight(); onDefaultsRequested.Invoke(); } });
-            backButton.onClick.AddListener(() => { if (!Busy) StartCoroutine(Back()); });
+            lightsButton.onClick.AddListener(() => { if (!Busy && snapshot != null) KitchenAudioUi.Run(lightsButton, "settings.lights", () => onLightsRequested.Invoke(!snapshot.lightsOn)); });
+            soundButton.onClick.AddListener(() => { if (!Busy && snapshot != null) KitchenAudioUi.Run(soundButton, "settings.music", () => onSoundRequested.Invoke(!snapshot.soundOn)); });
+            defaultsButton.onClick.AddListener(() => { if (!Busy) KitchenAudioUi.Run(defaultsButton, "settings.defaults", () => { defaultsMotion.Highlight(); onDefaultsRequested.Invoke(); }); });
+            backButton.onClick.AddListener(() => { if (!Busy) KitchenAudioUi.Run(backButton, "settings.back", () => StartCoroutine(Back())); });
             volumeSlider.onValueChanged.AddListener(v => { if(volumeFill)volumeFill.fillAmount=v/100f;if (!Busy) onVolumeRequested.Invoke(Mathf.RoundToInt(v)); });
         }
         IEnumerator Back()

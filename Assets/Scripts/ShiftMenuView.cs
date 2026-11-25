@@ -45,8 +45,10 @@ namespace MeowKitchen
             else if(open)
             {
                 foreach(var text in GetComponentsInChildren<Text>(true))text.font=game.world.chineseFont;
-                open.Find(ShiftMenuLayout.IntroStartButton).GetComponent<Button>().onClick.AddListener(()=>game.DispatchUiCommand(M3UiCommand.StartShift));
-                open.Find(ShiftMenuLayout.IntroQuitButton).GetComponent<Button>().onClick.AddListener(()=>game.DispatchUiCommand(M3UiCommand.Quit));
+                var start=open.Find(ShiftMenuLayout.IntroStartButton).GetComponent<Button>();
+                var quit=open.Find(ShiftMenuLayout.IntroQuitButton).GetComponent<Button>();
+                start.onClick.AddListener(()=>KitchenAudioUi.Run(start,"menu.start",()=>game.DispatchUiCommand(M3UiCommand.StartShift)));
+                quit.onClick.AddListener(()=>KitchenAudioUi.Run(quit,"menu.quit",()=>game.DispatchUiCommand(M3UiCommand.Quit)));
             }
             Refresh();
         }
@@ -71,16 +73,18 @@ namespace MeowKitchen
         }
         void Resume()
         {
+            KitchenAudioUi.Play("menu.resume");
             bool accepted=game.confirmRestart?game.CancelRestartConfirmation():game.DispatchUiCommand(M3UiCommand.ResumeShift);
             if(!accepted)page.ReleaseRequest();game.RefreshCursor();Refresh();
         }
         void Restart()
         {
+            KitchenAudioUi.Play("menu.restart");
             bool accepted=game.confirmRestart?game.DispatchUiCommand(M3UiCommand.ConfirmRestart):game.RequestRestartConfirmation();
             if(!accepted){page.ReleaseRequest();description.text="暂时不能重新体验，请先处理当前提示喵。";return;}
             game.RefreshCursor();Refresh();
         }
-        void Exit(){if(!game.DispatchUiCommand(M3UiCommand.Quit))page.ReleaseRequest();}
+        void Exit(){KitchenAudioUi.Play("menu.exit");if(!game.DispatchUiCommand(M3UiCommand.Quit))page.ReleaseRequest();}
         void RefreshIntro()
         {
             bool visible=!game.started&&!game.formalWorld;

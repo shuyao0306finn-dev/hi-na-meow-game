@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Globalization;
+using MeowKitchen;
 using UnityEngine;
 using UnityEngine.UI;
 using NiniUI.BasicMotion;
@@ -28,7 +29,7 @@ namespace NiniUI.TabletDesktop
             {
                 var action = (TabletDesktopAction)i;
                 var button = actionButtons[i];
-                Effects[i]=PageButtonMotion.Bind(button,()=>{if(snapshot.canInteract)onActionRequested.Invoke(action);});
+                Effects[i]=PageButtonMotion.Bind(button,()=>{if(snapshot.canInteract)KitchenAudioUi.Run(button,"tablet.desktop."+(int)action,()=>onActionRequested.Invoke(action));});
                 button.onClick.AddListener(SetInteraction);
             }
             PageButtonMotion.Display((RectTransform)dayText.transform);

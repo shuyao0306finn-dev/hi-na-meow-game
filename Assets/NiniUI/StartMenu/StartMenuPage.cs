@@ -1,5 +1,6 @@
 using System.Linq;
 using NiniUI.BasicMotion;
+using MeowKitchen;
 using UnityEngine;
 using UnityEngine.Events;
 using UnityEngine.UI;
@@ -65,7 +66,7 @@ namespace NiniUI.StartMenu
         }
         BasicButtonInteraction Bind(Button button,UnityEvent command)
         {
-            var effect=PageButtonMotion.Bind(button,()=>{CompletedClicks++;command.Invoke();});
+            var effect=PageButtonMotion.Bind(button,()=>KitchenAudioUi.Run(button,"start."+button.name,()=>{CompletedClicks++;command.Invoke();}));
             button.onClick.AddListener(()=>{foreach(var other in Effects)if(other!=effect)other.Button.interactable=!IsAnimating;});
             return effect;
         }

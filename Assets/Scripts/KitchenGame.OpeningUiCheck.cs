@@ -336,6 +336,13 @@ namespace MeowKitchen
         IEnumerator CaptureOpening(string file)
         {
             if (SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Null) yield break;
+            if (Application.isBatchMode)
+            {
+                yield return null;
+                try { CaptureOpeningOffscreen(Path.Combine(EvidenceDirectory, file)); }
+                catch (Exception error) { FinishSmoke(false, "Opening capture failed: " + error); }
+                yield break;
+            }
             yield return new WaitForEndOfFrame();
             ScreenCapture.CaptureScreenshot(Path.Combine(EvidenceDirectory, file));
             yield return new WaitForSecondsRealtime(.18f);

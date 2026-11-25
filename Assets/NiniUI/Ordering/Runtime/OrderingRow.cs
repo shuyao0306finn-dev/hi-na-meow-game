@@ -41,4 +41,3 @@ namespace NiniUI.Ordering
         public void CancelMotion(){minus.CancelPending();plus.CancelPending();iconHover.ResetVisual();}
     }
 }
-

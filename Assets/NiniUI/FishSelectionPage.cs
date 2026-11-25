@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.IO;
+using MeowKitchen;
 using UnityEngine;
 using UnityEngine.UI;
 using UnityEngine.EventSystems;
@@ -67,7 +68,7 @@ public class FishSelectionPage : MonoBehaviour {
    }
    var mark=Node("Selected",effects[i].transform,new Vector2(156,130),new Vector2(46,46));mark.gameObject.AddComponent<CanvasRenderer>();mark.gameObject.AddComponent<FishSelectionMark>().raycastTarget=false;effects[i].selectionMark=mark.gameObject;CardButtons[i]=effects[i].GetComponent<Button>();
    effects[i].pointerFeedback=false;
-   CardEffects[i]=PageButtonMotion.Bind(CardButtons[i],()=>Select(index));
+   CardEffects[i]=PageButtonMotion.Bind(CardButtons[i],()=>KitchenAudioUi.Run(CardButtons[index],"fish.card."+index,()=>Select(index)));
    CardButtons[i].onClick.AddListener(Refresh);
   }
   Picture("Tip",tip,transform,new Vector2(-407.5f,373),new Vector2(703,44));
@@ -78,7 +79,7 @@ public class FishSelectionPage : MonoBehaviour {
   ((RectTransform)ShopName.transform).sizeDelta=new Vector2(380,66);((RectTransform)ShopName.textComponent.transform).sizeDelta=new Vector2(360,60);
   Label("PlayerSuffix","老板",transform,new Vector2(650,222),new Vector2(100,50),28);
   Label("ShopSuffix","的蛋烘糕店",transform,new Vector2(620,85),new Vector2(180,50),28);
-  var start=SpineButton("ConfirmButton",startButton,new Vector2(519,-292),new Vector2(461,142));Confirm=start.GetComponent<Button>();Confirm.onClick.AddListener(()=>{if(!Busy&&Confirm.interactable)StartCoroutine(Submit(start));});
+  var start=SpineButton("ConfirmButton",startButton,new Vector2(519,-292),new Vector2(461,142));Confirm=start.GetComponent<Button>();Confirm.onClick.AddListener(()=>{if(Busy)return;KitchenAudioUi.Run(Confirm,"fish.confirm",()=>StartCoroutine(Submit(start)));});
   status=Label("PreviewStatus","",transform,new Vector2(0,-508),new Vector2(1600,30),16);
   status.gameObject.SetActive(false);
   Select(0);Refresh();

@@ -30,7 +30,8 @@ namespace MeowKitchen {
 
   void InitializeBusinessPersistence(){
    if(model.Business==null)return;
-   string root=tutorialIntegrationCheck?EvidenceDirectory:Application.persistentDataPath;
+   bool audioVerification=Array.IndexOf(Environment.GetCommandLineArgs(),"-audio-smoke")>=0;
+   string root=tutorialIntegrationCheck||audioVerification?EvidenceDirectory:Application.persistentDataPath;
    businessSaves=new BusinessSaveStore(root);BindBusinessSignals();
    RoundResetCompleted+=_=>{businessSummaryDismissed=false;businessPresentationCleared=false;businessSavePending=false;pendingBusinessRestart=null;BindBusinessSignals();};
   }
@@ -122,7 +123,7 @@ namespace MeowKitchen {
    explorationElapsed=checkpoint.explorationElapsed;artistTutorial?.RestoreBusinessTutorial(checkpoint);
    if(world.door)world.door.SetOpened(checkpoint.phase=="Opening");
    if(checkpoint.phase=="Opening")BeginCustomerArrival();
-   RefreshVisuals(true);RefreshCursor();BusinessStateChanged?.Invoke();
+   ResetAudioScene("business-restore");RefreshVisuals(true);RefreshCursor();BusinessStateChanged?.Invoke();
   }
   public bool RestartAfterBankruptcy(){
    if(!IsBankrupt||model.Business.SaveBlocked)return false;

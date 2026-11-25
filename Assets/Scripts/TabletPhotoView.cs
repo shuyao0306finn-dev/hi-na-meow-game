@@ -240,12 +240,18 @@ namespace MeowKitchen
             return label;
         }
 
-        Button Button(string name, string text, Vector2 min, Vector2 max, UnityEngine.Events.UnityAction action)
+        Button Button(string name, string text, Vector2 min, Vector2 max, UnityEngine.Events.UnityAction action, bool genericClick = true)
         {
             var rect = Panel(name, root, min, max);
             rect.gameObject.AddComponent<Image>().color = new Color(.37f, .28f, .19f, .96f);
             var button = rect.gameObject.AddComponent<Button>();
-            button.onClick.AddListener(action);
+            button.onClick.AddListener(() =>
+            {
+                if (!KitchenAudioUi.CanAccept(button)) return;
+                action();
+                // No dedicated shutter clip is bound yet; accepted controls share one click.
+                if (genericClick) KitchenAudioUi.PlayAccepted(button, "photo." + name);
+            });
             Label("Label", rect, text, 25, Vector2.zero, Vector2.one);
             return button;
         }

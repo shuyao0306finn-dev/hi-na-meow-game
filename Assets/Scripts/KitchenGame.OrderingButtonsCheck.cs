@@ -12,6 +12,13 @@ namespace MeowKitchen
     public partial class KitchenGame
     {
         int orderMotionChecks;
+        bool MergeAudioCheck=>Array.IndexOf(Environment.GetCommandLineArgs(),"-merge-ui-audio-only")>=0;
+        void PrepareButtonAudioCheck()
+        {
+            var fixture=ScriptableObject.CreateInstance<KitchenAudioConfig>();
+            fixture.sfx=new[]{new KitchenSfxDefinition{id=KitchenSfxIds.UiClick,clip=AudioClip.Create("UI merge event fixture",4410,1,44100,false),volume=.01f}};
+            AudioManager.Initialize(fixture);
+        }
         IEnumerator CheckRecipeCatMotion()
         {
             Screen.SetResolution(1440,900,false);yield return new WaitForSecondsRealtime(.6f);
@@ -61,6 +68,7 @@ namespace MeowKitchen
         void ORequire(bool value,string detail){KitchenChecks.Require(value,detail);orderMotionChecks++;Debug.Log("ORDER_BUTTON_CHECK "+detail);}
         IEnumerator MotionCheck(BasicButtonInteraction effect,Action click,int expected,Func<int> count)
         {
+            int soundBefore=MergeAudioCheck?AudioManager.PlayedOneShotCount:0;
             var root=(RectTransform)effect.transform;var size=root.rect.size;var scale=root.localScale;
             effect.OnPointerEnter(new PointerEventData(EventSystem.current));yield return new WaitForSecondsRealtime(.25f);
             ORequire(effect.visualTarget.localScale.x>effect.OriginalScale.x*1.05f&&root.rect.size==size&&root.localScale==scale,"hover scales artwork while fixed hit area and layout stay unchanged "+effect.name);
@@ -68,6 +76,7 @@ namespace MeowKitchen
             ORequire(effect.Busy&&count()==expected-1,"click bounce delays existing callback and ignores repeated clicks "+effect.name);
             yield return new WaitForSecondsRealtime(.22f);
             ORequire(!effect.Busy&&count()==expected,"one existing callback after animation "+effect.name);
+            if(MergeAudioCheck)ORequire(AudioManager.PlayedOneShotCount==soundBefore+1,"merged animated button emits exactly one accepted click event "+effect.name);
             effect.OnPointerExit(null);yield return new WaitForSecondsRealtime(.25f);
             ORequire(Vector3.Distance(effect.visualTarget.localScale,effect.OriginalScale)<.001f,"pointer exit restores original visual size "+effect.name);
         }
@@ -84,6 +93,7 @@ namespace MeowKitchen
         }
         IEnumerator CheckOrderingButtons()
         {
+            if(MergeAudioCheck)PrepareButtonAudioCheck();
             Screen.SetResolution(1440,900,false);yield return new WaitForSecondsRealtime(.6f);
             for(int i=0;i<80&&openingMenu.BackgroundVideo&&!openingMenu.BackgroundVideo.Image.enabled;i++)yield return new WaitForSecondsRealtime(.1f);
             Debug.Log("TITLE_CURRENT_VIDEO "+(openingMenu.BackgroundVideo?("enabled="+openingMenu.BackgroundVideo.Image.enabled+" playing="+openingMenu.BackgroundVideo.Player.isPlaying+" error="+openingMenu.BackgroundVideo.LastError):"none"));
@@ -111,11 +121,27 @@ namespace MeowKitchen
             {
                 tablet.Open();tabletDesktop.Sync();yield return null;int called=0;NiniUI.TabletDesktop.TabletDesktopAction received=0;
                 UnityEngine.Events.UnityAction<NiniUI.TabletDesktop.TabletDesktopAction> listener=a=>{called++;received=a;};desktop.onActionRequested.AddListener(listener);
+                int soundBefore=MergeAudioCheck?AudioManager.PlayedOneShotCount:0;
                 ClickTabletControl(i);ClickTabletControl(i);yield return new WaitForSecondsRealtime(.32f);
                 ORequire(called==1&&(int)received==i,"tablet animation routes exactly one existing action "+i);
+                if(MergeAudioCheck)ORequire(AudioManager.PlayedOneShotCount==soundBefore+1,"merged tablet button emits exactly one click sound "+i);
                 desktop.onActionRequested.RemoveListener(listener);
                 if(tabletPhotos.IsOpen)tabletPhotos.Close();if(settingsUi&&settingsUi.page.gameObject.activeSelf)settingsUi.page.gameObject.SetActive(false);
                 tablet.Close();tabletDesktop.Sync();
+            }
+            if(MergeAudioCheck)
+            {
+                yield return OpenOrderingCheck();
+                int soundBefore=AudioManager.PlayedOneShotCount;
+                yield return OrderRowClick("FLOUR");
+                ORequire(orderingUi.Page.Cart.Quantity("FLOUR")==1&&AudioManager.PlayedOneShotCount==soundBefore+1,"replacement ordering plus retains exactly one quantity change and audio event");
+                soundBefore=AudioManager.PlayedOneShotCount;yield return OrderRowClick("FLOUR",false);
+                ORequire(orderingUi.Page.Cart.Quantity("FLOUR")==0&&AudioManager.PlayedOneShotCount==soundBefore+1,"replacement ordering minus retains exactly one quantity change and audio event");
+                yield return OrderRowClick("FLOUR");soundBefore=AudioManager.PlayedOneShotCount;int cashBefore=model.balance;
+                ClickCookingHud(orderingUi.Page.confirm.Button);yield return new WaitForSecondsRealtime(.35f);
+                ORequire(model.balance==cashBefore-5&&model.commerce.BoxWaiting&&AudioManager.PlayedOneShotCount==soundBefore+1,"replacement ordering submit pays once and retains one accepted click sound");
+                File.WriteAllText(Path.Combine(EvidenceDirectory,"合并按钮与音效检查.txt"),"PASS "+orderMotionChecks+" checks of conflicting start/tablet callbacks, cancellation and exactly-once audio only. Fixture verifies event routing, not formal sound quality.");
+                yield break;
             }
             foreach(var sku in Enum.GetValues(typeof(SupplySku)).Cast<SupplySku>())ORequire(CommerceState.UnitsPerPack(sku)==1&&CommerceState.PackPriceOf(sku)==(sku==SupplySku.Flour?5:10),"single-portion price and arrival quantity "+sku);
             yield return OpenOrderingCheck();

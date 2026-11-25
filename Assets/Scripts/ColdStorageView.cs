@@ -35,7 +35,7 @@ namespace MeowKitchen
             var gradient=background.GetComponent<Image>();gradient.preserveAspect=false;gradient.color=Color.white;
             rect=(RectTransform)Page.transform;rect.anchorMin=rect.anchorMax=rect.pivot=Vector2.one*.5f;rect.anchoredPosition=Vector2.zero;rect.sizeDelta=new Vector2(1920,1080);
             Page.onRequest.AddListener(Transact);
-            Page.onOpenChanged.AddListener(open=>{if(open)game.NotifyColdStorageOpened();else game.NotifyColdStorageClosed();});
+            Page.onOpenChanged.AddListener(open=>{if(open)game.NotifyColdStorageOpened();else game.NotifyColdStorageClosed();KitchenAudioUi.ObserveOpen();});
             Page.gameObject.SetActive(false);
         }
         public void Open(){gameObject.SetActive(true);Fit();Page.Open(Snapshot());}
@@ -76,7 +76,8 @@ namespace MeowKitchen
                 else if(snapshot.hand.itemId==request.ItemId)success=game.model.commerce.TryPutBackCold(game.model.held,out error);
             }
             var actual=Snapshot();Page.Resolve(request.RequestId,success,actual,error);
-            if(success)game.RefreshVisuals(true);
+            if(success){game.ObserveAudioNow();game.RefreshVisuals(true);}
+            else KitchenAudioUi.Play("cold.transaction.failure");
         }
     }
 }

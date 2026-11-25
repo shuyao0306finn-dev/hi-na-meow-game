@@ -38,13 +38,15 @@ namespace MeowKitchen
             label=action.GetComponentInChildren<Text>(true);
             ledger=Instantiate(action,transform,false);ledger.name="今日账本 · 王大锤原生素材";
             ledger.GetComponentInChildren<Text>(true).text="今日账本";
-            ledger.onClick=new Button.ButtonClickedEvent();ledger.onClick.AddListener(()=>{Owner.ReopenDayLedger();Owner.artistTutorial.Sync();Refresh();});
+            ledger.onClick=new Button.ButtonClickedEvent();ledger.onClick.AddListener(()=>KitchenAudioUi.Run(ledger,"end.ledger",()=>{Owner.ReopenDayLedger();Owner.artistTutorial.Sync();Refresh();}));
             Refresh();
         }
         void Act()
         {
+            if(!KitchenAudioUi.CanAccept(action))return;
             if(Owner.CurrentDayPhase==DayPhase.EndOptions)Owner.CloseDayLedger();
             else if(Owner.CurrentDayPhase==DayPhase.Closing)Owner.TryStartNextDay();
+            KitchenAudioUi.PlayAccepted(action,"end.action");
             Owner.artistTutorial.Sync();Refresh();
         }
         void LateUpdate()=>Refresh();

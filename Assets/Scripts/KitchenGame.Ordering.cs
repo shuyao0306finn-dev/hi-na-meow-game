@@ -51,6 +51,7 @@ namespace MeowKitchen
     [DefaultExecutionOrder(2150)] internal sealed class OrderingKitchenBridge:MonoBehaviour
     {
         KitchenGame game;TabletView programs;Canvas canvas;RectTransform screen;string signature;long revision;
+        readonly System.Collections.Generic.HashSet<NiniUI.BasicMotion.BasicButtonInteraction> audioBound=new System.Collections.Generic.HashSet<NiniUI.BasicMotion.BasicButtonInteraction>();
         internal OrderingPage Page {get;private set;}
         internal bool IsVisible=>Page&&Page.gameObject.activeInHierarchy&&screen.gameObject.activeInHierarchy;
         internal void Bind(KitchenGame owner,TabletView existing,Canvas host,RectTransform full,OrderingPage page)
@@ -58,6 +59,19 @@ namespace MeowKitchen
             game=owner;programs=existing;canvas=host;screen=full;Page=page;
             Page.onBackRequested.AddListener(()=>{game.tablet.Back();game.RefreshCursor();programs.Refresh(true);game.tabletDesktop?.Sync();Sync();});
             Page.PurchaseRequested+=Purchase;
+            BindAudio();
+        }
+        void BindAudio()
+        {
+            audioBound.RemoveWhere(effect=>!effect);
+            BindClick(Page.back,"back");BindClick(Page.confirm,"submit");BindClick(Page.wallet,"wallet");
+            foreach(var row in Page.Rows){BindClick(row.minus,"minus."+row.IngredientId);BindClick(row.plus,"plus."+row.IngredientId);}
+        }
+        void BindClick(NiniUI.BasicMotion.BasicButtonInteraction effect,string source)
+        {
+            if(!effect||!audioBound.Add(effect))return;
+            var button=effect.GetComponent<UnityEngine.UI.Button>();
+            effect.onActivated.AddListener(()=>KitchenAudioUi.PlayAccepted(button,"tablet.supply."+source));
         }
         internal OrderingSnapshot Snapshot()
         {
@@ -85,6 +99,7 @@ namespace MeowKitchen
             bool show=game.started&&game.model.Business!=null&&!game.IsBankrupt&&!game.BusinessSaveBlocked&&!game.menuOpen&&game.tablet.IsOpen&&game.tablet.Current==TabletApp.Supply;
             if(!show){if(Page.gameObject.activeSelf)Page.Close();screen.gameObject.SetActive(false);return;}
             var data=Snapshot();if(!screen.gameObject.activeSelf){screen.gameObject.SetActive(true);Page.Open(data);}else if(Page.Data==null||Page.Data.revision!=data.revision)Page.ApplySnapshot(data);
+            BindAudio();
             var size=((RectTransform)canvas.transform).rect.size;Page.transform.localScale=Vector3.one*Mathf.Min(size.x/1920f,size.y/1080f);
             screen.SetAsLastSibling();programs.Frame.gameObject.SetActive(false);var scrim=programs.transform.Find(TabletLayout.TabletUi.Scrim);if(scrim)scrim.gameObject.SetActive(false);
         }
