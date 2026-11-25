@@ -10,6 +10,14 @@ namespace MeowKitchen {
  Directory.CreateDirectory(EvidenceDirectory);
  var stack=new System.Collections.Generic.Stack<IEnumerator>();stack.Push(CheckTutorialIntegration());
  while(stack.Count>0){var check=stack.Peek();bool more;try{more=check.MoveNext();}catch(Exception e){Debug.LogException(e);FinishSmoke(false,e.ToString());yield break;}if(!more){stack.Pop();continue;}if(check.Current is IEnumerator nested){stack.Push(nested);continue;}yield return check.Current;}
+ if(Array.IndexOf(Environment.GetCommandLineArgs(),"-playtest-feedback-only")>=0){FinishSmoke(true,"Focused reported feedback: appliance body hit/reach, scene-backed pages, arrival-triggered magic fridge and Wang closing flow.");yield break;}
+ if(Array.IndexOf(Environment.GetCommandLineArgs(),"-processing-ui-only")>=0){FinishSmoke(true,"Delivered processing UI reads real two-second operations, both stoves, both extinguishers, portable mixing, wash and pause/completion; processing-only checks.");yield break;}
+ if(Array.IndexOf(Environment.GetCommandLineArgs(),"-new-items-ui-only")>=0||Array.IndexOf(Environment.GetCommandLineArgs(),"-fridge-guidance-fix-only")>=0){FinishSmoke(true,"Focused current changes: free card learning and/or restored safety/payment guidance with real fridge/freezer interaction bindings.");yield break;}
+ if(Array.IndexOf(Environment.GetCommandLineArgs(),"-baking-timer-size-only")>=0){FinishSmoke(true,"Baking timer size only: both cards reduced twenty percent, aligned to real pans with no overlap or cropped edges.");yield break;}
+ if(Array.IndexOf(Environment.GetCommandLineArgs(),"-baking-timer-ui-only")>=0){FinishSmoke(true,"Delivered baking timer follows two real pans independently, five-second stages, pause gate, pickup, extinction and recovery; timer-only checks.");yield break;}
+ if(Array.IndexOf(Environment.GetCommandLineArgs(),"-pause-ui-only")>=0){FinishSmoke(true,"Delivered pause menu, command routing, real paused clocks, restart confirmation and cancelled click feedback; focused pause checks only.");yield break;}
+ if(Array.IndexOf(Environment.GetCommandLineArgs(),"-reviews-ui-only")>=0){FinishSmoke(true,"Mailbox page, durable replies, latest-twenty shop score, camera photo ownership and recovery; focused mailbox checks only.");yield break;}
+ if(Array.IndexOf(Environment.GetCommandLineArgs(),"-rankings-ui-only")>=0){FinishSmoke(true,"Artist ranking page integrated with authoritative business values, independent display memories and existing save checkpoints; focused ranking checks only.");yield break;}
  FinishSmoke(true,Array.IndexOf(Environment.GetCommandLineArgs(),"-character-preview-only")>=0 ? "Character appearance previews only; gameplay assertions are in the separate characters-only run." : Array.IndexOf(Environment.GetCommandLineArgs(),"-characters-only")>=0 ? "Four card identities and delivered player models, shared Biscuit actions and bowl anchor, three actual customer models and arrival-gated orders." : Array.IndexOf(Environment.GetCommandLineArgs(),"-paw-cursor-only")>=0 ? "Paw cursor texture, hotspot, menu visibility, lock/release and pointer click." : Array.IndexOf(Environment.GetCommandLineArgs(),"-sink-water-only")>=0 ? "Sink basin and draining board interaction, larger water smoke and temporary held-bowl hiding." : Array.IndexOf(Environment.GetCommandLineArgs(),"-carton-guidance-only")>=0 ? "Detailed supply box and pre-open-only tutorial with strawberry magical fridge exception." : Array.IndexOf(Environment.GetCommandLineArgs(),"-freezer-collision-only")>=0 ? "Customer/player collision, delivered freezer UI transactions, raw chocolate model and chopping workflow." : Array.IndexOf(Environment.GetCommandLineArgs(),"-kitchen-feedback2-only")>=0 ? "Kitchen feedback: bowl/whisk positions, real one-time burnt/fire guidance, segmented pot clock, mixing/water effects, stock visibility and freezer routing." : Array.IndexOf(Environment.GetCommandLineArgs(),"-tutorial-feedback-only")>=0 ? "Feedback only: ten-second exploration, interactive pages hide tutorial, first-order cooking has no repeated guidance, payment reminder retained." : "Tutorial UI: intro/name/move/practice/skip; pre-open order gate; same bowl jam and filling; 10/15/20 baking boundaries.");
  }
  IEnumerator CheckTutorialFeedback(){
@@ -82,6 +90,17 @@ namespace MeowKitchen {
  artistTutorial.Adapter.page.Advance();yield return null;}
  }
  IEnumerator CheckTutorialIntegration(){
+ if(Array.IndexOf(Environment.GetCommandLineArgs(),"-playtest-feedback-only")>=0){yield return CheckPlaytestFeedback();yield break;}
+ if(Array.IndexOf(Environment.GetCommandLineArgs(),"-processing-ui-only")>=0){yield return CheckProcessingUi();yield break;}
+ if(Array.IndexOf(Environment.GetCommandLineArgs(),"-new-items-ui-only")>=0){yield return CheckNewItemsIntegration();yield break;}
+ if(Array.IndexOf(Environment.GetCommandLineArgs(),"-fridge-guidance-fix-only")>=0){yield return CheckFridgeGuidanceFix();yield break;}
+ if(Array.IndexOf(Environment.GetCommandLineArgs(),"-baking-timer-size-only")>=0){yield return CheckBakingTimerSize();yield break;}
+ if(Array.IndexOf(Environment.GetCommandLineArgs(),"-baking-timer-ui-only")>=0){yield return CheckBakingTimerUi();yield break;}
+ if(Array.IndexOf(Environment.GetCommandLineArgs(),"-pause-ui-only")>=0){yield return CheckPauseUi();yield break;}
+ if(Array.IndexOf(Environment.GetCommandLineArgs(),"-reviews-ui-only")>=0){yield return CheckReviewsUi();yield break;}
+ if(Array.IndexOf(Environment.GetCommandLineArgs(),"-rankings-visual-only")>=0){yield return CheckRankingsVisuals();yield break;}
+ if(Array.IndexOf(Environment.GetCommandLineArgs(),"-rankings-ui-only")>=0){yield return CheckRankingsUi();yield break;}
+ if(Array.IndexOf(Environment.GetCommandLineArgs(),"-business-rules-only")>=0){yield return CheckBusinessRuntime();yield break;}
  if(Array.IndexOf(Environment.GetCommandLineArgs(),"-characters-only")>=0){yield return CheckCharacterIntegration();yield break;}
  if(Array.IndexOf(Environment.GetCommandLineArgs(),"-paw-cursor-only")>=0){yield return CheckPawCursor();yield break;}
  if(Array.IndexOf(Environment.GetCommandLineArgs(),"-sink-water-only")>=0){yield return CheckSinkWaterFeedback();yield break;}

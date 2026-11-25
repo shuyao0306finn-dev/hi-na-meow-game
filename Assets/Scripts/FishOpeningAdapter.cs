@@ -77,7 +77,7 @@ namespace MeowKitchen
             ConfirmedFishCat = SelectedFishCat;
             namedPlayer = playerName;
             model.shop.ownerName = playerName;
-            model.shop.shopName = shopName.EndsWith("的蛋烘糕店") ? shopName : shopName + "的蛋烘糕店";
+            model.shop.shopName = shopName;
             ConfirmedPlayerId = player;
             started = true;
             PlayerStartsAccepted++;

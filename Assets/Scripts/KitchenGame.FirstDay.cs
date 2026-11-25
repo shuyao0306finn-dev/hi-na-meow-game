@@ -23,7 +23,7 @@ namespace MeowKitchen
         public BusinessTutorialState BusinessTutorial { get { return businessTutorial; } }
         public bool FirstDayActive { get { return TutorialRuntimeEnabled && started && firstDay.Active; } }
         public bool FirstDayModalOpen { get { return TutorialRuntimeEnabled && (artistTutorial ? artistTutorial.ModalOpen : firstDay.ModalOpen); } }
-        public bool FirstDayCanOpenDoor { get { return !TutorialRuntimeEnabled || !firstDay.Active || firstDay.CanOpenDoor; } }
+        public bool FirstDayCanOpenDoor { get { return model.BusinessDay>1 || model.Business!=null&&model.Business.data.allTeachingSkipped || !TutorialRuntimeEnabled || !firstDay.Active || firstDay.CanOpenDoor; } }
 
         void InitializeFirstDay()
         {

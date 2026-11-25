@@ -395,7 +395,6 @@ MonoBehaviour:
     settings: {fileID: 8221500425685074551, guid: 1b552d2f8dc57464c81e0149ff1e9aa9, type: 3}
     catSelection: {fileID: 1697478132316360344, guid: c583d61ea2066c1499e0741b4a7dad9f, type: 3}
     tablet: {fileID: 1895978995266204500, guid: 351ebdd42d706d53c81fa5d66208069d, type: 3}
-    endShift: {fileID: 2978476137483905560, guid: 15e304959e699344c9a5b2f98ad759c9, type: 3}
     tabletDesktop: {fileID: 3191504263510339704, guid: cd63e453c0220bf419a0bceb3df22b6a, type: 3}
     cookingHud: {fileID: 6529711162569623826, guid: c6032e0e1516acd4081e891d3b8d3394, type: 3}
     tutorial: {fileID: 383959702282942539, guid: f7e2edb994d12e842b8589dac9911ac7, type: 3}

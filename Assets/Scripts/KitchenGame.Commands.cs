@@ -67,6 +67,14 @@ namespace MeowKitchen
             return true;
         }
 
+        internal void HandlePauseEscape()
+        {
+            if(confirmRestart)CancelRestartConfirmation();
+            else if(started)menuOpen=!menuOpen;
+            playerStartInputGate=blockHeldKey=true;
+            RefreshCursor();pauseView?.Refresh();
+        }
+
         /// <summary>
         /// 唯一的界面命令入口。返回 false 表示这条命令在当前状态下不适用，
         /// 此时**没有任何副作用**（不改状态、不动光标、不重画）。
@@ -90,6 +98,7 @@ namespace MeowKitchen
                     break;
                 case M3UiCommand.ResumeShift:
                     menuOpen = false;
+                    playerStartInputGate=blockHeldKey=true;
                     break;
                 case M3UiCommand.CloseTablet:
                     tablet.Close();

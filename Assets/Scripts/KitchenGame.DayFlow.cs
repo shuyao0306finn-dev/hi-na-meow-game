@@ -25,7 +25,8 @@ namespace MeowKitchen
         {
             get
             {
-                return DayFlowState.EvaluatePhase(model, started, model != null && model.DayOpen);
+                var phase=DayFlowState.EvaluatePhase(model, started, model != null && model.DayOpen);
+                return phase==DayPhase.EndOptions&&businessSummaryDismissed?DayPhase.Closing:phase;
             }
         }
 
@@ -41,17 +42,16 @@ namespace MeowKitchen
             if (model == null || !model.EconomyEnabled || !started) return false;
             if (CurrentDayPhase != DayPhase.PreOpen) return false;
             if (M3ModalOpen || menuOpen || tablet.IsOpen || ColdStorageOpen) return false;
-            if (model.dayRuntime.nextDayApplied && model.dayRuntime.dayIndex > 1)
-            {
-                model.message = "次日营业内容尚未接入；店门保持关闭。";
-                return false;
-            }
             if (!FirstDayCanOpenDoor)
             {
                 model.message = firstDay.Stage == PreOpenStage.Practice || firstDay.Stage == PreOpenStage.Move
                     ? "先把开门前练习做完，或点「跳过教学」；完成/跳过后才能开门。"
                     : "先把王大锤的开场和命名走完。";
                 return false;
+            }
+            if(model.Business!=null&&model.Business.data.completedDay==0&&savedBusinessRun!=model.Business.data.runId){
+                if(businessSaves.TryRead(out var previous,out _)&&previous.rules.runId!=model.Business.data.runId)supersededBusinessRun=previous.rules.runId;
+                if(!SaveBusinessCheckpoint("Opening"))return false;
             }
             if (!model.TryOpenDay()) return false;
 
@@ -70,8 +70,8 @@ namespace MeowKitchen
         /// </summary>
         public bool TryStartNextDay()
         {
-            if (!formalWorld || model == null || model.dayRuntime.nextDayApplied) return false;
-            if (CurrentDayPhase != DayPhase.EndOptions) return false;
+            if (model == null || model.dayRuntime.nextDayApplied || !CanStartNextBusinessDay) return false;
+            if (CurrentDayPhase != DayPhase.EndOptions && CurrentDayPhase != DayPhase.Closing) return false;
 
             model.dayRuntime.nextDayApplied = true;
             if (!model.BeginNextDay())
@@ -81,6 +81,9 @@ namespace MeowKitchen
             }
 
             firstDay.Reset();
+            customerArrival?.Reset();
+            businessSummaryDismissed=businessPresentationCleared=false;
+            model.dayRuntime.nextDayApplied=false;
             businessTutorial.Reset();
             tutorial.Reset(CurrentTutorialRoundId());
             tablet.Close();
@@ -108,7 +111,7 @@ namespace MeowKitchen
             {
                 if (!formalWorld && !OpeningUiEnabled) return false;
                 DayPhase phase = CurrentDayPhase;
-                return phase == DayPhase.SelectCat || phase == DayPhase.EndOptions || confirmRestart;
+                return phase == DayPhase.SelectCat || phase == DayPhase.EndOptions || phase==DayPhase.Bankrupt || BusinessSaveBlocked || confirmRestart;
             }
         }
 
@@ -165,6 +168,7 @@ namespace MeowKitchen
         /// </summary>
         public bool Replay()
         {
+            if(IsBankrupt||BusinessSaveBlocked)return false;
             if (OpeningUiEnabled) return ReplayOpeningShift();
             if (!formalWorld || model == null || !FormalRoundCanReset) return false;
             ResetFormalRound(true);

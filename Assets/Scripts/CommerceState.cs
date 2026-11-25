@@ -41,12 +41,12 @@ namespace MeowKitchen
     ///   Stock = 原料份数（不是罐内加料次数）
     ///   SKU flour: packPrice=20, unitsPerPack=4；其余六项 20 / 2
     ///   购物车数量 = 包数；总价 = sum(包数*20)
-    ///   下单：balance >= 总价才扣；不足则整条失败、四字段零修改；Idle→BoxWaiting
+    ///   下单允许赊账；扣款后≤-300进入破产且不生成可收货箱
     ///   对箱短按 F：每料库存 += 包数*unitsPerPack；BoxWaiting→Idle，箱子消失
     ///   解锁：Potato 已有；其余五项教学免费，扣 0，只执行一次，不增加库存
-    ///   正式开局 balance=200；任何命令不得使 balance&lt;0
+    ///   正式开局 balance=200；-299可继续，≤-300终止营业
     /// </summary>
-    public sealed class CommerceState
+    public sealed partial class CommerceState
     {
         public const int UnlockPrice = 0;
         public const int PackPrice = 20;
@@ -117,8 +117,7 @@ namespace MeowKitchen
 
         public static string NameOf(SupplySku sku)
         {
-            Ingredient id;
-            return TryIngredientOf(sku, out id) ? Ingredients.Of(id).name : "面粉";
+            switch(sku){case SupplySku.Potato:return "土豆";case SupplySku.Ham:return "火腿";case SupplySku.Floss:return "肉松";case SupplySku.Strawberry:return "草莓";case SupplySku.Cream:return "稀奶油";case SupplySku.Chocolate:return "巧克力";default:return "面粉";}
         }
 
         // ── 解锁 ───────────────────────────────────────────────────────────────
@@ -138,13 +137,13 @@ namespace MeowKitchen
         /// </summary>
         public bool TryUnlock(Ingredient ingredient, out string reason)
         {
+            if(model.Business!=null&&(model.Business.Bankrupt||model.Business.SaveBlocked)){reason="当前不能学习新原料。";return false;}
             if (!enabled) { reason = "旧模式没有上新与解锁"; return false; }
             if (ingredient == Ingredient.Potato) { reason = "土豆已经会做了，不用再学。"; return false; }
             if (unlocked.Contains(ingredient)) { reason = "这一项已经学会了，点一次就够了。"; return false; }
             // 免费：即使是 0 也走一次"余额足够"的判定，避免将来改价时漏掉余额检查。
-            if (model.balance < UnlockPrice) { reason = "余额不足，暂时学不了这一项。"; return false; }
-            model.balance -= UnlockPrice;
             Unlock(ingredient, "教学免费");
+            model.Business?.CompleteMutation();
             reason = "";
             return true;
         }
@@ -169,7 +168,7 @@ namespace MeowKitchen
             return total;
         }
 
-        /// <summary>下单前先验：未解锁 / 空车 / 已有箱 / 余额不足，四者都返回 false 且零修改。</summary>
+        /// <summary>下单检查解锁、购物车、已有箱与容量；允许赊账，实付后检查破产。</summary>
         public bool CanSubmit(IReadOnlyList<CartLine> cart, out string reason)
         {
             if (!enabled) { reason = "旧模式没有订货"; return false; }
@@ -200,7 +199,7 @@ namespace MeowKitchen
                     return false;
                 }
             }
-            if (model.balance < total) { reason = "余额不足：这单要 " + total + "，现在只有 " + model.balance + "。"; return false; }
+            if(model.Business!=null&&(model.Business.Bankrupt||model.Business.SaveBlocked)){reason="当前不能订货。";return false;}
             reason = "";
             return true;
         }
@@ -217,9 +216,11 @@ namespace MeowKitchen
             long total = TotalPriceOf(cart, out reason);
             if (total < 0) return false;
             int before = model.balance;
-            model.balance -= (int)total;
-            if (model.balance < 0) { model.balance = before; reason = "余额不足，这单下不了。"; return false; }
             string id = roundId + "-BOX" + (++boxSeq);
+            if(model.Business!=null){
+                if(!model.Business.TryCash("purchase:"+id,-(int)total,"采购",false)){reason="该笔订货未受理。";return false;}
+                if(model.Business.Bankrupt){model.RecordPurchase((int)total);model.Business.CompleteMutation();reason="小店暂时歇业啦，这笔采购已触发破产，不生成货箱。";return true;}
+            }else model.balance-=(int)total;
             var created = new SupplyBox(id, (int)total);
             for (int i = 0; i < cart.Count; i++) {
                 SupplySku sku = cart[i].sku;
@@ -229,6 +230,7 @@ namespace MeowKitchen
             }
             box = created;
             model.RecordPurchase((int)total);
+            model.Business?.CompleteMutation();
             events.Add("submit:" + id + ":total=" + total + ":balance=" + before + "->" + model.balance);
             reason = "";
             return true;
@@ -240,6 +242,7 @@ namespace MeowKitchen
         /// </summary>
         public bool TryReceiveBox(out string reason)
         {
+            if(model.Business!=null&&(model.Business.Bankrupt||model.Business.SaveBlocked)){reason="当前不能收货。";return false;}
             if (!enabled) { reason = "旧模式没有订货"; return false; }
             if (box == null) { reason = "现在没有待收的箱子。"; return false; }
             if (model.held != null) { reason = "先放下手里的东西，再补货。"; return false; }
@@ -264,6 +267,7 @@ namespace MeowKitchen
             string id = box.boxId;
             int paid = box.paid;
             box = null;
+            model.Business?.CompleteMutation();
             events.Add("receive:" + id + ":paid=" + paid);
             reason = "";
             return true;
@@ -307,6 +311,7 @@ namespace MeowKitchen
         /// </summary>
         public bool TryTakeStock(SupplySku sku, out string reason)
         {
+            if(!model.CanOperateBusiness){reason="当前不能取用食材。";return false;}
             // 旧模式的取货是货架上按 F（KitchenModel.Press），这里再开一条写库存的路就是两条真值。
             if (!enabled) { reason = "旧模式直接在货架上按 F 取货。"; return false; }
             if (model.held != null) { reason = "一次只能拿一个物件，先放下手持物。"; return false; }
@@ -353,6 +358,7 @@ namespace MeowKitchen
 
         public bool CanTakeCold(Ingredient id, out string reason)
         {
+            if(!model.CanOperateBusiness){reason="当前不能取用食材。";return false;}
             if (!enabled) { reason = "旧模式没有冷柜。"; return false; }
             if (!IntroduceAndFridgeContract.IsCold(id)) { reason = "这个食材不在冷冻柜。"; return false; }
             if (!unlocked.Contains(id)) { reason = Ingredients.Of(id).name + "还没解锁。"; return false; }
@@ -396,6 +402,7 @@ namespace MeowKitchen
         /// </summary>
         public bool CanPutBackCold(Item item, out string reason)
         {
+            if(!model.CanOperateBusiness){reason="当前不能放回食材。";return false;}
             if (!enabled) { reason = "旧模式没有冷柜。"; return false; }
             if (item == null) { reason = "手里没有可放回的原料。"; return false; }
             if (!ReferenceEquals(model.held, item)) { reason = "只能放回手里的原料。"; return false; }
@@ -461,8 +468,6 @@ namespace MeowKitchen
         /// <summary>D3：保留已解锁配方，只清当日的货箱、序号和事件；库存/余额由模型保留。</summary>
         public void BeginNextDay()
         {
-            box = null;
-            boxSeq = 0;
             events.Clear();
         }
 

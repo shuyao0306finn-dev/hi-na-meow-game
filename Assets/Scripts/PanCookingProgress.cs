@@ -1,65 +1,79 @@
+using NiniUI.BakingTimer;
 using UnityEngine;
-using UnityEngine.UI;
+
 namespace MeowKitchen
 {
-    // One live clock per physical cake pan; reading tutorial dialogue never drives this bar.
+    /// <summary>Two delivered views read the two real pans. No UI-owned cooking clock.</summary>
     [DefaultExecutionOrder(2400)]
-    public sealed class PanCookingProgress : MonoBehaviour
+    public sealed class PanCookingProgress:MonoBehaviour
     {
-        sealed class Bar { public RectTransform root, fill; public Text clock; }
         KitchenGame game;
+        Canvas host;
         RectTransform canvas;
-        readonly Bar[] bars = new Bar[2];
-        public void Bind(KitchenGame owner, Canvas host)
+        readonly BakingTimerView[] views=new BakingTimerView[2];
+        readonly Item[] cakes=new Item[2];
+        readonly int[] generations=new int[2];
+        readonly Rect[] occupied=new Rect[2];
+        public void Bind(KitchenGame owner,Canvas parent)
         {
-            game=owner;canvas=(RectTransform)host.transform;
-            for(int i=0;i<bars.Length;i++) {
-                var root=Rect("饼锅火候进度 "+(i+1),canvas,new Vector2(250,64));
-                Image background=root.gameObject.AddComponent<Image>();background.color=new Color(.99f,.96f,.84f,.96f);background.raycastTarget=false;
-                var track=Rect("进度底槽",root,new Vector2(224,13));track.anchoredPosition=new Vector2(0,-3);Image back=track.gameObject.AddComponent<Image>();back.color=new Color(.25f,.19f,.13f);back.raycastTarget=false;
-                var fill=Rect("按真实秒数填充",track,new Vector2(0,9));fill.anchorMin=fill.anchorMax=fill.pivot=new Vector2(0,.5f);fill.anchoredPosition=new Vector2(2,0);
-                Image ink=fill.gameObject.AddComponent<Image>();ink.raycastTarget=false;
-                var clock=Label(root,"秒数",new Vector2(0,20),new Vector2(240,18),17);
-                var names=new[]{"冒泡","熟了","焦了","燃火"};
-                for(int n=0;n<4;n++) {
-                    float x=-112+(n+1)*56;
-                    var tick=Rect(names[n]+"节点",track,new Vector2(2,19));tick.anchoredPosition=new Vector2(x,0);Image line=tick.gameObject.AddComponent<Image>();line.color=new Color(.2f,.14f,.08f);line.raycastTarget=false;
-                    Label(root,names[n],new Vector2(x,-23),new Vector2(53,18),14);
-                }
-                bars[i]=new Bar{root=root,fill=fill,clock=clock};root.gameObject.SetActive(false);
+            game=owner;host=parent;canvas=(RectTransform)parent.transform;
+            var prefab=Resources.Load<GameObject>("UI/BakingTimerView");
+            if(!prefab)throw new System.InvalidOperationException("Delivered baking timer prefab is missing.");
+            for(int i=0;i<views.Length;i++)
+            {
+                var root=Instantiate(prefab,canvas,false);root.name="手绘饼锅计时 "+(i+1);
+                views[i]=root.GetComponent<BakingTimerView>();
+                views[i].Apply(BakingTiming.FromElapsed("PAN-"+i,0,false),true);
             }
-        }
-        RectTransform Rect(string name,Transform parent,Vector2 size) {
-            var rect=new GameObject(name,typeof(RectTransform)).GetComponent<RectTransform>();rect.SetParent(parent,false);rect.anchorMin=rect.anchorMax=rect.pivot=Vector2.one*.5f;rect.sizeDelta=size;return rect;
-        }
-        Text Label(Transform parent,string value,Vector2 point,Vector2 size,int fontSize) {
-            var rect=Rect(value,parent,size);rect.anchoredPosition=point;var text=rect.gameObject.AddComponent<Text>();text.font=game.world.chineseFont;text.fontSize=fontSize;text.text=value;text.alignment=TextAnchor.MiddleCenter;text.color=new Color(.2f,.14f,.08f);text.raycastTarget=false;return text;
         }
         void LateUpdate()=>Refresh();
-        internal void Refresh() {
+        internal void Refresh()
+        {
             if(!game||game.model==null)return;
-            float scale=Mathf.Min(canvas.rect.width/1920f,canvas.rect.height/1080f);
-            bool allowed=game.started&&!game.menuOpen&&!game.tablet.IsOpen&&!game.ColdStorageOpen&&!game.FirstDayModalOpen;
-            for(int i=0;i<bars.Length;i++) {
-                var spot=KitchenModel.BakingSpots[i];var bar=bars[i];int phase=game.model.PanPhase(spot);
-                Vector3 world=game.world.stations[spot].Placement()+Vector3.up*.44f;
-                Vector3 screen=game.world.cameraView.WorldToScreenPoint(world);
-                bool show=allowed&&phase>=0&&phase<4&&screen.z>0&&screen.x>=0&&screen.x<=Screen.width&&screen.y>=0&&screen.y<=Screen.height;
-                bar.root.gameObject.SetActive(show);if(!show)continue;
-                RectTransformUtility.ScreenPointToLocalPointInRectangle(canvas,screen,null,out var point);
-                if(i>0&&bars[0].root.gameObject.activeSelf) {
-                    var a=bars[0].root.anchoredPosition;
-                    if(Mathf.Abs(point.x-a.x)<260*scale&&Mathf.Abs(point.y-a.y)<76*scale)point.y=a.y+78*scale;
+            float scale=.4f*Mathf.Min(canvas.rect.width/1920f,canvas.rect.height/1080f);
+            bool allowed=game.started&&!game.menuOpen&&!game.tablet.IsOpen&&!game.ColdStorageOpen&&!game.FirstDayModalOpen&&!game.IsBankrupt&&!game.BusinessSaveBlocked;
+            for(int i=0;i<views.Length;i++)
+            {
+                var view=views[i];var spot=KitchenModel.BakingSpots[i];var cake=game.model.CakeInPan(spot);
+                if(!ReferenceEquals(cakes[i],cake)){cakes[i]=cake;generations[i]++;}
+                view.Apply(BakingTiming.FromElapsed("PAN-"+i+":"+generations[i],game.model.BakeTimeAt(spot),cake!=null&&allowed,game.Paused));
+                var root=(RectTransform)view.transform;root.localScale=Vector3.one*scale;
+                bool onScreen=false;
+                if(game.world.stations.TryGetValue(spot,out var station))
+                {
+                    var projected=game.world.cameraView.WorldToScreenPoint(station.Placement()+Vector3.up*.3f);
+                    onScreen=projected.z>0&&projected.x>=0&&projected.x<=Screen.width&&projected.y>=0&&projected.y<=Screen.height;
+                    if(onScreen)
+                    {
+                        RectTransformUtility.ScreenPointToLocalPointInRectangle(canvas,projected,host.renderMode==RenderMode.ScreenSpaceOverlay?null:host.worldCamera,out var point);
+                        Vector2 size=root.rect.size*scale;point.y+=size.y/2+12;
+                        point=Clamp(point,size);
+                        var rect=new Rect(point-size/2,size);
+                        if(i>0&&views[0].IsVisible&&rect.Overlaps(occupied[0]))
+                        {
+                            float above=occupied[0].yMax+12+size.y/2;
+                            point.y=above+size.y/2<=canvas.rect.yMax-12?above:occupied[0].yMin-12-size.y/2;
+                            point=Clamp(point,size);
+                        }
+                        root.anchoredPosition=point;occupied[i]=new Rect(point-size/2,size);
+                    }
                 }
-                bar.root.anchoredPosition=point;bar.root.localScale=Vector3.one*scale;
-                float elapsed=game.model.BakeTimeAt(spot),end=game.model.config.bakingStageSeconds*4;
-                bar.fill.sizeDelta=new Vector2(220*Mathf.Clamp01(elapsed/end),9);
-                bar.fill.GetComponent<Image>().color=phase>=3?new Color(.88f,.22f,.12f):phase>=2?new Color(.94f,.67f,.16f):new Color(.42f,.7f,.48f);
-                bar.clock.text=elapsed.ToString("0.0")+" / "+end.ToString("0")+" 秒";
+                // Apply always receives actual time, even when another interface covers the kitchen.
+                // At 20 seconds it snaps to full internally, then remains invisible.
+                if(!onScreen||!view.WantsVisible)view.content.alpha=0;
             }
         }
-        internal bool Visible(int index)=>bars[index].root.gameObject.activeInHierarchy;
-        internal float FillRatio(int index)=>bars[index].fill.sizeDelta.x/220f;
+        Vector2 Clamp(Vector2 point,Vector2 size)
+        {
+            var bounds=canvas.rect;float hx=size.x/2+12,hy=size.y/2+12;
+            point.x=bounds.width>2*hx?Mathf.Clamp(point.x,bounds.xMin+hx,bounds.xMax-hx):bounds.center.x;
+            point.y=bounds.height>2*hy?Mathf.Clamp(point.y,bounds.yMin+hy,bounds.yMax-hy):bounds.center.y;
+            return point;
+        }
+        internal BakingTimerView View(int index)=>views[index];
+        internal bool Visible(int index)=>views[index].IsVisible;
+        internal float FillRatio(int index)=>views[index].TargetProgress;
+        internal bool CardsOverlap=>views[0].IsVisible&&views[1].IsVisible&&occupied[0].Overlaps(occupied[1]);
     }
-    public partial class KitchenGame { internal PanCookingProgress panCookingProgress; }
+    public partial class KitchenGame {internal PanCookingProgress panCookingProgress;}
 }

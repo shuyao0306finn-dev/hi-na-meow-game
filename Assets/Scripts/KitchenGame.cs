@@ -114,6 +114,7 @@ namespace MeowKitchen
             if(formalWorld) InitializeFormalWorld();
             // 正式模式的缺件 gate 优先于一切旧 smoke 开关；旧模式分支保持原样。
             InstallPanEffects();
+            InitializeBusinessPersistence();
             // 诊断/旧烟测直接进营业，不经过新选猫确认；显式开门，避免被 PreOpen 门禁挡住。
             if(!formalWorld && artCheck) { automated=true; started=true; if(model!=null) model.SetBusinessOpen(true); StartCoroutine(RunArtInteractionCheck()); }
             else if(!formalWorld && m2Smoke) { automated=true; started=true; if(model!=null) model.SetBusinessOpen(true); StartCoroutine(RunM2Smoke()); }
@@ -129,6 +130,7 @@ namespace MeowKitchen
         }
         void Update()
         {
+            TickBusinessPersistence();
             // 开局确认/重开后的松键门必须先于 automated / FormalBlocked 早退，
             // 否则残留的按住键会在页面恢复后直接漏进厨房；它本身不是暂停源。
             bool startInputHold = (formalWorld || OpeningUiEnabled) && PlayerStartInputShouldHold();
@@ -146,10 +148,10 @@ namespace MeowKitchen
                 if (tabletPhotos && tabletPhotos.TryBack()) { RefreshCursor(); return; }
                 if (OpeningUiEnabled && !started) { openingMenu.Back(); return; }
                 if (ColdStorageOpen) { CloseColdStorage(); return; }
+                if(CurrentDayPhase==DayPhase.EndOptions&&!tablet.IsOpen){CloseDayLedger();artistTutorial?.Sync();return;}
                 bool consumed=tablet.Back();
                 if(!consumed) {
-                    if(confirmRestart) confirmRestart=false;
-                    else if(started) menuOpen=!menuOpen;
+                    HandlePauseEscape();
                 }
                 RefreshCursor();
             }
@@ -394,13 +396,23 @@ namespace MeowKitchen
             Ray ray=world.cameraView.ViewportPointToRay(new Vector3(.5f,.5f));
             if(Physics.Raycast(ray,out RaycastHit hit,9,~(1<<2),QueryTriggerInteraction.Collide)) {
                 StationTarget candidate=hit.collider.GetComponentInParent<StationTarget>();
-                if(candidate && FlatDistance(candidate.position,world.cat.position)<2.6f && (!candidate.binding || ClearInteractionLine(candidate.AimPosition))) focus=candidate;
+                var appliance=hit.collider.GetComponentInParent<KitchenApplianceTarget>();if(appliance)candidate=appliance.station;
+                // An appliance's visible hit point is its interaction target. Its own
+                // body must not occlude a line to a separate front-centre marker.
+                if(appliance ? !hit.collider.isTrigger&&CanReachAppliance(appliance,hit.point) : candidate && FlatDistance(candidate.position,world.cat.position)<2.6f && (!candidate.binding || ClearInteractionLine(candidate.AimPosition))) focus=candidate;
                 FloorTarget floor=hit.collider.GetComponentInParent<FloorTarget>();
                 if(floor && FlatDistance(floor.transform.position,world.cat.position)<2.3f) floorFocus=floor;
                 SceneOrderSheetBinding sheet=hit.collider.GetComponentInParent<SceneOrderSheetBinding>();
                 if(sheet && FlatDistance(hit.point,world.cat.position)<2.6f && ClearInteractionLine(hit.point)) sheetFocus=sheet;
                 DoorInteractable doorHit=hit.collider.GetComponentInParent<DoorInteractable>();
                 if(doorHit && CurrentDayPhase==DayPhase.PreOpen && FlatDistance(doorHit.transform.position,world.cat.position)<3.2f && ClearInteractionLine(doorHit.AimPosition)) doorFocus=doorHit;
+            }
+            // A broad table trigger can sit in front of a visible appliance. Only
+            // promote the first solid surface; walls and other assets still stop it.
+            if(!floorFocus&&!sheetFocus&&!doorFocus&&(!focus||IsGeneralSurfaceStation(focus.spot)&&model.At(focus.spot)==null)&&
+                Physics.Raycast(ray,out RaycastHit solid,9,~(1<<2),QueryTriggerInteraction.Ignore)) {
+                var appliance=solid.collider.GetComponentInParent<KitchenApplianceTarget>();
+                if(appliance && CanReachAppliance(appliance,solid.point)) { focus=appliance.station;floorFocus=null;sheetFocus=null;doorFocus=null; }
             }
             LookPastSurfaceMarker(ray);
             DetectPlacementSurface(ray);
@@ -442,12 +454,24 @@ namespace MeowKitchen
                 }
             }
         }
+        bool CanReachAppliance(KitchenApplianceTarget appliance,Vector3 point)
+        {
+            if(!appliance || !appliance.station || FlatDistance(point,world.cat.position)>=2.6f)return false;
+            Vector3 eye=world.cat.position+Vector3.up*1.05f,delta=point-eye;
+            foreach(var obstruction in Physics.RaycastAll(eye,delta.normalized,Mathf.Max(0,delta.magnitude-.025f),~(1<<2),QueryTriggerInteraction.Ignore)) {
+                var node=obstruction.collider.transform;
+                if(node.IsChildOf(appliance.transform)||node.IsChildOf(world.cat))continue;
+                return false;
+            }
+            return true;
+        }
         void UpdateArtHighlight()
         {
             if (sheetFocus) { SetModelHighlight(null); return; }
             if (floorFocus) { SetModelHighlight(null, floorFocus.transform); return; }
             StationTarget station = StationInteraction;
             if (!station) { SetModelHighlight(null); return; }
+            if((KitchenModel.IsKitchenFridge(station.spot)||KitchenModel.IsColdStorageEntry(station.spot))&&station.binding){SetModelHighlight(null,station.binding.transform.parent);return;}
             Transform stock = world.StockVisual(station);
             if (stock) { SetModelHighlight(null, stock); return; }
             if (world.placedVisuals.TryGetValue(station.spot, out GameObject visibleItem))
@@ -701,7 +725,7 @@ namespace MeowKitchen
                 state.workVisible=true;
                 bool mixing = floorFocus.onCountertop && model.CanMix(floorFocus.item);
                 Item work = mixing ? floorFocus.item : model.held;
-                state.workProgress=work.progress/settings.processingSeconds;
+                state.workProgress=work.progress/model.ProcessingDuration(work);
                 if (mixing) state.hint = "按住 F · " + model.MixWorkName(floorFocus.item) + "（松开保留进度）";
             }
             return state;

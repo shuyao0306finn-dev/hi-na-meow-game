@@ -83,7 +83,7 @@ namespace NiniUI.Integration
             page.Apply(new TabletDesktopSnapshot
             {
                 day = businessDay, dayStatus = dayStatus, todayReceipts = todayReceipts,
-                unreadReviews = game.model.reviews.UnreadCount, canInteract = CanUse()
+                unreadReviews = game.model.reviews.WaitingReplyCount, canInteract = CanUse()
             });
             if (!summaryBound) { page.dayText.text = "第—天 " + dayStatus; page.receiptsText.text = "—"; }
             HideOldDesktop();

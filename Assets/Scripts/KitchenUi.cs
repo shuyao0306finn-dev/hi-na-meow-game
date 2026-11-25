@@ -28,7 +28,7 @@ namespace MeowKitchen
         public const string TabletResource = "UI/Tablet";
         public const string HudResource = "UI/Hud";
         public const string IntroResource = "UI/Intro";
-        public const string PauseResource = "UI/Pause";
+        public const string PauseResource = "UI/PauseMenuPage";
         /// <summary>选猫页回退按钮使用的共享按钮 prefab；与 Intro/Pause 同一套样式。</summary>
         public const string ButtonResource = "UI/Button";
 
@@ -98,6 +98,9 @@ namespace MeowKitchen
                 view.Bind(game, canvas, scaler);
                 if (opening != null && opening.tabletDesktop)
                     game.InstallTabletDesktop(canvas, view, opening.tabletDesktop);
+                game.InstallRankingsUi(canvas, view);
+                game.InstallReviewsUi(canvas, view);
+                game.InstallNewItemsUi(canvas, view);
             }
 
             // M4-S1：冷冻柜整页和 HUD/平板同一 Canvas，先装好再进开场/选猫分支。
@@ -106,6 +109,7 @@ namespace MeowKitchen
             // S4：开场、暂停菜单位于平板之上，沿用旧 OnGUI 的页面优先级。
             if (opening != null && opening.cookingHud)
                 game.InstallCookingHud(canvas, opening.cookingHud);
+            game.InstallProcessingUi(canvas);
             // M4-T1/T2：首日教程叠层与模态；安装在 HUD 之上、暂停/平板之下。
             game.InstallFirstDayTutorial(canvas, scaler);
             if (opening != null && opening.settings)
@@ -137,7 +141,7 @@ namespace MeowKitchen
                 if (uiLayer >= 0) SetLayerRecursive(endGo, uiLayer);
                 EndShiftView endView = endGo.AddComponent<EndShiftView>();
                 game.endShiftView = endView;
-                endView.Bind(game, canvas, scaler, opening?.endShift);
+                endView.Bind(game, canvas, scaler);
 
                 // M3-D2：四卡选猫页仍是正式开局的唯一首页；最后装配，盖在结束层与暂停页之上。
                 // A2 结束页与选猫页都挂在同一 Canvas 下，不另建 Canvas 或 Collider。
@@ -171,7 +175,15 @@ namespace MeowKitchen
                 Debug.LogWarning("[MeowKitchen] 缺少 Resources/" + resource + ".prefab，" + name + " 页面未安装。");
                 return null;
             }
-            GameObject page = UnityEngine.Object.Instantiate(prefab, canvas.transform, false);
+            GameObject page;
+            if(resource==PauseResource)
+            {
+                page=new GameObject(name,typeof(RectTransform));
+                var host=(RectTransform)page.transform;host.SetParent(canvas.transform,false);
+                host.anchorMin=Vector2.zero;host.anchorMax=Vector2.one;host.offsetMin=host.offsetMax=Vector2.zero;
+                UnityEngine.Object.Instantiate(prefab,host,false);
+            }
+            else page = UnityEngine.Object.Instantiate(prefab, canvas.transform, false);
             page.name = name;
             if (layer >= 0) SetLayerRecursive(page, layer);
             var view = page.GetComponent<ShiftMenuView>();

@@ -197,6 +197,7 @@ namespace MeowKitchen
     [Serializable] public class Item
     {
         public Kind kind;
+        public int batchServings=1,selectedServings=1;
         public float progress;
         public string task;
         public bool burnt;
@@ -354,19 +355,20 @@ namespace MeowKitchen
     /// <summary>当前走到第几单。Reset() 归零；交付并收完钱才前进一步。</summary>
     public class OrderBook
     {
-        public readonly OrderDef[] orders;
+        public OrderDef[] orders {get;private set;}
         public int index;
         public OrderBook(OrderDef[] all) { orders = all ?? Orders.All; }
         public OrderDef Current { get { return orders.Length == 0 ? null : orders[Math.Min(index, orders.Length - 1)]; } }
         public bool Done { get { return index >= orders.Length; } }
         public bool Next() { if (Done) return false; index++; return !Done; }
         public void Reset() { index = 0; }
+        public void Replace(OrderDef[] all){orders=all??Orders.All;index=0;}
     }
 
     [Serializable] public class PrototypeConfig
     {
         public float processingSeconds = 2;
-        public float bakingStageSeconds = 8;
+        public float bakingStageSeconds = 5;
         // M1-D2a：售价与久等阈值改成订单里的数据（OrderDef.price / waitSeconds），这里不再留副本，
         // 否则三单共用 100 与 180 秒，第二单的 160／240 秒会被悄悄吃掉。
         public int initialBalance = 200;
@@ -377,7 +379,7 @@ namespace MeowKitchen
         public int prototypeShelfStock = 4;
     }
 
-    public class KitchenModel
+    public partial class KitchenModel
     {
         /// <summary>M2-E1：正式模式开局货架（v1.7 §12.2）——土豆 4 份，其余五种 0，面粉 8。</summary>
         public const int EconomyPotatoStock = 4;
@@ -429,12 +431,16 @@ namespace MeowKitchen
             if (!AutoCustomerFlow || !served || book.Done) return false;
             book.Next(); served = false; settled = false; waitingTime = 0;
             WaitingForCustomer = !book.Done;
+            FinishBusinessDay();
             return true;
         }
         bool TryCollectPendingPayment() {
             if (held != null || pendingPayments.Count == 0) return false;
-            var payment = pendingPayments[0]; pendingPayments.RemoveAt(0);
-            balance += payment.amount; moneyOnTable -= payment.amount; RecordIncome(payment.amount);
+            var payment = pendingPayments[0];
+            if(Business!=null&&!Business.Collect(payment.orderId,payment.amount))return false;
+            pendingPayments.RemoveAt(0);
+            if(Business==null)balance += payment.amount;
+            moneyOnTable -= payment.amount; RecordIncome(payment.amount);FinishBusinessDay();
             message = "收下了" + payment.customer + "的 " + payment.amount + " 条小鱼干。";
             return true;
         }
@@ -452,11 +458,11 @@ namespace MeowKitchen
         public const int TeachingFlourUnitCost = 5;
         public const int TeachingPotatoUnitCost = 10;
         /// <summary>M4-T3：经营利润只按实收、成功采购和练习耗用计算；教学成本不额外扣现金。</summary>
-        public long TodayProfit { get { return TodayReceipts - TodayPurchases - TeachingCost; } }
+        public long TodayProfit { get { return Business!=null&&Business.data.summary!=null&&Business.data.summary.day==BusinessDay ? Business.data.summary.profit : TodayReceipts - TodayPurchases - TeachingCost; } }
         /// <summary>M4-T2：被丢进回收点/垃圾桶的对折饼累计数；导演只读此事实判断练习回收。</summary>
         public int TrashedFoldedCakeCount { get; private set; }
         // This playable slice contains the first business day; replay restarts that day.
-        public int BusinessDay => 1;
+        public int BusinessDay => Math.Max(1,dayRuntime.dayIndex);
         public bool useChilledFoodLayout;
         readonly bool useSharedBowl;
         readonly List<Item> deliveredCakes = new List<Item>();
@@ -627,6 +633,7 @@ namespace MeowKitchen
             rated = null;
             ranking = 0;
             book.Reset();
+            InitializeBusinessRules();
             message = OrderLine();
         }
         /// <summary>下一单的点单台词，前面带上谁在等。</summary>
@@ -684,7 +691,7 @@ namespace MeowKitchen
             return true;
         }
         /// <summary>
-        /// 星级：错配 −2、焦饼封顶 2、久等 −1、最低 1；顺序与 v0.2.1 一致。
+        /// 星级基础5，错配−2、焦饼−2、久等−1，各类一次；支持-5至5。
         /// M2-B1：把事实与算术收进 <see cref="Evaluate"/>，本方法只做"用当前等待时间求值"。
         /// </summary>
         public int Score(OrderDef order, Item plate)
@@ -713,9 +720,7 @@ namespace MeowKitchen
             facts.wrong = !MatchesOrder(order, cakes);
             facts.burnt = cakes.Exists(c => c.burnt);
             facts.late = waitingSeconds > order.waitSeconds;
-            int s0 = 5 - (facts.wrong ? 2 : 0);
-            int s1 = facts.burnt ? Math.Min(s0, 2) : s0;
-            facts.stars = Math.Max(1, s1 - (facts.late ? 1 : 0));
+            facts.stars = Math.Max(-5, Math.Min(5,5-(facts.wrong?2:0)-(facts.burnt?2:0)-(facts.late?1:0)));
             return facts;
         }
 
@@ -730,16 +735,13 @@ namespace MeowKitchen
         }
 
         /// <summary>
-        /// M2-B1：由既定事实拼评论。主句优先级 焦 &gt; 错 &gt; 等 &gt; 好；
-        /// 复合失误只在主句后面追加事实句，不改主句。非法盘没有评论。
+        /// 正式文案按顾客身份与整单事实组成；支持久等加焦饼专用文案。
+        /// 非法盘没有评论，跨日订单号不改变顾客文案身份。
         /// </summary>
         public string BuildReview(OrderDef order, RatingFacts facts)
         {
             if (facts == null || !facts.legal || order == null) return "";
-            string review = facts.burnt ? order.burntLine : facts.wrong ? order.wrongLine : facts.late ? order.waitLine : order.goodLine;
-            if (facts.burnt && facts.wrong) review += " 配菜也和订单没有对上。";
-            if (facts.late && (facts.burnt || facts.wrong)) review += " 另外，这次等候时间也比较长。";
-            return review;
+            return BusinessReviewCopy.Compose(order,facts,shop.shopName);
         }
         public string PanStage => PanStageAt(Spot.Pan);
         public string PanStageAt(Spot spot)
@@ -762,7 +764,8 @@ namespace MeowKitchen
         public int ranking;
         public void Tick(float dt, bool paused)
         {
-            if (paused) return;
+            if (paused || !CanOperateBusiness) return;
+            if(economy&&dayRuntime.dayOpen&&dt>0&&!float.IsNaN(dt)&&!float.IsInfinity(dt))BusinessElapsedSeconds+=dt;
             // M4-D1：开店前只推进烘饼/加工/洗碗；待客计时必须等店门真正打开。
             if (!served && !WaitingForCustomer && (!economy || dayRuntime.dayOpen)) waitingTime += dt;
             foreach (Spot spot in BakingSpots)
@@ -806,6 +809,7 @@ namespace MeowKitchen
 
         public bool CanHold(Spot s)
         {
+            if(!CanOperateBusiness)return false;
             if (IsKitchenFridge(s)) return magicFridge.phase == MagicFridgePhase.Loaded || magicFridge.phase == MagicFridgePhase.Working;
             if (!useSharedBowl && CanWorkPlate(At(s))) return true;
             if (s == Spot.Water) return IsHeld(Kind.FlourBowl);
@@ -822,7 +826,7 @@ namespace MeowKitchen
         public float Progress(Spot s)
         {
             if (IsKitchenFridge(s)) return magicFridge.Progress01(config.processingSeconds);
-            return CanHold(s) ? (CanWorkPlate(At(s)) ? held.progress : WorkItem(s).progress) / config.processingSeconds : 0;
+            return CanHold(s) ? (CanWorkPlate(At(s)) ? held.progress/config.processingSeconds : WorkItem(s).progress/ProcessingDuration(WorkItem(s))) : 0;
         }
         public string WorkName(Spot s)
         {
@@ -838,6 +842,7 @@ namespace MeowKitchen
         }
         public void Work(Spot s, float dt)
         {
+            if(!CanOperateBusiness)return;
             if (IsKitchenFridge(s)) { WorkMagicFridge(dt); return; }
             if (!useSharedBowl && CanWorkPlate(At(s))) { WorkPlate(At(s), dt); return; }
             if (s == Spot.Mixing) { WorkMix(At(s), dt); return; }
@@ -883,13 +888,14 @@ namespace MeowKitchen
         {
             if (item.task != task) { item.task = task; item.progress = 0; }
             item.progress += dt;
-            if (item.progress + .0001f < config.processingSeconds) return false;
+            if (item.progress + .0001f < ProcessingDuration(item)) return false;
             item.progress = 0;
             item.task = null;
             return true;
         }
         public bool Press(Spot s)
         {
+            if(Business!=null&&(Business.Bankrupt||Business.SaveBlocked||(Business.Closed&&s!=Spot.SupplyWindow))){message=Business.Bankrupt?"小店暂时歇业啦。":"当前不能操作食材。";return false;}
             // M4-D1：开门前禁止交付、收款和招呼下一位；失败不改变任何营业事实。
             if (economy && s == Spot.Delivery && !dayRuntime.dayOpen)
             {
@@ -909,8 +915,9 @@ namespace MeowKitchen
                 if (oven.Cake == null && IsHeld(Kind.Batter)) {
                     oven.Cake = new Item(Kind.OpenCake);
                     oven.Elapsed = 0f;
-                    if (useSharedBowl) SetBowlContents(Kind.SmallBowl);
-                    else held.kind = Kind.Bowl;
+                    if(held.batchServings>1)held.batchServings--;
+                    else if (useSharedBowl) SetBowlContents(Kind.SmallBowl);
+                    else {held.kind = Kind.Bowl;held.batchServings=held.selectedServings=1;}
                     message = "已倒入面糊，锅会自动烘饼。可以先去准备配菜。"; return true;
                 }
                 if (oven.Cake != null && !FireAt(s) && PanPhase(s) >= 2) {
@@ -924,9 +931,11 @@ namespace MeowKitchen
             }
             if (s == Spot.Flour) {
                 if (!CanTakeFlour) { message = useSharedBowl ? "拿空的白色小碗来取面粉。" : "拿空铁盆来取面粉。"; return false; }
-                if (flourStock <= 0) { message = "面粉用完了；按 Esc 可重开本轮。"; return false; }
+                int portions=Math.Max(1,held.selectedServings);
+                if (flourStock < portions) { message = "面粉不足，少调一份或去平板订货。"; return false; }
                 held.kind = Kind.FlourBowl;
-                flourStock--;
+                held.batchServings=portions;
+                flourStock-=portions;
                 message = "已取面粉，拿到水池接水。";
                 return true;
             }
@@ -984,9 +993,12 @@ namespace MeowKitchen
                     if (held != null) { message = "空出手来收小鱼干。"; return false; }
                     string paidBy = CustomerName;
                     int paid = moneyOnTable;
-                    balance += paid; moneyOnTable = 0;
+                    if(Business!=null){var payment=Business.data.payments.Find(p=>p.day==BusinessDay&&p.id.EndsWith(":"+book.Current.id,StringComparison.Ordinal));if(payment==null||!Business.Collect(payment.id,paid))return false;}
+                    else balance += paid;
+                    moneyOnTable = 0;
                     RecordIncome(paid);
                     settled = true; book.Next();
+                    FinishBusinessDay();
                     message = "收下了" + paidBy + "的 " + paid + " 条小鱼干。" + (book.Done ? "今天的客人都收到餐啦，按 Tab 看评价。" : "按 F 招呼下一位客人。");
                     return true;
                 }
@@ -1007,23 +1019,25 @@ namespace MeowKitchen
                     return true;
                 }
                 RatingFacts facts = EvaluateDeliveredCakes(order, deliveredCakes, waitingTime);
+                var paymentResult=Business?.Settle(order,deliveredCakes,waitingTime);
                 stars = facts.stars;
                 review = BuildReview(order, facts);
                 // M2-B2：必须在清盘之前把这块盘的食品事实深拷贝进评价快照，
                 // 否则 held.cakes.Clear() 之后历史评价里的配料会跟着变空。
+                reviews.CurrentMinute=BusinessMinute;
                 ReviewEntry entry = reviews.BuildFromCakes(order, facts, deliveredCakes, reviews.Count + 1, review);
                 deliveredCakes.Clear();
                 reviews.Add(entry);
                 // D2c：评价留在「刚交付的这单」上。收钱后 book 会前进到下一单，
                 // 评价页若读 book.Current 就会把下一位顾客的名字挂到这一单的评语上。
                 rated = order;
-                // M2-U2（V9）：第三单交付的瞬间就上榜，不等末款到手；重开由 Reset 清零。
-                if (book.index == book.orders.Length - 1) ranking = TopRankingPosition;
                 served = true;
+                int payable=paymentResult!=null?paymentResult.actual:order.price;
                 if (AutoCustomerFlow) {
-                    pendingPayments.Add(new PendingPayment {orderId=order.id,customer=order.customer,amount=order.price});
-                    moneyOnTable += order.price;
-                } else moneyOnTable = order.price;
+                    if(payable>0)pendingPayments.Add(new PendingPayment {orderId=paymentResult!=null?paymentResult.id:order.id,customer=order.customer,amount=payable});
+                    moneyOnTable += payable;
+                } else moneyOnTable = payable;
+                if(payable==0&&!AutoCustomerFlow){settled=true;book.Next();FinishBusinessDay();}
                 ReleaseDeliveredPlate();
                 message = order.customer + "：" + order.takeLine + "　空手按 F 收钱。"; return true;
             }
@@ -1083,6 +1097,7 @@ namespace MeowKitchen
 
         void SetBowlContents(Kind kind, int stock = 0)
         {
+            held.batchServings=held.selectedServings=1;
             held.kind = kind;
             held.stock = stock;
             held.progress = 0f;
@@ -1260,7 +1275,7 @@ namespace MeowKitchen
         /// </summary>
         public bool BeginNextDay()
         {
-            if (!economy || book == null || book.index < book.orders.Length)
+            if (!economy || book == null || book.index < book.orders.Length || Business==null || !Business.Closed || Business.Bankrupt || Business.SaveBlocked)
                 return false;
 
             deliveredCakes.Clear();
@@ -1291,10 +1306,14 @@ namespace MeowKitchen
             book.Reset();
 
             dayRuntime.dayIndex = Math.Max(1, dayRuntime.dayIndex) + 1;
+            BusinessElapsedSeconds=0;
             dayRuntime.dayOpen = false;
             dayRuntime.openedOnce = false;
             if (commerce != null) commerce.BeginNextDay();
-            message = "次日开店前：台面和当日订单已清空；次日顾客与营业内容尚未接入。";
+            Business.StartDay(InventoryAssetValue());
+            book.Replace(BusinessMenu.Generate(this));
+            reviews.BeginDay(Business.data.runId+":day:"+BusinessDay,BusinessDay);
+            message = "开店前：库存余量与待收货已保留，准备好后到店门开门。";
             return true;
         }
 

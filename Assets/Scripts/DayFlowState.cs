@@ -13,6 +13,8 @@ namespace MeowKitchen
         Playing,
         AwaitFinalMoney,
         EndOptions,
+        Bankrupt,
+        Closing,
     }
 
     /// <summary>
@@ -70,6 +72,8 @@ namespace MeowKitchen
         {
             if (model == null || !model.EconomyEnabled) return DayPhase.Playing;
             if (!started) return DayPhase.SelectCat;
+            if(model.Business!=null&&model.Business.Bankrupt)return DayPhase.Bankrupt;
+            if(model.Business!=null&&model.Business.Closed)return DayPhase.EndOptions;
             if (!dayOpen) return DayPhase.PreOpen;
             return EvaluateDayPhase(model);
         }
@@ -81,7 +85,7 @@ namespace MeowKitchen
         public static DayPhase EvaluateDayPhase(KitchenModel model)
         {
             if (model == null) return DayPhase.Playing;
-            if (CountDeliveredFirstDayOrders(model) < FirstDayOrderCount) return DayPhase.Playing;
+            if (CountDeliveredFirstDayOrders(model) < model.book.orders.Length) return DayPhase.Playing;
             return model.moneyOnTable > 0 ? DayPhase.AwaitFinalMoney : DayPhase.EndOptions;
         }
 
@@ -93,11 +97,11 @@ namespace MeowKitchen
         {
             if (model == null || model.reviews == null || model.book == null) return 0;
             OrderDef[] orders = model.book.orders;
-            if (orders == null || orders.Length < FirstDayOrderCount) return 0;
+            if (orders == null || orders.Length == 0) return 0;
 
             int matched = 0;
             IReadOnlyList<ReviewEntry> entries = model.reviews.Entries;
-            for (int i = 0; i < entries.Count && matched < FirstDayOrderCount; i++)
+            for (int i = 0; i < entries.Count && matched < orders.Length; i++)
             {
                 ReviewEntry entry = entries[i];
                 if (entry == null || string.IsNullOrEmpty(entry.orderId)) continue;

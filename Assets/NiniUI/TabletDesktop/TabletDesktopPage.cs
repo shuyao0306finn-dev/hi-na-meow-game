@@ -55,7 +55,7 @@ namespace NiniUI.TabletDesktop
             unreadBadge.gameObject.SetActive(unread > 0);
             unreadText.text = unread > 0 ? unread.ToString(CultureInfo.InvariantCulture) : "";
             unreadBadge.rectTransform.sizeDelta = new Vector2(Mathf.Max(37, unreadText.text.Length * 12 + 13), 41);
-            inboxTipText.text = unread == 0 ? "暂时没有新的评价，\n慢慢烙饼喵～" : unread == 1 ? "信箱里有一条新的评价？\n快去查看吧～" : "信箱里有" + unread + "条新的评价！\n快去查看吧～";
+            inboxTipText.text = unread == 0 ? "暂时没有待回复的留言，\n慢慢烙饼喵～" : "信箱里有" + unread + "条留言待回复！\n快去看看吧～";
             SetInteraction();
         }
 

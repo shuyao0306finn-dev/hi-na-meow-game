@@ -1,0 +1,44 @@
+{
+  "shops": [
+    {
+      "id": "NPC-SHOP-01",
+      "name": "三花花燃面店"
+    },
+    {
+      "id": "NPC-SHOP-02",
+      "name": "喵家酸菜荤豆花店"
+    },
+    {
+      "id": "NPC-SHOP-03",
+      "name": "甄会烙牛肉锅贴"
+    },
+    {
+      "id": "NPC-SHOP-04",
+      "name": "抄手不抄作业"
+    },
+    {
+      "id": "NPC-SHOP-05",
+      "name": "担担面面俱到"
+    },
+    {
+      "id": "NPC-SHOP-06",
+      "name": "钵钵鸡立喵群"
+    },
+    {
+      "id": "NPC-SHOP-07",
+      "name": "串串不串岗"
+    },
+    {
+      "id": "NPC-SHOP-08",
+      "name": "甜水面不加班"
+    },
+    {
+      "id": "NPC-SHOP-09",
+      "name": "军屯锅盔盔有理"
+    },
+    {
+      "id": "NPC-SHOP-10",
+      "name": "冰粉凉到爪爪"
+    }
+  ]
+}

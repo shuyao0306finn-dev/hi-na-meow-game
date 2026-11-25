@@ -43,6 +43,11 @@ namespace NiniUI.Tutorial
             if (state == null) throw new ArgumentNullException(nameof(state));
             var step = Copy.Find(state.stepId);
             if (step == null) throw new ArgumentException("Unknown tutorial id: " + state.stepId);
+            if(state.dialogueOverride!=null)step=new TutorialStep {
+                id=step.id,sourceId=step.sourceId,stage=step.stage,trigger=step.trigger,title=step.title,hint=step.hint,
+                target=step.target,dialogue=state.dialogueOverride,completion=step.completion,namePrompt=step.namePrompt,
+                practiceStage=step.practiceStage,operationNumber=step.operationNumber
+            };
             page.gameObject.SetActive(true);
             page.SetNames(state.bossName ?? page.BossName, state.shopName ?? page.ShopName, state.rank);
             page.SetExternalModal(state.externalModalOpen);

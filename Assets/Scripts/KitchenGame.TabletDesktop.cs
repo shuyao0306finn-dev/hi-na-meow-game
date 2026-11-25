@@ -49,7 +49,7 @@ namespace MeowKitchen
         {
             if (!game || game.model == null) return;
             bridge.SetBusinessSummary(game.model.BusinessDay, game.model.TodayReceipts,
-                game.CurrentDayPhase == DayPhase.EndOptions ? "已收工" : "营业");
+                game.model.Business?.Closed==true ? "已收工" : "营业");
         }
     }
 }

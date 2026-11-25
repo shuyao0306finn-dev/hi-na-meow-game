@@ -8,14 +8,14 @@ namespace MeowKitchen
     [Serializable]
     public sealed class OpeningUiAssets
     {
-        public GameObject mainMenu, settings, catSelection, tablet, endShift;
+        public GameObject mainMenu, settings, catSelection, tablet;
         public GameObject tabletDesktop;
         public GameObject cookingHud;
         public GameObject tutorial;
         public GameObject freezer;
         public UnityEngine.Video.VideoClip titleVideo;
 
-        public bool IsComplete => mainMenu && settings && catSelection && tablet && endShift;
+        public bool IsComplete => mainMenu && settings && catSelection && tablet && tutorial;
     }
 
     internal sealed class OpeningMenuView : MonoBehaviour

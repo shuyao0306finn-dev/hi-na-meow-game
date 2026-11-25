@@ -34,7 +34,7 @@ namespace MeowKitchen
         internal void Bind(KitchenGame owner, TabletDesktopKitchenBridge adapter, Canvas canvas, string evidenceDirectory)
         {
             game = owner; bridge = adapter;
-            bool check = Array.IndexOf(Environment.GetCommandLineArgs(), "-opening-ui-smoke") >= 0;
+            bool check = Array.IndexOf(Environment.GetCommandLineArgs(), "-opening-ui-smoke") >= 0 || Array.IndexOf(Environment.GetCommandLineArgs(), "-reviews-ui-only") >= 0 || Array.IndexOf(Environment.GetCommandLineArgs(), "-reviews-visual-only") >= 0;
             PhotoDirectory = check ? Path.Combine(evidenceDirectory, "SavedPhotos") :
                 Path.Combine(Application.persistentDataPath, "Photos");
             root = Panel("Tablet camera and album", canvas.transform, Vector2.zero, Vector2.one);

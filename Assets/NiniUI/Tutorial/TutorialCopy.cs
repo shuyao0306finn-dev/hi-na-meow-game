@@ -38,7 +38,7 @@ namespace NiniUI.Tutorial
     [Serializable]
     public sealed class TutorialViewState
     {
-        public string stepId, bossName, shopName;
+        public string stepId, bossName, shopName, dialogueOverride;
         public int rank = 999;
         // The game owns all completion decisions, stock, cash and timers.
         public bool externalModalOpen;

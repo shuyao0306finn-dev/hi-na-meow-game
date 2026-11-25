@@ -20,8 +20,7 @@ namespace MeowKitchen
     ///   3. **节点名与设计矩形唯一真源在 <see cref="TabletLayout.TabletUi"/>**：本文件按名取节点，
     ///      名字改了会编译失败而不是静默错位。
     ///
-    /// `V3` 的「逐条实际显示才清未读」在新框架里的等价物见 <see cref="MarkVisibleReviewsRead"/>：
-    /// uGUI 没有「这一帧画了几行」的天然来源，改成「整行完全进入视口即算看见」（<c>I-02</c>）。
+    /// 小喵信箱使用独立页面；本视图不再因阅读、滚动或可见性改写消息状态。
     /// </summary>
     public class TabletView : MonoBehaviour
     {
@@ -53,22 +52,6 @@ namespace MeowKitchen
         Button vol0, volMinus, volPlus, vol100;
         float volumeBarWidth;
 
-        // 评价
-        Text summaryText;
-        ScrollRect scroll;
-        RectTransform viewport, content;
-        RectTransform reviewTemplate;
-        readonly List<RectTransform> reviewRows = new List<RectTransform>();
-        readonly List<string> reviewRowIds = new List<string>();
-        bool reviewsDirty = true;
-        int lastReviewCount = -1;
-
-        // 上新
-        readonly RectTransform[] unlockRows = new RectTransform[6];
-        readonly Text[] unlockNames = new Text[6];
-        readonly Text[] unlockStatus = new Text[6];
-        readonly Button[] unlockActions = new Button[6];
-
         // 订货
         readonly RectTransform[] supplyRows = new RectTransform[7];
         readonly Text[] supplyNames = new Text[7];
@@ -79,8 +62,6 @@ namespace MeowKitchen
         Text supplyTotal, supplyNote;
         Button supplySubmit;
 
-        // 排行
-        Text rankingBig, rankingBody;
 
         /// <summary>门店配色，取自 <c>KitchenHud</c> 的 ink / muted / green / accent（M-06 观感一致）。</summary>
         static readonly Color Ink = new Color(0.18f, 0.25f, 0.22f);
@@ -92,18 +73,12 @@ namespace MeowKitchen
         static readonly Color TileColor = new Color(0.90f, 0.88f, 0.79f);
         static readonly Color Scrim = new Color(0.10f, 0.16f, 0.13f, 0.72f);
 
-        /// <summary>与 IMGUI 版一致的六个食材顺序（土豆开局就会，其余五项教学解锁）。</summary>
-        static readonly Ingredient[] UnlockOrder =
-        {
-            Ingredient.Potato, Ingredient.Ham, Ingredient.Floss,
-            Ingredient.Strawberry, Ingredient.Chocolate, Ingredient.Cream,
-        };
 
         /// <summary>审计入口：给 <see cref="LayoutAudit"/> 与验收探针用。</summary>
         public RectTransform Frame { get { return frame; } }
         public CanvasScaler Scaler { get { return scaler; } }
-        public ScrollRect ReviewsScroll { get { return scroll; } }
-        public int ReviewRowCount { get { return reviewRows.Count; } }
+        public ScrollRect ReviewsScroll { get { return game && game.reviewsUi ? game.reviewsUi.Page.scroll : null; } }
+        public int ReviewRowCount { get { return game && game.reviewsUi ? game.reviewsUi.Page.Cards.Count : 0; } }
 
         // ── 绑定 ────────────────────────────────────────────────────────
 
@@ -128,30 +103,8 @@ namespace MeowKitchen
         /// </summary>
         public void ResetRoundView()
         {
-            for (int i = 0; i < reviewRows.Count; i++)
-            {
-                if (reviewRows[i] == null) continue;
-                reviewRows[i].gameObject.SetActive(false);
-                Destroy(reviewRows[i].gameObject);
-            }
-            reviewRows.Clear();
-            reviewRowIds.Clear();
-            lastReviewCount = -1;
-            reviewsDirty = true;
-
-            if (content != null)
-            {
-                // 内容高度先回到初始值；下次重建评价行时会按实际条目重新加高。
-                float minHeight = viewport != null ? viewport.rect.height : 0f;
-                content.sizeDelta = new Vector2(0f, Mathf.Max(0f, minHeight));
-            }
-            if (scroll != null)
-            {
-                scroll.StopMovement();
-                scroll.velocity = Vector2.zero;
-                scroll.horizontalNormalizedPosition = 0f;
-                scroll.verticalNormalizedPosition = 1f;
-            }
+            game.reviewsUi?.CloseForReset();
+            game.newItemsUi?.CloseForReset();
 
             if (frame != null) frame.gameObject.SetActive(false);
             if (scrimRoot != null) scrimRoot.gameObject.SetActive(false);
@@ -206,23 +159,6 @@ namespace MeowKitchen
             RectTransform bar = Find<RectTransform>(st + "/" + TabletLayout.TabletUi.VolumeBar);
             volumeBarWidth = bar != null ? bar.rect.width : 0f;
 
-            string rv = PagePath(TabletApp.Reviews);
-            summaryText = Find<Text>(rv + "/" + TabletLayout.TabletUi.Summary);
-            scroll = Find<ScrollRect>(rv + "/" + TabletLayout.TabletUi.Scroll);
-            viewport = Find<RectTransform>(rv + "/" + TabletLayout.TabletUi.Scroll + "/" + TabletLayout.TabletUi.Viewport);
-            content = Find<RectTransform>(rv + "/" + TabletLayout.TabletUi.Scroll + "/" + TabletLayout.TabletUi.Viewport + "/" + TabletLayout.TabletUi.Content);
-            reviewTemplate = Find<RectTransform>(rv + "/" + TabletLayout.TabletUi.Scroll + "/" + TabletLayout.TabletUi.Viewport + "/" + TabletLayout.TabletUi.Content + "/" + TabletLayout.TabletUi.ReviewTemplate);
-
-            string un = PagePath(TabletApp.Unlocks);
-            for (int i = 0; i < 6; i++)
-            {
-                string row = un + "/" + TabletLayout.TabletUi.RowPrefix + i;
-                unlockRows[i] = Find<RectTransform>(row);
-                unlockNames[i] = Find<Text>(row + "/" + TabletLayout.TabletUi.RowName);
-                unlockStatus[i] = Find<Text>(row + "/" + TabletLayout.TabletUi.RowStatus);
-                unlockActions[i] = Find<Button>(row + "/" + TabletLayout.TabletUi.RowAction);
-            }
-
             string sp = PagePath(TabletApp.Supply);
             for (int i = 0; i < 7; i++)
             {
@@ -238,11 +174,7 @@ namespace MeowKitchen
             supplyNote = Find<Text>(sp + "/" + TabletLayout.TabletUi.Note);
             supplySubmit = Find<Button>(sp + "/" + TabletLayout.TabletUi.Submit);
 
-            string rk = PagePath(TabletApp.Ranking);
-            rankingBig = Find<Text>(rk + "/" + TabletLayout.TabletUi.Big);
-            rankingBody = Find<Text>(rk + "/" + TabletLayout.TabletUi.Body);
 
-            if (reviewTemplate != null) reviewTemplate.gameObject.SetActive(false);
         }
 
         static string PagePath(TabletApp app)
@@ -290,14 +222,6 @@ namespace MeowKitchen
             if (volPlus != null) volPlus.onClick.AddListener(() => { if (game != null) game.SetMusicVolume(Mathf.Min(100, game.pref.musicVolume + 10)); });
             if (vol100 != null) vol100.onClick.AddListener(() => { if (game != null) game.SetMusicVolume(100); });
 
-            // I-05：已购项按钮 interactable=false，点击不可能发生；这里只给未购项挂解锁。
-            for (int i = 0; i < 6; i++)
-            {
-                int index = i;
-                if (unlockActions[i] != null)
-                    unlockActions[i].onClick.AddListener(() => UnlockAt(index));
-            }
-
             // 订货页：加减只动购物车；下单只走 TabletCart.TrySubmit → CommerceState。
             for (int i = 0; i < 7; i++)
             {
@@ -306,16 +230,6 @@ namespace MeowKitchen
                 if (supplyPlus[i] != null) supplyPlus[i].onClick.AddListener(() => { if (game != null) game.cart.Add((SupplySku)index); });
             }
             if (supplySubmit != null) supplySubmit.onClick.AddListener(SubmitOrder);
-        }
-
-        void UnlockAt(int index)
-        {
-            if (game == null || index < 0 || index >= UnlockOrder.Length) return;
-            Ingredient id = UnlockOrder[index];
-            IngredientDef def = Ingredients.Of(id);
-            string why;
-            if (!game.model.commerce.TryUnlock(id, out why) && !string.IsNullOrEmpty(why)) game.model.message = why;
-            else game.model.message = def.name + "学会了；现在可以在订货页买它。";
         }
 
         void SubmitOrder()
@@ -374,10 +288,8 @@ namespace MeowKitchen
 
             if (desktopOpen) RefreshDesktop();
             else if (tablet.Current == TabletApp.Settings) RefreshSettings();
-            else if (tablet.Current == TabletApp.Reviews) RefreshReviews(force);
-            else if (tablet.Current == TabletApp.Unlocks) RefreshUnlocks();
+
             else if (tablet.Current == TabletApp.Supply) RefreshSupply();
-            else if (tablet.Current == TabletApp.Ranking) RefreshRanking();
         }
 
         void RefreshDesktop()
@@ -398,7 +310,7 @@ namespace MeowKitchen
                 case TabletApp.Reviews: return "共 " + game.model.reviews.Count + " 条\n均分 " + game.model.reviews.AverageStarsText;
                 case TabletApp.Unlocks: return "五项配方\n教学后开放";
                 case TabletApp.Supply: return "原料补货\n下单即到箱";
-                case TabletApp.Ranking: return "本地排行\n第三单固定 999";
+                case TabletApp.Ranking: return "美食大赛\n满意度 / 大富豪";
                 default: return "";
             }
         }
@@ -420,159 +332,6 @@ namespace MeowKitchen
             if (volMinus != null) volMinus.interactable = game.pref.musicVolume > 0;
             if (volPlus != null) volPlus.interactable = game.pref.musicVolume < 100;
             if (vol100 != null) vol100.interactable = game.pref.musicVolume < 100;
-        }
-
-        void RefreshReviews(bool force)
-        {
-            int count = game.model.reviews.Count;
-            if (force || count != lastReviewCount) { reviewsDirty = true; lastReviewCount = count; }
-            if (reviewsDirty) RebuildReviews();
-
-            if (summaryText != null)
-                summaryText.text = "共 " + count + " 条　·　均分 " + game.model.reviews.AverageStarsText
-                                   + (game.model.reviews.HasUnread ? "　·　有新评价" : "");
-        }
-
-        /// <summary>
-        /// I-07：不截断、不限条数。每行高度由 <c>Text.preferredHeight</c> 实测决定，
-        /// 整列总高写回 <c>Content</c>，由 <c>ScrollRect</c> 纵向滚动。
-        /// </summary>
-        void RebuildReviews()
-        {
-            reviewsDirty = false;
-            if (content == null) return;
-            for (int i = 0; i < reviewRows.Count; i++)
-                if (reviewRows[i] != null) Destroy(reviewRows[i].gameObject);
-            reviewRows.Clear();
-            reviewRowIds.Clear();
-
-            IReadOnlyList<ReviewEntry> entries = game.model.reviews.Entries;
-            float width = content.rect.width;
-            if (width <= 0f) width = TabletLayout.TabletUi.ReviewsScrollRect.width;
-
-            float y = 0f;
-            for (int i = entries.Count - 1; i >= 0; i--)
-            {
-                ReviewEntry e = entries[i];
-                var rowGo = new GameObject("ReviewRow", typeof(RectTransform));
-                var row = (RectTransform)rowGo.transform;
-                row.SetParent(content, false);
-                row.anchorMin = new Vector2(0f, 1f);
-                row.anchorMax = new Vector2(1f, 1f);
-                row.pivot = new Vector2(0.5f, 1f);
-                row.anchoredPosition = new Vector2(0f, -y);
-                row.sizeDelta = new Vector2(0f, 0f);
-
-                var head = NewText(row, TabletLayout.TabletUi.ReviewHead, 18, Ink);
-                head.text = e.customerName + "　·　" + e.stars + " / 5 星　·　" + e.CopiedCakeIngredientsText;
-                head.rectTransform.anchorMin = new Vector2(0f, 1f);
-                head.rectTransform.anchorMax = new Vector2(1f, 1f);
-                head.rectTransform.pivot = new Vector2(0.5f, 1f);
-                head.rectTransform.anchoredPosition = Vector2.zero;
-                head.rectTransform.sizeDelta = new Vector2(0f, 26f);
-                head.horizontalOverflow = HorizontalWrapMode.Wrap;
-                head.verticalOverflow = VerticalWrapMode.Truncate;
-
-                var body = NewText(row, TabletLayout.TabletUi.ReviewBody, 15, Muted);
-                body.rectTransform.anchorMin = new Vector2(0f, 1f);
-                body.rectTransform.anchorMax = new Vector2(1f, 1f);
-                body.rectTransform.pivot = new Vector2(0.5f, 1f);
-                body.rectTransform.anchoredPosition = new Vector2(0f, -28f);
-                body.rectTransform.sizeDelta = new Vector2(0f, 0f);
-                body.horizontalOverflow = HorizontalWrapMode.Wrap;
-                body.verticalOverflow = VerticalWrapMode.Overflow;
-                body.text = string.IsNullOrEmpty(e.comment) ? "（没有留言）" : e.comment;
-
-                // 宽度先固定，preferredHeight 才是这个宽度下的真实换行高度。
-                float bodyHeight = Mathf.Max(0f, body.preferredHeight);
-                body.rectTransform.sizeDelta = new Vector2(0f, bodyHeight);
-
-                float rowHeight = 28f + bodyHeight + 10f;
-                row.sizeDelta = new Vector2(0f, rowHeight);
-
-                reviewRows.Add(row);
-                reviewRowIds.Add(e.reviewId);
-                y += rowHeight;
-            }
-
-            // 列表内容至少铺满视口，否则 ScrollRect 会在视口下方留一条空白。
-            // 注意不能用 content.rect.height 当下限：那是上一轮写进去的值，会越滚越高清不掉。
-            float minHeight = viewport != null ? viewport.rect.height : 0f;
-            content.sizeDelta = new Vector2(0f, Mathf.Max(y, minHeight));
-            if (scroll != null)
-            {
-                scroll.content = content;
-                scroll.vertical = true;
-                scroll.horizontal = false;
-                scroll.movementType = ScrollRect.MovementType.Clamped;
-                scroll.scrollSensitivity = 20f;
-            }
-        }
-
-        Text NewText(RectTransform parent, string name, int size, Color color)
-        {
-            var go = new GameObject(name, typeof(RectTransform));
-            var rt = (RectTransform)go.transform;
-            rt.SetParent(parent, false);
-            var text = go.AddComponent<Text>();
-            text.font = font;
-            text.fontSize = size;
-            text.color = color;
-            text.alignment = TextAnchor.UpperLeft;
-            text.raycastTarget = false;
-            text.horizontalOverflow = HorizontalWrapMode.Wrap;
-            text.verticalOverflow = VerticalWrapMode.Overflow;
-            text.supportRichText = false;
-            return text;
-        }
-
-        /// <summary>
-        /// `I-02`：uGUI 里「这一帧画了几条」没有直接来源，改成
-        /// **整行完全落在视口内即标已读**（部分露出的不算，必须滚动到看全）。
-        /// 打开桌面 / 打开别的软件都不会调用它，所以不会误清未读。
-        /// </summary>
-        void MarkVisibleReviewsRead()
-        {
-            if (game == null || viewport == null) return;
-            Rect vp = LayoutAudit.WorldScreenRect(viewport);
-            for (int i = 0; i < reviewRows.Count; i++)
-            {
-                if (reviewRows[i] == null) continue;
-                Rect r = LayoutAudit.WorldScreenRect(reviewRows[i]);
-                if (FullyInside(vp, r))
-                    game.model.MarkReviewRead(reviewRowIds[i]);
-            }
-        }
-
-        /// <summary>
-        /// 行宽与视口宽在设计上相等，边界必然重合；<c>Rect.Contains</c> 对上边界是开区间，
-        /// 直接用会把所有行都判成「没看全」，未读永远清不掉。所以边界留 1 px 容差。
-        /// </summary>
-        static bool FullyInside(Rect outer, Rect inner)
-        {
-            return inner.xMin >= outer.xMin - 1f && inner.xMax <= outer.xMax + 1f
-                   && inner.yMin >= outer.yMin - 1f && inner.yMax <= outer.yMax + 1f;
-        }
-
-        void RefreshUnlocks()
-        {
-            bool economy = game.model.EconomyEnabled;
-            for (int i = 0; i < 6; i++)
-            {
-                Ingredient id = UnlockOrder[i];
-                IngredientDef def = Ingredients.Of(id);
-                bool owned = economy && game.model.commerce.Unlocked(id);
-                if (unlockNames[i] != null)
-                    unlockNames[i].text = def.name + (id == Ingredient.Potato ? "（开局就会）" : "");
-                if (unlockStatus[i] != null)
-                    unlockStatus[i].text = !economy ? "旧试作模式：直接给好"
-                        : owned ? "✓ 已购买" : "教学解锁 · 0 条";
-                if (unlockActions[i] == null) continue;
-                var label = FindLabel(unlockActions[i]);
-                if (label != null) label.text = owned ? "—" : "学会";
-                // I-05：已购就是真禁用（Disabled 触发器 + 不接收点击），不再是空回调占位。
-                unlockActions[i].interactable = economy && !owned;
-            }
         }
 
         void RefreshSupply()
@@ -615,22 +374,5 @@ namespace MeowKitchen
             }
         }
 
-        void RefreshRanking()
-        {
-            if (rankingBig != null)
-                rankingBig.text = game.model.ranking > 0
-                    ? "本次排名　第 " + game.model.ranking + " 名"
-                    : "还没上榜：交付第三单的瞬间会记下名次。";
-            if (rankingBody != null)
-                rankingBody.text = "这是本机的固定展示：第三单交付的瞬间就记 999，不等末款到手，也不联网比对。\n"
-                                   + "重开本轮会清空订单、余额、解锁、评价与排行，但保留音量设置和你已经保存的照片。";
-        }
-
-        void Update()
-        {
-            // 已读判定必须发生在布局算完之后（LateUpdate 刷过一轮），所以放在 Update 里读上一帧结果。
-            if (game == null || !game.tablet.IsOpen || game.tablet.Current != TabletApp.Reviews) return;
-            MarkVisibleReviewsRead();
-        }
     }
 }

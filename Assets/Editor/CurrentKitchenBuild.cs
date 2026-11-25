@@ -39,6 +39,30 @@ public static class CurrentKitchenBuild
             throw new InvalidOperationException("Current playtest UI bindings are incomplete.");
         if (!AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Resources/Art/PanWorkEffects.prefab"))
             throw new InvalidOperationException("Processing effect prefab is missing.");
+        var rankings = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Resources/UI/RankingsPage.prefab");
+        var rankingPage = rankings ? rankings.GetComponent<NiniUI.RankingsPullTabs.RankingsPage>() : null;
+        if (!rankingPage || !rankingPage.catalog || !rankingPage.catalog.font || !rankingPage.catalog.shell || rankingPage.catalog.shops.Count != 10)
+            throw new InvalidOperationException("Competition ranking page or its catalog bindings are incomplete.");
+        var reviews = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Resources/UI/ReviewsPage.prefab");
+        var reviewsPage = reviews ? reviews.GetComponent<NiniUI.Reviews.ReviewsPage>() : null;
+        if (!reviewsPage || !reviewsPage.catalog || !reviewsPage.catalog.font || !reviewsPage.catalog.shell || reviewsPage.catalog.customers.Count != 3)
+            throw new InvalidOperationException("Mailbox page or its customer bindings are incomplete.");
         Debug.Log("CURRENT_KITCHEN_SYNC_BINDINGS_PASS");
+        var pause=AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Resources/UI/PauseMenuPage.prefab");
+        if(!pause||!pause.GetComponent<NiniUI.PauseMenu.PauseMenuPage>())
+            throw new InvalidOperationException("Delivered pause page is missing.");
+        if(AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Resources/UI/Pause.prefab"))
+            throw new InvalidOperationException("Legacy generated pause asset must be removed.");
+        var timer=AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Resources/UI/BakingTimerView.prefab");
+        if(!timer||!timer.GetComponent<NiniUI.BakingTimer.BakingTimerView>()||!Mathf.Approximately(game.settings.bakingStageSeconds,NiniUI.BakingTimer.BakingTiming.StageSeconds))
+            throw new InvalidOperationException("Delivered baking timer requires real five-second pan stages.");
+        var newItems=AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Resources/UI/NewItemsPage.prefab");
+        var newPage=newItems?newItems.GetComponent<NiniUI.NewItems.NewItemsPage>():null;
+        if(!newPage||!newPage.cardPrefab||!newPage.catalog)throw new InvalidOperationException("New items page bindings missing.");
+        newPage.catalog.Validate();
+        var processing=AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Resources/UI/ProcessingProgressView.prefab");
+        var progress=processing?processing.GetComponent<NiniUI.ProcessingProgress.ProcessingProgressView>():null;
+        if(!progress||!progress.track||!progress.catHead||!progress.content||!progress.track.paperAtlas)
+            throw new InvalidOperationException("Delivered processing progress bindings missing.");
     }
 }

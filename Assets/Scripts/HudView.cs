@@ -51,8 +51,6 @@ namespace MeowKitchen
         RectTransform crosshair;
         RectTransform interactionCard, interactionCardShadow;
         Text interactionTarget, interactionHint;
-        RectTransform workTrack;
-        Image workFill;
         RectTransform heldCard, heldCardShadow;
         Text heldCaption, heldName;
         Text controls, message;
@@ -230,10 +228,6 @@ namespace MeowKitchen
                 SetText(interactionHint, hud.hint);
             }
 
-            bool workVisible = interaction && hud.workVisible;
-            SetActive(workTrack, workVisible);
-            SetActive(workFill, workVisible);
-            if (workVisible) SetFill(workFill, Mathf.Clamp01(hud.workProgress));
 
             SetActive(heldCard, bottomHud);
             SetActive(heldCardShadow, bottomHud);
@@ -349,8 +343,6 @@ namespace MeowKitchen
             interactionCardShadow = Find<RectTransform>(f + HudLayout.InteractionCard + HudLayout.ShadowSuffix);
             interactionTarget = Find<Text>(f + HudLayout.InteractionTarget);
             interactionHint = Find<Text>(f + HudLayout.InteractionHint);
-            workTrack = Find<RectTransform>(f + HudLayout.WorkTrack);
-            workFill = Find<Image>(f + HudLayout.WorkFill);
 
             heldCard = Find<RectTransform>(f + HudLayout.HeldCard);
             heldCardShadow = Find<RectTransform>(f + HudLayout.HeldCard + HudLayout.ShadowSuffix);

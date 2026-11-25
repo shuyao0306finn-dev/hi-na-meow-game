@@ -112,6 +112,11 @@ namespace MeowKitchen
                 }
                 stations.Add(marker.spot, target);
             }
+            foreach(var spot in new[]{Spot.StrawberryShelf,Spot.HamShelf}){
+                var station=stations[spot];var appliance=station.binding.transform.parent;
+                var hit=appliance.GetComponent<KitchenApplianceTarget>();if(!hit)hit=appliance.gameObject.AddComponent<KitchenApplianceTarget>();hit.station=station;
+                station.sceneBinding=null;
+            }
             foreach (Spot spot in Enum.GetValues(typeof(Spot)))
                 if (!stations.ContainsKey(spot)) throw new InvalidOperationException("Missing kitchen station: " + spot);
 

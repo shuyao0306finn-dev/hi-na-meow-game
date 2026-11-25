@@ -496,12 +496,12 @@
       "id": "TUT-09",
       "sourceId": "TUT-09",
       "stage": "firstOrder",
-      "trigger": "首条评价未读",
-      "title": "打开「店铺评价」看看",
-      "hint": "平板红点提示有新消息",
-      "target": "平板入口→店铺评价图标，按页面切换",
-      "dialogue": "有客人留言啦！点开平板的店铺评价，看看第一位客人给咱写了什么喵。",
-      "completion": "该条实际展示并已读，可留到收工",
+      "trigger": "首条评价已生成，首次查看提示未完成",
+      "title": "打开「小喵信箱」看看",
+      "hint": "红点表示有等待回复的评价",
+      "target": "平板入口→小喵信箱图标，按页面切换",
+      "dialogue": "有客人留言啦！点开平板的小喵信箱，看看第一位客人给咱写了什么喵。",
+      "completion": "该条实际展示即完成本段，可留到收工；阅读不改变回复状态",
       "practiceStage": 0,
       "namePrompt": "",
       "operationNumber": 0
@@ -528,8 +528,8 @@
       "title": "隐藏",
       "hint": "隐藏",
       "target": "隐藏",
-      "dialogue": "火腿、肉松、草莓酱、奶油和巧克力碎，今天这五样大锤都免费教您喵。",
-      "completion": "确认最后一句，一次性免费解锁五项。卡片变灰打勾。这一步只改菜谱解锁",
+      "dialogue": "火腿、肉松、草莓、稀奶油和巧克力碎，今天这五样原料大锤都免费教您喵。打开上新，逐个点亮五张卡片，学会了再去订货。",
+      "completion": "在上新逐张点击免费学会五项，以真实已学集合全部完成为准；不收费、不发货。",
       "practiceStage": 0,
       "namePrompt": "",
       "operationNumber": 0
@@ -611,7 +611,7 @@
       "trigger": "米吃饱点单且缺草莓酱原料",
       "title": "去仓库篮子拿一颗草莓",
       "hint": "上新、订货并收货后，空手按 F 拿取",
-      "target": "仓库草莓篮子",
+      "target": "仓库草莓篮子的实际取料点",
       "dialogue": "老板老板，甜口登场！先空手去仓库篮子，拿一颗草莓来，大锤带您见识个厉害的！",
       "completion": "整颗草莓到手",
       "practiceStage": 0,
@@ -622,12 +622,12 @@
       "id": "TUT-COLD-02A",
       "sourceId": "TUT-COLD-02A",
       "stage": "thirdOrder",
-      "trigger": "首次持草莓，神奇冰箱未介绍",
+      "trigger": "首日第三位顾客抵达点单台、订单生效，神奇冰箱尚未介绍；不要求先持草莓",
       "title": "隐藏",
       "hint": "隐藏",
       "target": "隐藏",
       "dialogue": "老板老板！请看咱们店的镇店之宝——神！奇！的！冰！箱！大锤第一次见，嘴张得差点吞下一整张饼喵！",
-      "completion": "最后气泡继续后提示放入草莓；已放入则直接加工",
+      "completion": "读完按实际物料状态提示拿草莓、放入或加工；每局只介绍一次",
       "practiceStage": 0,
       "namePrompt": "",
       "operationNumber": 0
@@ -731,6 +731,22 @@
       "operationNumber": 0
     },
     {
+      "id": "TXT-END-FEE-01",
+      "sourceId": "TXT-END-FEE-01",
+      "stage": "closing",
+      "title": "房租水电已付100小鱼干",
+      "hint": "每回合收工自动扣一次，不用手动支付",
+      "dialogue": "老板老板，三单圆满收工啦！先别把小鱼干一口气数进被窝喵——房租和水电也来排队啦。／每天收工合计100小鱼干，刚才大锤已经帮您记到账上，不用再点支付！照亮小店、让锅锅开工，也得给它们交点伙食费嘛。／剩下{余额}小鱼干，进度也会自动保存。明天咱们继续把小日子烙得香喷喷！"
+    },
+    {
+      "id": "TXT-DAY-SUMMARY",
+      "sourceId": "TXT-DAY-SUMMARY",
+      "stage": "closing",
+      "title": "今日账本",
+      "hint": "查看本日实收、费用、余额、接待人数与评分；关闭后继续收工",
+      "dialogue": "今天的账本准备好啦，老板来看看喵！"
+    },
+    {
       "id": "TXT-END-01",
       "sourceId": "TXT-END-01",
       "stage": "closing",
@@ -752,7 +768,7 @@
       "title": "隐藏",
       "hint": "隐藏",
       "target": "隐藏",
-      "dialogue": "老板老板！有空去平板看看客人留下的话，也瞧瞧咱们的人气榜喵。大锤先把期待的小爪爪搓起来！",
+      "dialogue": "老板老板！有空去平板看看客人留下的话，也瞧瞧咱们的满意度大赛喵。大锤先把期待的小爪爪搓起来！",
       "completion": "非强制，继续后仍在收工，可自由选择",
       "practiceStage": 0,
       "namePrompt": "",
@@ -814,5 +830,20 @@
       "namePrompt": "",
       "operationNumber": 0
     }
-  ]
+  ,
+{
+  "id": "TUT-FREEZER",
+  "sourceId": "TUT-FREEZER",
+  "stage": "secondOrder",
+  "trigger": "实际收货后首次取冷冻原料，冰柜尚未打开",
+  "title": "去冷冻柜取原料吧！",
+  "hint": "对准仓库冷冻柜，短按 F 打开；空手取火腿",
+  "target": "仓库冷冻柜的实际交互区",
+  "dialogue": "冷冻原料已经收好啦！先空手去仓库冷冻柜，对准柜子按 F 打开，再拿一份火腿喵。",
+  "completion": "实际打开冷冻柜；取料由真实库存与手持状态决定",
+  "practiceStage": 0,
+  "namePrompt": "",
+  "operationNumber": 0
+}
+]
 }

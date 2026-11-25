@@ -37,6 +37,7 @@ namespace MeowKitchen
             if (coldStorageView == null || ColdStorageOpen) return false;
             if (FirstDayModalOpen || !started || menuOpen || (tablet != null && tablet.IsOpen)) return false;
             coldStorageView.Open();
+            artistTutorial?.NotifyFreezerOpened();
             return true;
         }
 
