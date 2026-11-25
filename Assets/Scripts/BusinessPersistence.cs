@@ -23,7 +23,7 @@ namespace MeowKitchen {
  [Serializable] public sealed class SlotSnapshot {public Spot spot;public ItemSnapshot item;}
  [Serializable] public sealed class PanSnapshot {public Spot spot;public ItemSnapshot cake;public float elapsed;}
  [Serializable] public sealed class SupplyLineSnapshot {public SupplySku sku;public int packs;}
- [Serializable] public sealed class SupplySnapshot {public string id,roundId;public int paid,sequence;public List<SupplyLineSnapshot> lines=new List<SupplyLineSnapshot>();public Ingredient[] unlocked;}
+ [Serializable] public sealed class SupplySnapshot {public string id,roundId;public int paid,sequence,quantityVersion;public List<SupplyLineSnapshot> lines=new List<SupplyLineSnapshot>();public Ingredient[] unlocked;}
  [Serializable] public sealed class ReviewSnapshot {
   public string reviewId,orderId,customerId,customerName,comment,photoKey,replyText;public int stars,sequence,day;public bool wrong,burnt,late;public float waiting;public RecipeSnapshot[] ingredients;
   public int minuteOfDay,replyDay,replyMinuteOfDay;public string replyRequestId;public ReviewSourceChannel channel;

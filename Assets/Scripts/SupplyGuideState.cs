@@ -26,7 +26,7 @@ namespace MeowKitchen
         public const string Sup03Text =
             "火腿、肉松、草莓酱、奶油和巧克力碎，今天这五样大锤都免费教您喵。";
         public const string Sup04Text =
-            "会做了也得有原料喵。打开平板的「订货」。／看这儿，点加号或减号选数量，这几样可以先各来一包。看好总价，再点「确认下单」。";
+            "会做了也得有原料喵。打开平板的「订货」。／看这儿，点加号或减号按份选数量，缺多少补多少。看好总价，再点「确认下单」。";
         public const string Sup05Text =
             "货箱到补货处啦。关上平板，跟着箭头过去，对准箱子按 F 就能收货。";
         public const string Sup06Text =

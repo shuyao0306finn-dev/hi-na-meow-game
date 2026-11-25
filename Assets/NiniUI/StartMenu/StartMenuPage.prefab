@@ -296,6 +296,7 @@ MonoBehaviour:
   openBusinessButton: {fileID: 7683436127727777731}
   settingsButton: {fileID: 2579949497376735756}
   backgroundImage: {fileID: 2642735056447812964}
+  font: {fileID: 12800000, guid: 833e8878363888e45a15df0fdc93fb13, type: 3}
   onOpenBusinessRequested:
     m_PersistentCalls:
       m_Calls: []

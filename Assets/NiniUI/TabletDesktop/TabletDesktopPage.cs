@@ -3,6 +3,8 @@ using System.Collections;
 using System.Globalization;
 using UnityEngine;
 using UnityEngine.UI;
+using NiniUI.BasicMotion;
+using System.Linq;
 
 namespace NiniUI.TabletDesktop
 {
@@ -13,19 +15,24 @@ namespace NiniUI.TabletDesktop
         public Button[] actionButtons;
         [Min(1)] public long dailyIncomeTarget = 500;
         public TabletDesktopActionEvent onActionRequested = new TabletDesktopActionEvent();
-        public bool Busy { get; private set; }
+        public bool Busy => Effects!=null&&Effects.Any(e=>e.Busy);
+        public BasicButtonInteraction[] Effects {get;private set;}
         public float IncomeRatio { get; private set; }
         TabletDesktopSnapshot snapshot = new TabletDesktopSnapshot();
         long displayedMinute = long.MinValue;
 
         void Awake()
         {
+            Effects=new BasicButtonInteraction[actionButtons.Length];
             for (int i = 0; i < actionButtons.Length; i++)
             {
                 var action = (TabletDesktopAction)i;
                 var button = actionButtons[i];
-                button.onClick.AddListener(() => Request(button, action));
+                Effects[i]=PageButtonMotion.Bind(button,()=>{if(snapshot.canInteract)onActionRequested.Invoke(action);});
+                button.onClick.AddListener(SetInteraction);
             }
+            PageButtonMotion.Display((RectTransform)dayText.transform);
+            PageButtonMotion.Display((RectTransform)clockText.transform);
         }
 
         void OnEnable() { RefreshRealClock(true); SetInteraction(); }
@@ -61,39 +68,12 @@ namespace NiniUI.TabletDesktop
 
         void SetInteraction()
         {
-            foreach (var button in actionButtons) button.interactable = snapshot.canInteract && !Busy;
-        }
-
-        void Request(Button button, TabletDesktopAction action)
-        {
-            if (!isActiveAndEnabled || Busy || !snapshot.canInteract || !button.interactable) return;
-            StartCoroutine(Press(button, action));
-        }
-
-        IEnumerator Press(Button button, TabletDesktopAction action)
-        {
-            Busy = true;
-            SetInteraction();
-            float elapsed = 0;
-            while (elapsed < .24f)
-            {
-                elapsed += Time.unscaledDeltaTime;
-                float scale = 1 + .08f * Mathf.Sin(Mathf.Clamp01(elapsed / .24f) * Mathf.PI);
-                button.transform.localScale = Vector3.one * scale;
-                yield return null;
-            }
-            button.transform.localScale = Vector3.one;
-            Busy = false;
-            SetInteraction();
-            // The tablet is already a pause layer. Navigate after visible feedback.
-            onActionRequested.Invoke(action);
+            for(int i=0;i<actionButtons.Length;i++)actionButtons[i].interactable=snapshot.canInteract&&(!Busy||Effects[i].Busy);
         }
 
         void OnDisable()
         {
-            StopAllCoroutines();
-            Busy = false;
-            foreach (var button in actionButtons) if (button) button.transform.localScale = Vector3.one;
+            if(Effects!=null)foreach(var effect in Effects)effect.CancelPending();
         }
 
         public static string DayNumber(int day)

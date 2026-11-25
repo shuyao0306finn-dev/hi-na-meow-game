@@ -10,6 +10,9 @@ namespace MeowKitchen {
  Directory.CreateDirectory(EvidenceDirectory);
  var stack=new System.Collections.Generic.Stack<IEnumerator>();stack.Push(CheckTutorialIntegration());
  while(stack.Count>0){var check=stack.Peek();bool more;try{more=check.MoveNext();}catch(Exception e){Debug.LogException(e);FinishSmoke(false,e.ToString());yield break;}if(!more){stack.Pop();continue;}if(check.Current is IEnumerator nested){stack.Push(nested);continue;}yield return check.Current;}
+ if(Array.IndexOf(Environment.GetCommandLineArgs(),"-recipe-style-only")>=0){FinishSmoke(true,"Recipe footer style only: ZCOOL font, light fill, thin brown outline and visual comparison with adjacent native buttons.");yield break;}
+ if(Array.IndexOf(Environment.GetCommandLineArgs(),"-recipe-cat-motion-only")>=0){FinishSmoke(true,"Focused recipe ZCOOL font and four cat-card interactions, selection callbacks and cancellation.");yield break;}
+ if(Array.IndexOf(Environment.GetCommandLineArgs(),"-ordering-buttons-only")>=0){FinishSmoke(true,"Focused ordering, learned-only list, portion payments, saved reservations, four start/eight tablet motions and new food icons/stock colours.");yield break;}
  if(Array.IndexOf(Environment.GetCommandLineArgs(),"-playtest-feedback-only")>=0){FinishSmoke(true,"Focused reported feedback: appliance body hit/reach, scene-backed pages, arrival-triggered magic fridge and Wang closing flow.");yield break;}
  if(Array.IndexOf(Environment.GetCommandLineArgs(),"-processing-ui-only")>=0){FinishSmoke(true,"Delivered processing UI reads real two-second operations, both stoves, both extinguishers, portable mixing, wash and pause/completion; processing-only checks.");yield break;}
  if(Array.IndexOf(Environment.GetCommandLineArgs(),"-new-items-ui-only")>=0||Array.IndexOf(Environment.GetCommandLineArgs(),"-fridge-guidance-fix-only")>=0){FinishSmoke(true,"Focused current changes: free card learning and/or restored safety/payment guidance with real fridge/freezer interaction bindings.");yield break;}
@@ -90,6 +93,9 @@ namespace MeowKitchen {
  artistTutorial.Adapter.page.Advance();yield return null;}
  }
  IEnumerator CheckTutorialIntegration(){
+ if(Array.IndexOf(Environment.GetCommandLineArgs(),"-recipe-style-only")>=0){yield return CheckRecipeCatMotion();yield break;}
+ if(Array.IndexOf(Environment.GetCommandLineArgs(),"-recipe-cat-motion-only")>=0){yield return CheckRecipeCatMotion();yield break;}
+ if(Array.IndexOf(Environment.GetCommandLineArgs(),"-ordering-buttons-only")>=0){yield return CheckOrderingButtons();yield break;}
  if(Array.IndexOf(Environment.GetCommandLineArgs(),"-playtest-feedback-only")>=0){yield return CheckPlaytestFeedback();yield break;}
  if(Array.IndexOf(Environment.GetCommandLineArgs(),"-processing-ui-only")>=0){yield return CheckProcessingUi();yield break;}
  if(Array.IndexOf(Environment.GetCommandLineArgs(),"-new-items-ui-only")>=0){yield return CheckNewItemsIntegration();yield break;}

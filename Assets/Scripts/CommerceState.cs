@@ -9,7 +9,7 @@ namespace MeowKitchen
     /// </summary>
     public enum SupplySku { Flour, Potato, Ham, Floss, Strawberry, Chocolate, Cream }
 
-    /// <summary>购物车里的一行：数量是<b>包数</b>，不是份数。正整数。</summary>
+    /// <summary>购物车里的一行：数量为原料份数。packs 字段名仅为旧调用与存档兼容。</summary>
     public sealed class CartLine
     {
         public readonly SupplySku sku;
@@ -39,10 +39,10 @@ namespace MeowKitchen
     ///
     /// 合同（冻结点④）：
     ///   Stock = 原料份数（不是罐内加料次数）
-    ///   SKU flour: packPrice=20, unitsPerPack=4；其余六项 20 / 2
-    ///   购物车数量 = 包数；总价 = sum(包数*20)
+    ///   面粉每份5，其余六种每份10；购买、预留和收箱统一为份
+    ///   面粉上限30，其余20；总价 = sum(原料份数*对应单份价)
     ///   下单允许赊账；扣款后≤-300进入破产且不生成可收货箱
-    ///   对箱短按 F：每料库存 += 包数*unitsPerPack；BoxWaiting→Idle，箱子消失
+    ///   对箱短按 F：每料库存 += 该原料购买份数；BoxWaiting→Idle，箱子消失
     ///   解锁：Potato 已有；其余五项教学免费，扣 0，只执行一次，不增加库存
     ///   正式开局 balance=200；-299可继续，≤-300终止营业
     /// </summary>
@@ -50,9 +50,9 @@ namespace MeowKitchen
     {
         public const int UnlockPrice = 0;
         public const int PackPrice = 20;
-        public const int FlourUnitsPerPack = 4;
-        public const int OtherUnitsPerPack = 2;
-        /// <summary>单行包数上限：它让 sum(packs*price) 在 long 里安全，也让 UI 的输入框有上界。</summary>
+        public const int FlourUnitsPerPack = 1;
+        public const int OtherUnitsPerPack = 1;
+        /// <summary>旧调用兼容常量；正式限购按 CapacityOf 与 AvailableSpace 判定。</summary>
         public const int MaxPacksPerLine = 999;
 
         readonly KitchenModel model;
@@ -85,7 +85,10 @@ namespace MeowKitchen
             return sku == SupplySku.Flour ? FlourUnitsPerPack : OtherUnitsPerPack;
         }
 
-        public static int PackPriceOf(SupplySku sku) { return PackPrice; }
+        public static int PackPriceOf(SupplySku sku) { return sku==SupplySku.Flour?5:10; }
+        public static int CapacityOf(SupplySku sku)=>sku==SupplySku.Flour?30:20;
+        public int ReservedOf(SupplySku sku)=>box?.PacksOf(sku)??0;
+        public int AvailableSpace(SupplySku sku)=>Math.Max(0,CapacityOf(sku)-StockOf(sku)-ReservedOf(sku));
 
         /// <summary>SKU ↔ 食材。Flour 没有对应食材（面粉是独立计数），所以返回 false。</summary>
         public static bool TryIngredientOf(SupplySku sku, out Ingredient id)
@@ -159,9 +162,10 @@ namespace MeowKitchen
             for (int i = 0; i < cart.Count; i++) {
                 CartLine line = cart[i];
                 if (line == null) { reason = "购物车里有一行是空的。"; return -1; }
-                if (line.packs <= 0) { reason = "包数必须是正整数。"; return -1; }
-                if (line.packs > MaxPacksPerLine) { reason = "单行包数太多，请分开下。"; return -1; }
-                total += (long)line.packs * PackPrice;
+                if(!Enum.IsDefined(typeof(SupplySku),line.sku)){reason="原料编号无效。";return -1;}
+                if (line.packs <= 0) { reason = "原料份数必须是正整数。"; return -1; }
+                if (line.packs > CapacityOf(line.sku)) { reason = "这份原料快住不下啦，先腾点位置再来喵！"; return -1; }
+                total += (long)line.packs * PackPriceOf(line.sku);
                 if (total > int.MaxValue) { reason = "总价超出可结算范围。"; return -1; }
             }
             if (total <= 0) { reason = "总价必须为正。"; return -1; }
@@ -175,29 +179,16 @@ namespace MeowKitchen
             string why;
             long total = TotalPriceOf(cart, out why);
             if (total < 0) { reason = why; return false; }
-            var coldPacks = new Dictionary<SupplySku, int>();
+            var quantities = new Dictionary<SupplySku, long>();
             for (int i = 0; i < cart.Count; i++) {
+                long count;quantities.TryGetValue(cart[i].sku,out count);quantities[cart[i].sku]=count+cart[i].packs;
                 Ingredient id;
                 if (!TryIngredientOf(cart[i].sku, out id)) continue;  // 面粉不需要解锁
                 if (!unlocked.Contains(id)) { reason = UsesLockedName(cart[i].sku) + "还没解锁，先去平板上新里学。"; return false; }
-                if (IntroduceAndFridgeContract.IsCold(id)) {
-                    int n;
-                    coldPacks.TryGetValue(cart[i].sku, out n);
-                    coldPacks[cart[i].sku] = n + cart[i].packs;
-                }
             }
-            if (box != null) { reason = "先收取现有箱子，再下新的单。"; return false; }
-            foreach (KeyValuePair<SupplySku, int> pair in coldPacks) {
-                Ingredient id;
-                if (!TryIngredientOf(pair.Key, out id)) continue;
-                long reserved = model.ColdReservedOf(id);
-                long add = (long)pair.Value * UnitsPerPack(pair.Key);
-                if (model.ColdStockOf(id) + add + reserved > KitchenModel.ColdCapacityPerItem) {
-                    reason = NameOf(pair.Key) + "冷冻柜放不下：现有 " + model.ColdStockOf(id)
-                        + " 份，待收占 " + reserved + " 份，这单还要 " + add + " 份，上限 "
-                        + KitchenModel.ColdCapacityPerItem + " 份。";
-                    return false;
-                }
+            if (box != null) { reason = "上一箱原料还在窗口等您，先按F收货喵！"; return false; }
+            foreach(var pair in quantities) {
+                if(pair.Value>AvailableSpace(pair.Key)){reason="这份原料快住不下啦，先腾点位置再来喵！";return false;}
             }
             if(model.Business!=null&&(model.Business.Bankrupt||model.Business.SaveBlocked)){reason="当前不能订货。";return false;}
             reason = "";
@@ -249,9 +240,9 @@ namespace MeowKitchen
             // 先把所有增量算出来并验溢出，全部通过才落账——失败必须零修改。
             var pending = new Dictionary<SupplySku, long>();
             foreach (KeyValuePair<SupplySku, int> pair in box.packs) {
-                long add = (long)pair.Value * UnitsPerPack(pair.Key);
+                long add = pair.Value;
                 long have = StockOf(pair.Key);
-                if (have + add > int.MaxValue) { reason = NameOf(pair.Key) + "补货后数量超出上限。"; return false; }
+                if (have + add > CapacityOf(pair.Key)) { reason = NameOf(pair.Key) + "补货后数量超出上限。"; return false; }
                 Ingredient coldId;
                 if (TryIngredientOf(pair.Key, out coldId) && IntroduceAndFridgeContract.IsCold(coldId)) {
                     // 收箱时这只箱子的预留会同时释放，容量只按当前实物 + 本箱增量判断。

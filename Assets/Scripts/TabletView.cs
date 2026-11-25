@@ -52,17 +52,6 @@ namespace MeowKitchen
         Button vol0, volMinus, volPlus, vol100;
         float volumeBarWidth;
 
-        // 订货
-        readonly RectTransform[] supplyRows = new RectTransform[7];
-        readonly Text[] supplyNames = new Text[7];
-        readonly Text[] supplyStocks = new Text[7];
-        readonly Text[] supplyQtys = new Text[7];
-        readonly Button[] supplyMinus = new Button[7];
-        readonly Button[] supplyPlus = new Button[7];
-        Text supplyTotal, supplyNote;
-        Button supplySubmit;
-
-
         /// <summary>门店配色，取自 <c>KitchenHud</c> 的 ink / muted / green / accent（M-06 观感一致）。</summary>
         static readonly Color Ink = new Color(0.18f, 0.25f, 0.22f);
         static readonly Color Muted = new Color(0.42f, 0.46f, 0.40f);
@@ -105,6 +94,7 @@ namespace MeowKitchen
         {
             game.reviewsUi?.CloseForReset();
             game.newItemsUi?.CloseForReset();
+            game.orderingUi?.CloseForReset();
 
             if (frame != null) frame.gameObject.SetActive(false);
             if (scrimRoot != null) scrimRoot.gameObject.SetActive(false);
@@ -159,22 +149,6 @@ namespace MeowKitchen
             RectTransform bar = Find<RectTransform>(st + "/" + TabletLayout.TabletUi.VolumeBar);
             volumeBarWidth = bar != null ? bar.rect.width : 0f;
 
-            string sp = PagePath(TabletApp.Supply);
-            for (int i = 0; i < 7; i++)
-            {
-                string row = sp + "/" + TabletLayout.TabletUi.RowPrefix + i;
-                supplyRows[i] = Find<RectTransform>(row);
-                supplyNames[i] = Find<Text>(row + "/" + TabletLayout.TabletUi.RowName);
-                supplyStocks[i] = Find<Text>(row + "/" + TabletLayout.TabletUi.RowStock);
-                supplyQtys[i] = Find<Text>(row + "/" + TabletLayout.TabletUi.RowQty);
-                supplyMinus[i] = Find<Button>(row + "/" + TabletLayout.TabletUi.RowMinus);
-                supplyPlus[i] = Find<Button>(row + "/" + TabletLayout.TabletUi.RowPlus);
-            }
-            supplyTotal = Find<Text>(sp + "/" + TabletLayout.TabletUi.Total);
-            supplyNote = Find<Text>(sp + "/" + TabletLayout.TabletUi.Note);
-            supplySubmit = Find<Button>(sp + "/" + TabletLayout.TabletUi.Submit);
-
-
         }
 
         static string PagePath(TabletApp app)
@@ -222,24 +196,6 @@ namespace MeowKitchen
             if (volPlus != null) volPlus.onClick.AddListener(() => { if (game != null) game.SetMusicVolume(Mathf.Min(100, game.pref.musicVolume + 10)); });
             if (vol100 != null) vol100.onClick.AddListener(() => { if (game != null) game.SetMusicVolume(100); });
 
-            // 订货页：加减只动购物车；下单只走 TabletCart.TrySubmit → CommerceState。
-            for (int i = 0; i < 7; i++)
-            {
-                int index = i;
-                if (supplyMinus[i] != null) supplyMinus[i].onClick.AddListener(() => { if (game != null) game.cart.Remove((SupplySku)index); });
-                if (supplyPlus[i] != null) supplyPlus[i].onClick.AddListener(() => { if (game != null) game.cart.Add((SupplySku)index); });
-            }
-            if (supplySubmit != null) supplySubmit.onClick.AddListener(SubmitOrder);
-        }
-
-        void SubmitOrder()
-        {
-            if (game == null) return;
-            // I-06：已有待收箱时按钮是禁用的，走不到这里；模型层仍会再拒一次（V7 模型用例保留）。
-            string why;
-            if (game.cart.TrySubmit(game.model.commerce, out why))
-                game.model.message = "下单成功；去补货窗对着箱子按 F。";
-            else game.model.message = why;
         }
 
         // ── 每帧刷新 ────────────────────────────────────────────────────
@@ -289,7 +245,7 @@ namespace MeowKitchen
             if (desktopOpen) RefreshDesktop();
             else if (tablet.Current == TabletApp.Settings) RefreshSettings();
 
-            else if (tablet.Current == TabletApp.Supply) RefreshSupply();
+
         }
 
         void RefreshDesktop()
@@ -334,45 +290,6 @@ namespace MeowKitchen
             if (vol100 != null) vol100.interactable = game.pref.musicVolume < 100;
         }
 
-        void RefreshSupply()
-        {
-            bool economy = game.model.EconomyEnabled;
-            for (int i = 0; i < 7; i++)
-            {
-                SupplySku sku = (SupplySku)i;
-                int packs = game.cart.PacksOf(sku);
-                // S2 截图复核发现的漏项：builder 建了 RowName 节点，但这里从没写过内容，
-                // 七行首列全是空白（vision 读图时首列读不出商品名）。名称是静态的，写一次即可。
-                if (supplyNames[i] != null) supplyNames[i].text = CommerceState.NameOf(sku);
-                if (supplyStocks[i] != null)
-                    supplyStocks[i].text = economy ? "库存 " + game.model.commerce.StockOf(sku) : "旧模式无库存";
-                if (supplyQtys[i] != null) supplyQtys[i].text = packs + " 包";
-                if (supplyMinus[i] != null) supplyMinus[i].interactable = economy && packs > 0;
-                if (supplyPlus[i] != null) supplyPlus[i].interactable = economy && packs < CommerceState.MaxPacksPerLine;
-            }
-
-            string why;
-            long total = game.cart.Total(out why);
-            if (supplyTotal != null)
-                supplyTotal.text = total < 0
-                    ? "合计 —　·　现有 " + game.model.balance + " 条"
-                    : "合计 " + total + " 条　·　现有 " + game.model.balance + " 条";
-
-            bool blocked = economy && game.model.commerce.BoxWaiting;
-            if (supplyNote != null)
-            {
-                supplyNote.text = !economy ? "当前是旧试作模式，没有订货流程。"
-                    : blocked ? "已有待收的箱子：先去补货窗按 F 收掉，再下新的单。"
-                    : "面粉 1 包 20 条 · 可用 4 次；其余 1 包 20 条 · 可用 2 次。";
-            }
-            if (supplySubmit != null)
-            {
-                var label = FindLabel(supplySubmit);
-                if (label != null) label.text = blocked ? "先收现有箱子" : "下单";
-                // I-06：真禁用。旧版是可点、靠 TrySubmit 拒绝。
-                supplySubmit.interactable = economy && !blocked && total > 0;
-            }
-        }
 
     }
 }

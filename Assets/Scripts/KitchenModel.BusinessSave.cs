@@ -36,7 +36,7 @@ namespace MeowKitchen {
  }
  public sealed partial class CommerceState {
   public SupplySnapshot Capture(){
-   var snapshot=new SupplySnapshot{roundId=roundId,sequence=boxSeq,unlocked=unlocked.ToArray()};
+   var snapshot=new SupplySnapshot{roundId=roundId,sequence=boxSeq,quantityVersion=2,unlocked=unlocked.ToArray()};
    if(box!=null){snapshot.id=box.boxId;snapshot.paid=box.paid;foreach(var line in box.packs)snapshot.lines.Add(new SupplyLineSnapshot{sku=line.Key,packs=line.Value});}
    return snapshot;
   }
@@ -44,7 +44,9 @@ namespace MeowKitchen {
    if(snapshot==null)throw new ArgumentException("Missing supply state.");
    roundId=snapshot.roundId;boxSeq=snapshot.sequence;unlocked.Clear();foreach(var item in snapshot.unlocked)unlocked.Add(item);
    box=string.IsNullOrEmpty(snapshot.id)?null:new SupplyBox(snapshot.id,snapshot.paid);
-   if(box!=null)foreach(var line in snapshot.lines)box.packs.Add(line.sku,line.packs);events.Clear();
+   // Only legacy save migration retains the historical packaging conversion.
+   // New purchases and all subsequent snapshots store actual portions directly.
+   if(box!=null)foreach(var line in snapshot.lines)box.packs.Add(line.sku,checked(line.packs*(snapshot.quantityVersion<2?(line.sku==SupplySku.Flour?4:2):1)));events.Clear();
   }
  }
 }

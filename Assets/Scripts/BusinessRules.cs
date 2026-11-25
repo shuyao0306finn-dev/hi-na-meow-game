@@ -28,6 +28,7 @@ namespace MeowKitchen {
   public List<string> completedNotices=new List<string>();
   public List<MailboxCommit> mailboxCommits=new List<MailboxCommit>();
   public List<IngredientLearningReceipt> learningReceipts=new List<IngredientLearningReceipt>();
+  public List<OrderingReceipt> orderingReceipts=new List<OrderingReceipt>();
   public BusinessSummary summary;
  }
  public sealed class RankRow {public string id,name,score,rank;public bool ownShop;}

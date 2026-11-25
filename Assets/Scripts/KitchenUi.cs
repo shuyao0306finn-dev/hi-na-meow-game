@@ -101,6 +101,7 @@ namespace MeowKitchen
                 game.InstallRankingsUi(canvas, view);
                 game.InstallReviewsUi(canvas, view);
                 game.InstallNewItemsUi(canvas, view);
+                game.InstallOrderingUi(canvas, view);
             }
 
             // M4-S1：冷冻柜整页和 HUD/平板同一 Canvas，先装好再进开场/选猫分支。

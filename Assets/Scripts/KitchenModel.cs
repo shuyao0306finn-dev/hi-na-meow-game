@@ -932,7 +932,7 @@ namespace MeowKitchen
             if (s == Spot.Flour) {
                 if (!CanTakeFlour) { message = useSharedBowl ? "拿空的白色小碗来取面粉。" : "拿空铁盆来取面粉。"; return false; }
                 int portions=Math.Max(1,held.selectedServings);
-                if (flourStock < portions) { message = "面粉不足，少调一份或去平板订货。"; return false; }
+                if (flourStock < portions) { message = "面粉见底啦！去平板「订货」买需要的份数，再到订货窗口收箱喵。"; return false; }
                 held.kind = Kind.FlourBowl;
                 held.batchServings=portions;
                 flourStock-=portions;

@@ -61,6 +61,10 @@ public static class CurrentKitchenBuild
         if(!newPage||!newPage.cardPrefab||!newPage.catalog)throw new InvalidOperationException("New items page bindings missing.");
         newPage.catalog.Validate();
         var processing=AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Resources/UI/ProcessingProgressView.prefab");
+        var ordering=AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Resources/UI/OrderingPage.prefab");
+        var orderingPage=ordering?ordering.GetComponent<NiniUI.Ordering.OrderingPage>():null;
+        if(!orderingPage||!orderingPage.catalog||!orderingPage.rowPrefab||orderingPage.catalog.ingredients.Count!=7||!Resources.Load<Sprite>("UI/StartButtons/Recipe"))
+            throw new InvalidOperationException("Ordering or start recipe button assets are incomplete.");
         var progress=processing?processing.GetComponent<NiniUI.ProcessingProgress.ProcessingProgressView>():null;
         if(!progress||!progress.track||!progress.catHead||!progress.content||!progress.track.paperAtlas)
             throw new InvalidOperationException("Delivered processing progress bindings missing.");

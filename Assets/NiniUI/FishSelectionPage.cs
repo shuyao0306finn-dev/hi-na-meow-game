@@ -6,6 +6,7 @@ using UnityEngine.UI;
 using UnityEngine.EventSystems;
 using Spine.Unity;
 using NiniUI.Shared;
+using NiniUI.BasicMotion;
 
 namespace NiniUI {
 public class FishSelectionPage : MonoBehaviour {
@@ -25,6 +26,8 @@ public class FishSelectionPage : MonoBehaviour {
  public InputField ShopName {get; private set;}
  public Button Confirm {get; private set;}
  public Button[] CardButtons {get; private set;}
+ public BasicButtonInteraction[] CardEffects {get; private set;}
+ public bool CardAnimating {get {if(CardEffects!=null)foreach(var effect in CardEffects)if(effect!=null&&effect.Busy)return true;return false;}}
  public bool Busy {get; private set;}
  Text status; FishSpineButton[] effects;
  void Awake(){ if(Application.isPlaying) Build(); }
@@ -50,19 +53,22 @@ public class FishSelectionPage : MonoBehaviour {
  public void Build(){
   for(int i=transform.childCount-1;i>=0;i--) {var child=transform.GetChild(i).gameObject;if(Application.isPlaying) Destroy(child);else DestroyImmediate(child);}
   Picture("FishBackground",background,transform,new Vector2(-2.5f,4.5f),new Vector2(1697,949));
-  effects=new FishSpineButton[4];CardButtons=new Button[4];
+  effects=new FishSpineButton[4];CardButtons=new Button[4];CardEffects=new BasicButtonInteraction[4];
   for(int i=0;i<4;i++){
    int index=i;effects[i]=SpineButton("FishCat"+(i+1),cards[i],new Vector2(i%2==0?-571:-143,i<2?165:-194),new Vector2(411,337));
    var graphic=effects[i].GetComponentInChildren<SkeletonGraphic>();var mat=new Material(cardGraphicMaterial);
-   // P2 fixes the four frame rectangles. Keep exported hover/press colour timing,
-   // but prevent whole-card scaling/shear from breaking the grid after hover.
+   // Keep the authored card geometry and selected appearance. The shared button
+   // template owns pointer feedback, so Spine must not scale/shear it a second time.
    graphic.UpdateLocal += renderer=>{var root=renderer.Skeleton.RootBone.Pose;root.ScaleX=1;root.ScaleY=1;root.ShearX=0;root.ShearY=0;};
    var tex=cards[i].atlasAssets[0].PrimaryMaterial.mainTexture;int pad=i==0?2:0;mat.SetVector("_CardUV",new Vector4((float)pad/tex.width,(float)pad/tex.height,(float)(pad+411)/tex.width,(float)(pad+337)/tex.height));graphic.material=mat;effects[i].cardMaterial=mat;
    if(i==2 && orangeWhiteAvatar){
     Picture("OrangeWhiteAvatar",orangeWhiteAvatar,effects[i].transform,new Vector2(-111.5f,80.5f),new Vector2(148,148));
     Label("OrangeWhiteName",orangeWhiteName,effects[i].transform,new Vector2(21,104.5f),new Vector2(138,56),41);
    }
-   var mark=Node("Selected",effects[i].transform,new Vector2(156,130),new Vector2(46,46));mark.gameObject.AddComponent<CanvasRenderer>();mark.gameObject.AddComponent<FishSelectionMark>().raycastTarget=false;effects[i].selectionMark=mark.gameObject;CardButtons[i]=effects[i].GetComponent<Button>();CardButtons[i].onClick.AddListener(()=>Select(index));
+   var mark=Node("Selected",effects[i].transform,new Vector2(156,130),new Vector2(46,46));mark.gameObject.AddComponent<CanvasRenderer>();mark.gameObject.AddComponent<FishSelectionMark>().raycastTarget=false;effects[i].selectionMark=mark.gameObject;CardButtons[i]=effects[i].GetComponent<Button>();
+   effects[i].pointerFeedback=false;
+   CardEffects[i]=PageButtonMotion.Bind(CardButtons[i],()=>Select(index));
+   CardButtons[i].onClick.AddListener(Refresh);
   }
   Picture("Tip",tip,transform,new Vector2(-407.5f,373),new Vector2(703,44));
   Picture("InputPanel",inputPanel,transform,new Vector2(441,148),new Vector2(651,369));
@@ -77,9 +83,11 @@ public class FishSelectionPage : MonoBehaviour {
   status.gameObject.SetActive(false);
   Select(0);Refresh();
  }
- public void Select(int index){if(Busy)return;Selected=index;for(int i=0;i<4;i++)effects[i].SetSelected(i==index);SelectionChanged?.Invoke(index);Refresh();}
+ public void Select(int index){if(Busy||CardAnimating||index<0||index>=4)return;Selected=index;for(int i=0;i<4;i++)effects[i].SetSelected(i==index);SelectionChanged?.Invoke(index);Refresh();}
  public void ShowFeedback(string message){status.gameObject.SetActive(true);status.text=message;}
- void Refresh(){if(Confirm==null||PlayerName==null||ShopName==null)return;Confirm.interactable=!Busy&&NiniNameRules.TryValidate(PlayerName.text,out _)&&NiniNameRules.TryValidate(ShopName.text,out _);if(status!=null)status.text="UI测试页 · 开张只发出接口请求，不改变游戏进度";}
+ void Refresh(){if(Confirm==null||PlayerName==null||ShopName==null)return;Confirm.interactable=!Busy&&!CardAnimating&&NiniNameRules.TryValidate(PlayerName.text,out _)&&NiniNameRules.TryValidate(ShopName.text,out _);for(int i=0;i<CardButtons.Length;i++)CardButtons[i].interactable=!Busy&&(!CardAnimating||CardEffects[i].Busy);if(status!=null)status.text="UI测试页 · 开张只发出接口请求，不改变游戏进度";}
+ void OnEnable(){Refresh();}
+ void OnDisable(){if(CardEffects!=null)foreach(var effect in CardEffects)if(effect)effect.CancelPending();}
  IEnumerator Submit(FishSpineButton button){if(Input.compositionString.Length>0||!NiniNameSession.Seed(PlayerName.text,ShopName.text))yield break;string boss=NiniNameSession.Boss,shop=NiniNameSession.Shop;Busy=true;PlayerName.interactable=ShopName.interactable=false;Refresh();var track=button.Play("pressed",false);float duration=track==null?.2f:track.Animation.Duration;yield return new WaitForSecondsRealtime(duration+.1f);CompletedClicks++;StartRequested?.Invoke(Selected,boss,shop);Busy=false;PlayerName.interactable=ShopName.interactable=true;button.ResetPose();Refresh();}
  IEnumerator Start(){
 

@@ -140,7 +140,7 @@ namespace MeowKitchen
     public static class IntroduceAndFridgeContract
     {
         public const int ColdSkuCount = 3;
-        public const int ColdCapacityPerItem = 10;
+        public const int ColdCapacityPerItem = 20;
         public const int ColdUnitsPerPack = CommerceState.OtherUnitsPerPack;
         public const float MagicFridgeProcessingSeconds = 2f;
         public const float MoveDistanceThreshold = 0.5f;
