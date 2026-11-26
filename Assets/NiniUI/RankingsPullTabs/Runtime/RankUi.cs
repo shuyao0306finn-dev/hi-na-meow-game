@@ -1,5 +1,6 @@
 using System;
 using NiniUI.BasicMotion;
+using MeowKitchen;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -26,7 +27,9 @@ namespace NiniUI.RankingsPullTabs
             var visual=Pic("Visual",hit.transform,sprite,w/2,h/2,w,h);visual.rectTransform.pivot=new Vector2(.5f,.5f);
             var button=hit.gameObject.AddComponent<Button>();button.targetGraphic=visual;button.transition=Selectable.Transition.None;var nav=button.navigation;nav.mode=Navigation.Mode.None;button.navigation=nav;
             var motion=hit.gameObject.AddComponent<BasicButtonInteraction>();motion.visualTarget=visual.rectTransform;motion.CaptureOriginalScale();motion.disabledFeedback=false;
-            button.onClick.AddListener(motion.PlayAndInvoke);motion.onActivated.AddListener(()=>action?.Invoke());return motion;
+            button.onClick.AddListener(motion.PlayAndInvoke);
+            motion.onActivated.AddListener(()=>{action?.Invoke();KitchenAudioUi.PlayAccepted(button,"ranking."+name);});
+            return motion;
         }
         public static void Clear(Transform parent){foreach(Transform t in parent){t.gameObject.SetActive(false);UnityEngine.Object.Destroy(t.gameObject);}}
     }

@@ -77,7 +77,6 @@ namespace MeowKitchen
             }
             var actual=Snapshot();Page.Resolve(request.RequestId,success,actual,error);
             if(success){game.ObserveAudioNow();game.RefreshVisuals(true);}
-            else KitchenAudioUi.Play("cold.transaction.failure");
         }
     }
 }

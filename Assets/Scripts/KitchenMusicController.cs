@@ -218,8 +218,10 @@ namespace MeowKitchen
             game.pref.bgmOn = MusicEnabled;
             game.pref.musicVolume = MusicVolumePercent;
 
-            // BGM only. Key SFX never pass through this setting or AudioListener.
+            // The settings label is a master sound control. Apply it explicitly to
+            // both buses without touching AudioListener or either transport.
             manager.SetMusicEnabled(MusicEnabled, MusicVolumePercent / 100f);
+            manager.SetSfxEnabled(MusicEnabled, MusicVolumePercent / 100f);
             CaptureSettingBaselines();
         }
 

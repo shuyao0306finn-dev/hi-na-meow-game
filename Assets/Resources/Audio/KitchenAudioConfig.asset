@@ -14,81 +14,83 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   sfx:
   - id: SFX-CUT
-    clip: {fileID: 0}
-    volume: 1
+    clip: {fileID: 8300000, guid: 84ee6000d44ad2441a8cbcec349f1b01, type: 3}
+    volume: 0.72
     spatialBlend: 1
     loop: 1
     notes: Continuous cutting; duration follows remaining gameplay progress.
   - id: SFX-FRY
-    clip: {fileID: 0}
-    volume: 1
+    clip: {fileID: 8300000, guid: 34155b1280f2c994d8c9c08db9dfa77a, type: 3}
+    volume: 0.65
     spatialBlend: 1
     loop: 1
     notes: Continuous stir-frying per pan; duration follows remaining progress.
   - id: SFX-PAN-SIZZLE
-    clip: {fileID: 0}
-    volume: 1
+    clip: {fileID: 8300000, guid: 7b32d9ddcc79cb8428654ec625557b7d, type: 3}
+    volume: 0.6
     spatialBlend: 1
     loop: 1
     notes: Per-pan sizzle from batter pour until removal or fire.
   - id: SFX-PAN-STATE
-    clip: {fileID: 0}
-    volume: 1
+    clip: {fileID: 8300000, guid: d68cbda43f0d24f46a13366ac4227fca, type: 3}
+    volume: 0.7
     spatialBlend: 1
     loop: 0
     notes: One-shot state transition; deduplicated by pan, cake and state.
   - id: SFX-PAN-FIRE
-    clip: {fileID: 0}
-    volume: 1
+    clip: {fileID: 8300000, guid: f142e5501114809479e5d325c2c24500, type: 3}
+    volume: 0.7
     spatialBlend: 1
     loop: 1
     notes: Looping fire until extinguished or cleared.
   - id: SFX-PICKUP
-    clip: {fileID: 0}
-    volume: 1
+    clip: {fileID: 8300000, guid: 87be0ce0a9c57c34eb6163414f4323ca, type: 3}
+    volume: 0.72
     spatialBlend: 1
     loop: 0
     notes: Successful pickup only.
   - id: SFX-PUTDOWN
-    clip: {fileID: 0}
-    volume: 1
+    clip: {fileID: 8300000, guid: 919f9469b9e432348b67c44358605a34, type: 3}
+    volume: 0.68
     spatialBlend: 1
     loop: 0
     notes: Successful placement only.
   - id: SFX-CREAM-WHIP
-    clip: {fileID: 0}
-    volume: 1
+    clip: {fileID: 8300000, guid: 93f4ba8b908fbf449848d0dd74b770a6, type: 3}
+    volume: 0.7
     spatialBlend: 1
     loop: 1
     notes: Continuous whipping; duration follows remaining progress.
   - id: SFX-TABLET-OPEN
-    clip: {fileID: 0}
-    volume: 1
+    clip: {fileID: 8300000, guid: bcc41330f3533974d90e011b2b53c1fc, type: 3}
+    volume: 0.68
     spatialBlend: 0
     loop: 0
     notes: Tablet closed-to-open transition only.
   - id: SFX-FREEZER-OPEN
-    clip: {fileID: 0}
-    volume: 1
+    clip: {fileID: 8300000, guid: 9d401bb9449b90d48b2a4d644cc09d31, type: 3}
+    volume: 0.65
     spatialBlend: 0
     loop: 0
     notes: Freezer closed-to-open transition only.
   - id: SFX-UI-CLICK
-    clip: {fileID: 0}
-    volume: 1
+    clip: {fileID: 8300000, guid: 60bb57318016ebe458e4d194ac109019, type: 3}
+    volume: 0.65
     spatialBlend: 0
     loop: 0
     notes: Accepted ordinary button click only.
   - id: SFX-CUSTOMER-ORDER
-    clip: {fileID: 0}
-    volume: 1
+    clip: {fileID: 8300000, guid: c37b1f72e515b284999a91a6983cc357, type: 3}
+    volume: 0.72
     spatialBlend: 1
     loop: 0
     notes: One per newly available order.
   - id: SFX-CASH-COLLECT
-    clip: {fileID: 0}
-    volume: 1
+    clip: {fileID: 8300000, guid: a3be15305fd298549af9ade4553a5e08, type: 3}
+    volume: 0.72
     spatialBlend: 1
     loop: 0
     notes: One per cash ledger collection.
+  typingClip: {fileID: 8300000, guid: 0b9df5b2744669d47ac4a0f8fa85198f, type: 3}
+  typingVolume: 0.6
   bgm: []

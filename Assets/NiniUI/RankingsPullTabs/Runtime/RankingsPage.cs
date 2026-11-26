@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using NiniUI.BasicMotion;
+using MeowKitchen;
 using UnityEngine;
 using UnityEngine.Events;
 using UnityEngine.UI;
@@ -94,7 +95,8 @@ namespace NiniUI.RankingsPullTabs
         }
         void ConfigureTab(BasicButtonInteraction tab,RankBoard board)
         {
-            tab.enabled=false;tab.Button.onClick.RemoveAllListeners();tab.Button.onClick.AddListener(()=>Switch(board));
+            tab.enabled=false;tab.Button.onClick.RemoveAllListeners();
+            tab.Button.onClick.AddListener(()=>KitchenAudioUi.Run(tab.Button,"ranking.tab."+board,()=>Switch(board)));
             tab.visualTarget.GetComponent<Image>().type=Image.Type.Sliced;
         }
         static void PullFrame(BasicButtonInteraction tab,bool selected)

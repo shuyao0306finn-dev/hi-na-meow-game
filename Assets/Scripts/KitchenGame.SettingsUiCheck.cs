@@ -21,7 +21,7 @@ namespace MeowKitchen
                 if (!more) break;
                 yield return check.Current;
             }
-            FinishSmoke(true, "Settings integration: title and tablet entry, real lights, BGM-only controls with independent SFX, slider/fill, persistence, defaults, animated return and cancelled close.");
+            FinishSmoke(true, "Settings integration: title and tablet entry, real lights, shared BGM/SFX sound controls, slider/fill, persistence, defaults, animated return and cancelled close.");
         }
 
         IEnumerator CheckSettingsUi()
@@ -33,8 +33,8 @@ namespace MeowKitchen
             if (input) input.enabled = false;
             var page = settingsUi.page;
             var musicDescription = page.transform.Find("SoundDescription").GetComponent<UnityEngine.UI.Text>();
-            KitchenChecks.Require(musicDescription.text.Contains("背景音乐") && musicDescription.text.Contains("操作提示音保持播放"),
-                "settings description explains BGM-only controls and independent operation sounds");
+            KitchenChecks.Require(musicDescription.text.Contains("背景音乐") && musicDescription.text.Contains("操作提示音"),
+                "settings description explains shared BGM and operation sound controls");
             var menu = openingMenu.GetComponentInChildren<NiniUI.StartMenu.StartMenuPage>(true);
             yield return CaptureOpening("设置检查_入口.png");
             Canvas.ForceUpdateCanvases();
@@ -55,12 +55,16 @@ namespace MeowKitchen
             KitchenChecks.Require(page.lightsMotion.completedAnimations > 0, "original Spine toggle completes while game is paused");
             ClickCookingHud(page.soundButton);
             page.volumeSlider.value = 37;
-            KitchenChecks.Require(!SettingsMasterAudio.Enabled && Mathf.Approximately(AudioListener.volume, 1f) && SettingsMasterAudio.Volume == 37,
-                "muted BGM retains the chosen volume and leaves the SFX listener audible");
+            yield return null;
+            KitchenChecks.Require(!SettingsMasterAudio.Enabled && Mathf.Approximately(AudioListener.volume, 1f) &&
+                SettingsMasterAudio.Volume == 37 && !AudioManager.SfxEnabled && Mathf.Approximately(AudioManager.SfxVolume, .37f),
+                "shared sound mute retains volume and silences the explicit SFX bus without touching AudioListener");
             ClickCookingHud(page.soundButton);
+            yield return null;
             KitchenChecks.Require(Mathf.Approximately(AudioListener.volume, 1f) && Mathf.Approximately(audioSource.volume, .25f) &&
-                SettingsMasterAudio.Enabled && SettingsMasterAudio.Volume == 37 && AudioManager != null,
-                "BGM settings keep independent operation sounds audible and use the unified manager");
+                SettingsMasterAudio.Enabled && SettingsMasterAudio.Volume == 37 && AudioManager.SfxEnabled &&
+                Mathf.Approximately(AudioManager.SfxVolume, .37f),
+                "shared sound settings restore both buses through the unified manager");
             // The real slider receives a pointer gesture through its existing input handler.
             var area = (RectTransform)page.volumeSlider.handleRect.parent;
             var pointer = new PointerEventData(EventSystem.current) { button = PointerEventData.InputButton.Left,

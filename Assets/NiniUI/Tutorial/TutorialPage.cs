@@ -49,11 +49,11 @@ namespace NiniUI.Tutorial
 
         void Awake()
         {
-            continueButton.onClick.AddListener(Advance);
-            skipButton.onClick.AddListener(OpenSkip);
-            skipCancelButton.onClick.AddListener(CancelSkip);
-            skipConfirmButton.onClick.AddListener(ConfirmSkip);
-            nameConfirmButton.onClick.AddListener(ConfirmName);
+            continueButton.onClick.AddListener(() => MeowKitchen.KitchenAudioUi.Run(continueButton, "tutorial.continue", Advance));
+            skipButton.onClick.AddListener(() => MeowKitchen.KitchenAudioUi.Run(skipButton, "tutorial.skip", OpenSkip));
+            skipCancelButton.onClick.AddListener(() => MeowKitchen.KitchenAudioUi.Run(skipCancelButton, "tutorial.skip-cancel", CancelSkip));
+            skipConfirmButton.onClick.AddListener(() => MeowKitchen.KitchenAudioUi.Run(skipConfirmButton, "tutorial.skip-confirm", ConfirmSkip));
+            nameConfirmButton.onClick.AddListener(() => MeowKitchen.KitchenAudioUi.Run(nameConfirmButton, "tutorial.name-confirm", ConfirmName));
             nameInput.characterLimit = 0;
             nameInput.onValueChanged.AddListener(_ => ValidateName());
         }
@@ -134,7 +134,7 @@ namespace NiniUI.Tutorial
                     string glyph = CurrentFullText.Substring(elements[next - 1], (next < elements.Length ? elements[next] : CurrentFullText.Length) - elements[next - 1]);
                     revealed = next; body.text = ElementPrefix(CurrentFullText, elements, revealed);
                     if (!string.IsNullOrWhiteSpace(glyph) && !char.IsPunctuation(glyph[0]) && Time.unscaledTime >= nextGlyphTime)
-                    { onGlyphRevealed.Invoke(glyph); nextGlyphTime = Time.unscaledTime + .045f; }
+                    { onGlyphRevealed.Invoke(glyph); nextGlyphTime = Time.unscaledTime + .0625f; }
                     if (revealed == elements.Length) FinishTyping();
                 }
             }
