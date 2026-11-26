@@ -81,11 +81,20 @@ namespace NiniUI.Tutorial
             preview.Select(Array.FindIndex(adapter.Copy.steps, s => s.id == "TUT-03B"));
             yield return null;
             int beforePage = page.PageIndex, results = 0, glyphs = 0, typingStops = 0;
+            float firstGlyphAt = -1f, lastGlyphAt = -1f, minimumGlyphGap = float.MaxValue;
             adapter.onStepResultAccepted.AddListener(_ => results++);
-            page.onGlyphRevealed.AddListener(_ => glyphs++);
+            page.onGlyphRevealed.AddListener(_ =>
+            {
+                float now = Time.unscaledTime;
+                if (firstGlyphAt < 0f) firstGlyphAt = now;
+                else minimumGlyphGap = Mathf.Min(minimumGlyphGap, now - lastGlyphAt);
+                lastGlyphAt = now;
+                glyphs++;
+            });
             page.onTypingStopped.AddListener(() => typingStops++);
             yield return new WaitForSecondsRealtime(.14f);
             Check(page.IsTyping && page.body.text.Length > 0 && glyphs > 0, "typewriter and audio hooks progress while timeScale zero");
+            Check(glyphs <= 4 && minimumGlyphGap >= .06f, "typewriter sound hook is capped near sixteen events per second");
             page.Advance(); int stopsAfterReveal = typingStops;
             Check(!page.IsTyping && page.body.text == page.CurrentFullText && page.PageIndex == beforePage, "first Space reveals current bubble without skipping");
             page.Advance(); page.Advance();

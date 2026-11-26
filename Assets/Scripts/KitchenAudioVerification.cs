@@ -39,7 +39,7 @@ namespace MeowKitchen
                 yield return checks.Current;
             }
             if (failure != null) results.Add("FAIL " + failure);
-            results.Add("FORMAL_CLIPS_NOT_VERIFIED: in-memory tones test lifecycle, not delivered audio or listening quality.");
+            results.Add("FORMAL_AUDIO_LISTENING_UNAVAILABLE: in-memory tones test lifecycle; import checks validate delivered clips separately.");
             var args = Environment.GetCommandLineArgs();
             int i = Array.IndexOf(args, "-evidence-dir");
             string output = i >= 0 && i + 1 < args.Length ? args[i + 1] :
@@ -83,6 +83,8 @@ namespace MeowKitchen
                 bool ui = id == KitchenSfxIds.UiClick || id == KitchenSfxIds.TabletOpen || id == KitchenSfxIds.FreezerOpen;
                 config.sfx[n] = new KitchenSfxDefinition { id = id, clip = Tone(id, .4f), spatialBlend = ui ? 0f : 1f, volume = .1f };
             }
+            config.typingClip = Tone("typing", .06f);
+            config.typingVolume = .1f;
             config.bgm = new[] {
                 new KitchenMusicDefinition { id = "TEST-B", title = "Test second", order = 20, clip = Tone("B", 8), volume = .1f },
                 new KitchenMusicDefinition { id = "TEST-A", title = "Test first", order = 10, clip = Tone("A", 8), volume = .1f },
@@ -105,6 +107,13 @@ namespace MeowKitchen
             game.started = true;
             game.menuOpen = false;
             manager = game.AudioManager;
+            var delivered = KitchenAudioConfig.LoadDefault();
+            Check(delivered != null && delivered.FindMissingSfxIds().Count == 0 && delivered.typingClip != null,
+                "scene build contains all delivered SFX and the typing clip");
+            manager.Initialize(delivered);
+            Check(manager.PlayOneShot(KitchenSfxIds.CashCollect, "delivered-probe", "delivered-once", Vector3.zero),
+                "delivered positional clip loads and plays");
+            Check(manager.PlayTyping(), "delivered typing clip loads and plays");
             fixture = CreateFixture();
             manager.Initialize(fixture);
             Check(FindObjectsOfType<KitchenAudioManager>().Length == 1, "reinitialization does not duplicate managers");
@@ -130,6 +139,14 @@ namespace MeowKitchen
             count = manager.PlayedOneShotCount;
             Check(KitchenAudioUi.Run(testButton, "probe", () => accepted++) && accepted == 1 && manager.PlayedOneShotCount == count + 1,
                 "accepted ordinary button executes once and uses one generic sound");
+            count = manager.PlayedOneShotCount;
+            Check(KitchenAudioUi.PlayTyping() && manager.PlayedOneShotCount == count + 1,
+                "tutorial typewriter uses its independent UI event");
+            manager.SetSfxEnabled(false, .6f);
+            count = manager.PlayedOneShotCount;
+            Check(KitchenAudioUi.PlayTyping() && manager.PlayedOneShotCount == count + 1,
+                "typing still advances safely while the shared SFX bus is muted");
+            manager.SetSfxEnabled(true, .6f);
             testButton.interactable = false;
             Check(!KitchenAudioUi.Run(testButton, "probe", () => accepted++) && accepted == 1 && manager.PlayedOneShotCount == count + 1,
                 "disabled button neither executes nor plays a sound");
