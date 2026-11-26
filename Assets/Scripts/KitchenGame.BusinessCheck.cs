@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
 namespace MeowKitchen {
@@ -31,14 +32,28 @@ namespace MeowKitchen {
    foreach(string key in new[]{"X","J","H","C","R"})yield return NewsCard(key);
    tablet.Close();newItemsUi.Sync();artistTutorial.Sync();
    TutorialRequire(SupplyGuideState.AllFiveUnlocked(model)&&model.balance==before,"all five learnings are free");
-   TutorialRequire(model.commerce.TrySubmitOrder(new[]{new CartLine(SupplySku.Ham,1),new CartLine(SupplySku.Floss,1),new CartLine(SupplySku.Strawberry,1),new CartLine(SupplySku.Cream,1),new CartLine(SupplySku.Chocolate,1)},out _)&&model.balance==before-100,"the teaching supply order costs money");
+   var firstDayOrders = model.book.orders.ToArray();
+   var teachingCart = new List<CartLine>();
+   var requiredIngredients = firstDayOrders.SelectMany(order => order.cakes)
+    .SelectMany(recipe => recipe).GroupBy(ingredient => ingredient);
+   foreach (var ingredient in requiredIngredients) {
+    int shortage = ingredient.Count() - model.commerce.StockOfIngredient(ingredient.Key);
+    if (shortage <= 0) continue;
+    TutorialRequire(CommerceState.TrySkuOf(ingredient.Key, out var sku), "order ingredient can be purchased");
+    teachingCart.Add(new CartLine(sku, shortage));
+   }
+   int expectedTeachingCost = teachingCart.Sum(line => line.packs * CommerceState.PackPriceOf(line.sku));
+   TutorialRequire(model.commerce.TrySubmitOrder(teachingCart, out var teachingOrderError),
+    "the teaching supply order is accepted: " + teachingOrderError);
+   TutorialRequire(model.balance == before - expectedTeachingCost, "the teaching supply order deducts the sum of item prices");
    model.held=null;TutorialRequire(model.commerce.TryReceiveBox(out _),"paid ingredients require actual receipt");
    artistTutorial.Sync();yield return ReadTutorial("TXT-SUP-07");artistTutorial.Sync();
    TutorialRequire(!(artistTutorial.CurrentId??string.Empty).StartsWith("TXT-SUP-",StringComparison.Ordinal),
     "receipt ends supply teaching while preserving first freezer guidance: "+artistTutorial.CurrentId);
    // Preparation was tested separately. Real deliveries and receipts exercise the new day lifecycle.
    model.book.index=0;
-   foreach(var order in model.book.orders.ToArray()){
+   int expectedClosingBalance = before - expectedTeachingCost + firstDayOrders.Sum(order => order.price) - BusinessRules.DailyFee;
+   foreach(var order in firstDayOrders){
     model.WaitingForCustomer=false;
     foreach(var recipe in order.cakes){
      model.flourStock--;foreach(var ingredient in recipe){if(IntroduceAndFridgeContract.IsCold(ingredient))model.coldStock[ingredient]--;else model.shelfStock[ingredient]--;}
@@ -49,7 +64,9 @@ namespace MeowKitchen {
    }
    while(model.moneyOnTable>0)TutorialRequire(model.Press(Spot.Delivery),"scene collects actual pending payment");
    TickBusinessPersistence();
-   TutorialRequire(model.Business.Closed&&CanStartNextBusinessDay&&model.balance==500,"final receipt charges one daily fee and saves completed day");
+   TutorialRequire(model.balance == expectedClosingBalance, "final receipt includes the supply cost and one daily fee");
+   TutorialRequire(model.Business.Closed && CanStartNextBusinessDay,
+    "final receipt saves the completed day: " + BusinessSaveError);
    TutorialRequire(PendingBusinessNotice=="TXT-END-FEE-01"&&CompleteBusinessNotice("TXT-END-FEE-01")&&!CompleteBusinessNotice("TXT-END-FEE-01"),"first daily-fee explanation is available only after payment and completes once");
    TickBusinessPersistence();
    TutorialRequire(businessSaves.TryRead(out var closing,out _)&&closing.phase=="Closing","saved continuation is Closing");
@@ -63,7 +80,14 @@ namespace MeowKitchen {
    TutorialRequire(AcknowledgeBusinessRank(BusinessBoard.Wealth,"999"),"rank acknowledgement accepts only the displayed target");
    TickBusinessPersistence();
    TutorialRequire(businessSaves.TryRead(out var acknowledged,out _)&&acknowledged.rules.lastWealth=="999","completed rank animation is persisted");
-   TutorialRequire(model.commerce.TrySubmitOrder(new[]{new CartLine(SupplySku.Flour,50)},out _)&&IsBankrupt&&!model.commerce.BoxWaiting,"debt crossing triggers terminal state without a supply box");
+   var bankruptcySku = SupplySku.Flour;
+   int balanceBeforeBankruptcyOrder = BusinessRules.BankruptcyLine + CommerceState.PackPriceOf(bankruptcySku);
+   TutorialRequire(model.Business.TryCash("business-check:near-bankruptcy",
+    balanceBeforeBankruptcyOrder - model.balance, "验收准备") && !IsBankrupt,
+    "the test business starts just above the debt limit");
+   TutorialRequire(model.commerce.TrySubmitOrder(new[] { new CartLine(bankruptcySku, 1) }, out _) &&
+    model.balance == BusinessRules.BankruptcyLine && IsBankrupt && !model.commerce.BoxWaiting,
+    "a valid order at the current item price crosses the debt limit without generating a supply box");
    TutorialRequire(CurrentDayPhase==DayPhase.Bankrupt&&!TryStartNextDay()&&!tablet.IsOpen,"terminal state closes conflicting pages and blocks next day");
    TutorialRequire(businessSaves.TryRead(out var terminal,out _)&&terminal.phase=="Bankrupt","bankruptcy checkpoint is immediate");
    string run=model.Business.data.runId;string owner=model.shop.ownerName,shop=model.shop.shopName;var player=ConfirmedPlayerId;

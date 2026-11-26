@@ -11,6 +11,7 @@ namespace NiniUI.BasicMotion
         [Min(.01f)] public float clickSeconds = .22f;
         [Min(0)] public float bounceAmplitude = .06f;
         public bool disabledFeedback = true;
+        public bool activateImmediately;
         public UnityEvent onActivated = new UnityEvent();
         public UnityEvent onUnavailable = new UnityEvent();
         public bool Busy { get; private set; }
@@ -27,7 +28,9 @@ namespace NiniUI.BasicMotion
         public bool TryActivate()
         {
             if (!isActiveAndEnabled || !initialized || !visualTarget || !Button || !Button.IsInteractable() || Busy || invoking || completedFrame == Time.frameCount) return false;
-            StartFeedback(true); return true;
+            StartFeedback(!activateImmediately);
+            if (activateImmediately) onActivated.Invoke();
+            return true;
         }
         public void OnPointerClick(PointerEventData e)
         {

@@ -97,7 +97,7 @@ namespace MeowKitchen
             RefreshClosingShortcut();
             // Interactive pages always take priority. Disable the whole tutorial page so
             // neither the dialogue nor its task/arrow graphics can intercept clicks.
-            if (game.menuOpen || game.ColdStorageOpen || game.tablet.IsOpen ||
+            if (game.CookbookOpen || game.menuOpen || game.ColdStorageOpen || game.tablet.IsOpen ||
                 (game.settingsUi != null && game.settingsUi.page.gameObject.activeInHierarchy)) {
                 Adapter.Hide(); return;
             }

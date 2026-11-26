@@ -52,6 +52,7 @@ namespace MeowKitchen
         public bool coldStorageOpen;
         /// <summary>M4-T1 开场/命名模态；解锁光标让玩家输入。</summary>
         public bool openingModalOpen;
+        public bool cookbookOpen;
     }
 
     /// <summary>
@@ -98,7 +99,7 @@ namespace MeowKitchen
             if (s.automated) return false;
             if (!s.started) return false;
             if (s.menuOpen) return false;
-            if (s.tabletOpen) return false;
+            if (s.tabletOpen || s.cookbookOpen) return false;
             if (s.m3ModalOpen) return false;
             if (s.coldStorageOpen) return false;
             if (s.openingModalOpen) return false;

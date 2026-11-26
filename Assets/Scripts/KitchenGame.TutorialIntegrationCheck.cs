@@ -10,6 +10,7 @@ namespace MeowKitchen {
  Directory.CreateDirectory(EvidenceDirectory);
  var stack=new System.Collections.Generic.Stack<IEnumerator>();stack.Push(CheckTutorialIntegration());
  while(stack.Count>0){var check=stack.Peek();bool more;try{more=check.MoveNext();}catch(Exception e){Debug.LogException(e);FinishSmoke(false,e.ToString());yield break;}if(!more){stack.Pop();continue;}if(check.Current is IEnumerator nested){stack.Push(nested);continue;}yield return check.Current;}
+ if(Array.IndexOf(Environment.GetCommandLineArgs(),"-cookbook-only")>=0){FinishSmoke(true,"Cookbook order lines, pause, recipe data and UI reset.");yield break;}
  if(Array.IndexOf(Environment.GetCommandLineArgs(),"-fengze-layout-only")>=0){FinishSmoke(true,"Fengze scene integration: station anchors, appliance focus, actual entrance route, one gameplay camera and exterior rendering.");yield break;}
  if(Array.IndexOf(Environment.GetCommandLineArgs(),"-merge-ui-audio-only")>=0){FinishSmoke(true,"Merge conflicts only: shared animated buttons retain one action and one audio event, cancellation and real tablet navigation.");yield break;}
  if(Array.IndexOf(Environment.GetCommandLineArgs(),"-recipe-style-only")>=0){FinishSmoke(true,"Recipe footer style only: ZCOOL font, light fill, thin brown outline and visual comparison with adjacent native buttons.");yield break;}
@@ -95,6 +96,7 @@ namespace MeowKitchen {
  artistTutorial.Adapter.page.Advance();yield return null;}
  }
  IEnumerator CheckTutorialIntegration(){
+ if(Array.IndexOf(Environment.GetCommandLineArgs(),"-cookbook-only")>=0){yield return CheckCookbook();yield break;}
  if(Array.IndexOf(Environment.GetCommandLineArgs(),"-fengze-layout-only")>=0){yield return CheckFengzeLayout();yield break;}
  if(Array.IndexOf(Environment.GetCommandLineArgs(),"-merge-ui-audio-only")>=0){yield return CheckOrderingButtons();yield break;}
  if(Array.IndexOf(Environment.GetCommandLineArgs(),"-recipe-style-only")>=0){yield return CheckRecipeCatMotion();yield break;}

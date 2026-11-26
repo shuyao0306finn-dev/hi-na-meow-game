@@ -123,7 +123,7 @@ namespace MeowKitchen
 
         void Refresh()
         {
-            if (game == null || game.FirstDay == null || !game.formalWorld || !game.started)
+            if (game == null || game.FirstDay == null || !game.formalWorld || !game.started || game.CookbookOpen)
             {
                 SetAllInactive();
                 modalOpenedAt = 0f;

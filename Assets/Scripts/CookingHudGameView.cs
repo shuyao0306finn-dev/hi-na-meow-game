@@ -31,6 +31,7 @@ namespace MeowKitchen
             aim.GetComponent<Image>().color = new Color(1f, .98f, .9f);
             aim.GetComponent<Image>().raycastTarget = false;
             aim.layer = LayerMask.NameToLayer("UI");
+            game.InstallCookbookEntry((RectTransform)page.photoButton.transform);
             page.onPhoneRequested.AddListener(Phone);
             page.onPhotoRequested.AddListener(Photo);
             Refresh();
@@ -44,7 +45,7 @@ namespace MeowKitchen
             if (aim) Destroy(aim);
         }
 
-        bool CanUse => game && game.started && !game.menuOpen && !game.M3ModalOpen && !game.tablet.IsOpen && !game.FirstDayModalOpen;
+        bool CanUse => game && !game.CookbookOpen && game.started && !game.menuOpen && !game.M3ModalOpen && !game.tablet.IsOpen && !game.FirstDayModalOpen;
 
         void Phone()
         {
@@ -99,17 +100,7 @@ namespace MeowKitchen
             state.visitCount = 1;
             foreach (var review in model.reviews.Entries)
                 if (review.customerName == order.customer && review.orderId != order.id) state.visitCount++;
-            var delivered = new bool[order.CakeCount];
-            for (int i = 0; i < model.PendingDeliveredPlateCount; i++)
-            {
-                var ingredients = model.PendingDeliveredIngredients(i);
-                int match = -1;
-                for (int j = 0; j < order.CakeCount; j++)
-                    if (!delivered[j] && SameIngredients(ingredients, order.cakes[j])) { match = j; break; }
-                // Incorrect food is still physically delivered under the existing scoring rules.
-                if (match < 0) match = Array.FindIndex(delivered, value => !value);
-                if (match >= 0) delivered[match] = true;
-            }
+            var delivered = model.ReadDeliveredOrderLines();
             state.plates = new HudPlate[order.CakeCount];
             for (int row = 0; row < order.CakeCount; row++)
             {
@@ -122,24 +113,9 @@ namespace MeowKitchen
                     else { var need = needs[found]; need.count++; needs[found] = need; }
                 }
                 if (needs.Count > 3) throw new InvalidOperationException("HUD supports at most three distinct fillings per plate");
-                state.plates[row] = new HudPlate { ingredients = needs.ToArray(), delivered = model.served || delivered[row] };
+                state.plates[row] = new HudPlate { ingredients = needs.ToArray(), delivered = delivered[row] };
             }
             return state;
-        }
-
-        static bool SameIngredients(Ingredient[] actual, Ingredient[] expected)
-        {
-            if (actual.Length != expected.Length) return false;
-            var used = new bool[expected.Length];
-            foreach (var ingredient in actual)
-            {
-                int found = -1;
-                for (int i = 0; i < expected.Length; i++)
-                    if (!used[i] && expected[i] == ingredient) { found = i; break; }
-                if (found < 0) return false;
-                used[found] = true;
-            }
-            return true;
         }
 
         static HudIngredient Map(Ingredient value)

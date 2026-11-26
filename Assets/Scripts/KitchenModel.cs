@@ -468,6 +468,36 @@ namespace MeowKitchen
         readonly List<Item> deliveredCakes = new List<Item>();
         public int PendingDeliveredPlateCount => deliveredCakes.Count;
         public Ingredient[] PendingDeliveredIngredients(int index) => deliveredCakes[index].contents.ToArray();
+        // Display the same accepted plates in the HUD and cookbook. The order's
+        // ingredient matcher ignores ingredient order and accounts for repeated fillings.
+        internal bool[] ReadDeliveredOrderLines()
+        {
+            var order = Order;
+            var lines = new bool[order?.CakeCount ?? 0];
+            if (served)
+            {
+                for (int line = 0; line < lines.Length; line++) lines[line] = true;
+                return lines;
+            }
+            foreach (var cake in deliveredCakes)
+            {
+                int firstRemaining = -1;
+                int match = -1;
+                for (int line = 0; line < lines.Length; line++)
+                {
+                    if (lines[line]) continue;
+                    if (firstRemaining < 0) firstRemaining = line;
+                    if (!SameIngredients(order.cakes[line], cake.contents)) continue;
+                    match = line;
+                    break;
+                }
+                // An incorrect cake still occupies a delivered plate under the existing rules.
+                int accepted = match >= 0 ? match : firstRemaining;
+                if (accepted >= 0) lines[accepted] = true;
+            }
+            return lines;
+        }
+
         int PlateCapacity => useSharedBowl ? 1 : 2;
         public bool MustWashPlates => useSharedBowl;
         bool HasEmptySharedBowl => held?.sharedBowl == true && held.kind == Kind.SmallBowl;
