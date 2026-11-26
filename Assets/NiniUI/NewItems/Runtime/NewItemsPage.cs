@@ -58,7 +58,7 @@ namespace NiniUI.NewItems
         public void RefreshLearned(IEnumerable<string> keys)
         {
             pending.Clear();Replace(learned,keys);
-            foreach(var card in cards)card.SetKnown(learned.Contains(card.Definition.key),false);
+            BuildCards();scroll.StopMovement();scroll.verticalNormalizedPosition=1;UpdateHint();
         }
         public void Back() {Close();onBack.Invoke();}
         public void Close() {IsOpen=false;pending.Clear();gameObject.SetActive(false);}
@@ -73,7 +73,7 @@ namespace NiniUI.NewItems
             {
                 float height=170;
                 for(int j=i;j<Mathf.Min(i+2,definitions.Count);j++)
-                {
+              {
                     var sample=cardPrefab.description;
                     var settings=sample.GetGenerationSettings(new Vector2(width-164,0));
                     float textHeight=new TextGenerator().GetPreferredHeight(definitions[j].description,settings)/sample.pixelsPerUnit;

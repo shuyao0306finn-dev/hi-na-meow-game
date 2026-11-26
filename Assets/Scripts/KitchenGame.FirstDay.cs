@@ -23,7 +23,7 @@ namespace MeowKitchen
         public BusinessTutorialState BusinessTutorial { get { return businessTutorial; } }
         public bool FirstDayActive { get { return TutorialRuntimeEnabled && started && firstDay.Active; } }
         public bool FirstDayModalOpen { get { return TutorialRuntimeEnabled && (artistTutorial ? artistTutorial.ModalOpen : firstDay.ModalOpen); } }
-        public bool FirstDayCanOpenDoor { get { return model.BusinessDay>1 || model.Business!=null&&model.Business.data.allTeachingSkipped || !TutorialRuntimeEnabled || !firstDay.Active || firstDay.CanOpenDoor; } }
+        public bool FirstDayCanOpenDoor { get { return !BusinessSaveBlocked && (model.BusinessDay>1 || model.Business!=null&&model.Business.data.allTeachingSkipped || !TutorialRuntimeEnabled || !firstDay.Active || firstDay.CanOpenDoor); } }
 
         void InitializeFirstDay()
         {
@@ -164,6 +164,7 @@ namespace MeowKitchen
             foreach (var loose in floorItems) if (loose) Destroy(loose.gameObject);
             floorItems.Clear();
             firstDay.MarkPracticeCleanupApplied();
+            SavePreOpenStage("ReadyToOpen");
             RefreshVisuals(true);
             if (firstDayView != null) firstDayView.RefreshNow();
         }

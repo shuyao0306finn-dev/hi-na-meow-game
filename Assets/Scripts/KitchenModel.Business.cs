@@ -31,7 +31,7 @@ namespace MeowKitchen {
   }
   void ClearDailyKitchen(){
    deliveredCakes.Clear();onFloor.Clear();slots.Clear();foreach(Spot spot in Enum.GetValues(typeof(Spot)))slots[spot]=null;
-   slots[Spot.BowlShelf]=useSharedBowl?new Item(Kind.SmallBowl,true):new Item(Kind.Bowl);
+   ResetPermanentBowls();
    slots[Spot.ToolShelf]=new Item(Kind.Mixer);slots[Spot.ExtinguisherShelf]=new Item(Kind.Extinguisher);
    slots[Spot.PlateShelf]=useSharedBowl?null:new Item(Kind.Plate);
    firstPan.Clear();secondPan.Clear();held=null;wash.Reset();magicFridge.ResetDay();
@@ -50,7 +50,7 @@ namespace MeowKitchen {
    if(BusinessDay<day){reason="第 "+day+" 天才开放。";return false;}
    if(balance<price){reason="升级不能赊账，小鱼干还不够。";return false;}
    if(!Business.TryCash(Business.data.runId+":bowl:"+capacity,-price,"面糊容量升级")){reason="升级未完成。";return false;}
-   Business.data.bowlTier=capacity;Business.CompleteMutation();reason="";return true;
+   Business.data.bowlTier=capacity;if(terracottaBowl!=null)terracottaBowl.bowlCapacity=capacity;Business.CompleteMutation();reason="";return true;
   }
  }
 }

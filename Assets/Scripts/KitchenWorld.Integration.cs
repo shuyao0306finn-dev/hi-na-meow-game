@@ -8,6 +8,7 @@ namespace MeowKitchen
     {
         public GameObject RoundPlateArt { get; private set; }
         internal KitchenCountertops Countertops { get; private set; }
+        OutdoorWalkArea outdoorWalkArea;
         GameObject doughArt;
         GameObject supplyCartonArt;
         GameObject goldenFishArt;
@@ -71,6 +72,7 @@ namespace MeowKitchen
                     authored[marker.spot] = marker;
 
             kitchenArt = GameObject.Find("Artist kitchen scene");
+            outdoorWalkArea=FindObjectOfType<OutdoorWalkArea>();
             if (!kitchenArt)
             {
                 var prefab = Resources.Load<GameObject>("Art/KitchenScene");
@@ -112,7 +114,9 @@ namespace MeowKitchen
                 }
                 stations.Add(marker.spot, target);
             }
-            foreach(var spot in new[]{Spot.StrawberryShelf,Spot.HamShelf}){
+            // The flour sack is a solid container too: resolve its visible body to
+            // the station instead of treating its own collider as an obstruction.
+            foreach(var spot in new[]{Spot.StrawberryShelf,Spot.HamShelf,Spot.Flour}){
                 var station=stations[spot];var appliance=station.binding.transform.parent;
                 var hit=appliance.GetComponent<KitchenApplianceTarget>();if(!hit)hit=appliance.gameObject.AddComponent<KitchenApplianceTarget>();hit.station=station;
                 station.sceneBinding=null;
@@ -149,10 +153,12 @@ namespace MeowKitchen
             surface = point;
             if (!Physics.Raycast(point + Vector3.up * .55f, Vector3.down, out RaycastHit hit, 1.5f, ~(1 << 2), QueryTriggerInteraction.Ignore))
                 return false;
-            if (hit.collider.name != "Gameplay · Floor" || !hit.collider.transform.IsChildOf(kitchenArt.transform)) return false;
+            bool indoor=hit.collider.name=="Gameplay · Floor"&&hit.collider.transform.IsChildOf(kitchenArt.transform);
+            if(!indoor&&!(outdoorWalkArea&&outdoorWalkArea.Supports(hit.collider,point)&&hit.normal.y>.65f))return false;
             surface = hit.point;
             return true;
         }
+        public bool IsOutdoorPosition(Vector3 point)=>outdoorWalkArea&&outdoorWalkArea.Contains(point);
 
         void OnDestroy() => Countertops?.Dispose();
 

@@ -8,7 +8,7 @@ namespace MeowKitchen
 {
     // Presentation consumes gameplay facts. Reading a cooking line never creates food.
     [DefaultExecutionOrder(2300)]
-    internal sealed class ArtistTutorialBridge : MonoBehaviour
+    internal sealed partial class ArtistTutorialBridge : MonoBehaviour
     {
         KitchenGame game;
         internal TutorialUiAdapter Adapter { get; private set; }
@@ -23,6 +23,7 @@ namespace MeowKitchen
         Vector2 taskHome;
         int pageSibling;
         internal UnityEngine.UI.Button EndPhotoShortcut { get; private set; }
+        internal RectTransform DialogueFrame { get; private set; }
         readonly Vector3[] orderCorners = new Vector3[4];
         readonly HashSet<string> read = new HashSet<string>();
         internal bool ModalOpen => begun && game.started && Adapter.page.gameObject.activeInHierarchy && Adapter.page.ModalVisible;
@@ -31,6 +32,12 @@ namespace MeowKitchen
         internal void Bind(KitchenGame owner, TutorialUiAdapter adapter, RectTransform hostCanvas)
         {
             game = owner; Adapter = adapter; canvas = hostCanvas;
+            DialogueFrame=adapter.page.GetComponentsInChildren<UnityEngine.UI.Image>(true)
+                .Where(image=>image.name=="DialogueFrame")
+                .Select(image=>image.rectTransform)
+                .First(frame=>frame.rect.width>1200&&frame.rect.height<500);
+            // A fully transparent hit target still needs its mesh for GraphicRaycaster.
+            adapter.page.continueButton.targetGraphic.canvasRenderer.cullTransparentMesh=false;
             taskHome = ((RectTransform)adapter.page.taskStrip.transform).anchoredPosition;
             pageSibling = adapter.page.transform.GetSiblingIndex();
             adapter.page.onDialogueRead.AddListener(Read);
@@ -42,6 +49,7 @@ namespace MeowKitchen
 
         internal void Begin()
         {
+            ResetApplicationTeaching();
             begun = true; openingDone = introPracticeRead = false;
             supplyPageSeen=false;
             opening = "TXT-OPEN-01"; shown = null; read.Clear();
@@ -60,6 +68,7 @@ namespace MeowKitchen
             game.TutorialNames(boss, shop);
             if (id == "TXT-OPEN-02") opening = "TXT-OPEN-03";
             else if (id == "TXT-OPEN-03") opening = "TXT-OPEN-04";
+            if(id=="TXT-OPEN-03"&&game.FirstDay.NamesConfirmed)game.SavePreOpenStage("Named");
             Sync();
         }
 
@@ -77,6 +86,7 @@ namespace MeowKitchen
             else if (id == "TXT-OPEN-06") introPracticeRead = true;
             else if (id == "TXT-SUP-07") read.Add("TXT-SUP-08"); // Supply teaching ends at receipt; do not repeat cooking instructions.
             else if(id=="TXT-END-FEE-01")game.CompleteBusinessNotice(id);
+            else if(id=="TXT-DAY-SUMMARY")game.CloseDayLedger();
             if(game.model.Business?.Closed==true)game.model.Business.CompleteMutation();
             Sync();
         }
@@ -86,15 +96,18 @@ namespace MeowKitchen
         {
             if (!begun || !game.started || game.model == null)
             {
+                HideApplicationTeaching();
                 Adapter.Hide(); return;
             }
             if(game.model.reviews.RoundId!=round){round=game.model.reviews.RoundId;Adapter.Begin(round,game.model.BusinessDay,game.PlayerDisplayName,game.ShopDisplayName);}
             target = null;
             if(game.model.Business!=null&&(game.model.Business.Bankrupt||
-                game.model.Business.data.allTeachingSkipped&&game.CurrentDayPhase!=DayPhase.EndOptions)){Adapter.Hide();return;}
+                game.model.Business.data.allTeachingSkipped&&game.CurrentDayPhase!=DayPhase.EndOptions&&game.CurrentDayPhase!=DayPhase.AwaitFinalMoney)){HideApplicationTeaching();Adapter.Hide();return;}
             if(game.tabletPhotos&&game.tabletPhotos.IsCameraOpen&&game.model.Business?.Closed==true)read.Add("TXT-PHOTO-01");
             if(game.BusinessOpen&&game.model.book.index==1&&game.tablet.IsOpen&&game.tablet.Current==TabletApp.Unlocks)supplyPageSeen=true;
             RefreshClosingShortcut();
+            if(game.ClosingExploring){HideApplicationTeaching();Adapter.Hide();return;}
+            if(PresentApplicationTeaching()) {Adapter.Hide();return;}
             // Interactive pages always take priority. Disable the whole tutorial page so
             // neither the dialogue nor its task/arrow graphics can intercept clicks.
             if (game.CookbookOpen || game.menuOpen || game.ColdStorageOpen || game.tablet.IsOpen ||
@@ -116,6 +129,12 @@ namespace MeowKitchen
                 bossName = game.FirstDay.BossNameConfirmed ? game.FirstDay.BossName : Adapter.page.BossName,
                 shopName = game.FirstDay.ShopNameConfirmed ? game.FirstDay.ShopName : Adapter.page.ShopName,
                 rank = game.model.ranking, dialogueOverride=ClosingDialogue(id) });
+            // Keep the artist's body-only continue hit area; decoration must not intercept other controls.
+            // Include inactive ancestors: hidden name/skip controls must remain clickable when later shown.
+            foreach(var graphic in Adapter.page.GetComponentsInChildren<UnityEngine.UI.Graphic>(true))
+                if(!graphic.GetComponentInParent<UnityEngine.UI.Selectable>(true))graphic.raycastTarget=false;
+            if(id=="TXT-END-01"&&Adapter.page.DialogueRead)Adapter.page.continueCaption.text="对准出餐口的小鱼干，短按 F 收齐餐费";
+            if(id=="TXT-DAY-SUMMARY"&&!Adapter.page.IsTyping)Adapter.page.continueCaption.text="按【空格】或点击文字，继续收工";
             bool practicing = game.CurrentDayPhase == DayPhase.PreOpen && game.FirstDay.Stage == PreOpenStage.Practice;
             Adapter.page.skipButton.gameObject.SetActive(practicing && Adapter.page.CurrentStep.IsPractice);
             if (!practicing) Adapter.page.progress.text = "";
@@ -136,13 +155,14 @@ namespace MeowKitchen
             if (!EndPhotoShortcut && game.cookingHud != null && game.tabletPhotos) {
                 EndPhotoShortcut = Instantiate(game.cookingHud.Page.photoButton, canvas, false);
                 EndPhotoShortcut.name = "收工相机 · 原生 HUD 素材";
-                EndPhotoShortcut.onClick.RemoveAllListeners();
+                EndPhotoShortcut.onClick=new UnityEngine.UI.Button.ButtonClickedEvent();
                 EndPhotoShortcut.onClick.AddListener(() => { game.tablet.Open(); game.tabletPhotos.OpenCamera(); game.RefreshCursor(); });
             }
             Adapter.page.transform.SetSiblingIndex(pageSibling);
             if (closing && !game.menuOpen) Adapter.page.transform.SetAsLastSibling();
             if (!EndPhotoShortcut) return;
             EndPhotoShortcut.gameObject.SetActive(show);
+            EndPhotoShortcut.interactable=show&&!game.BusinessSaveBlocked;
             float scale = Mathf.Min(canvas.rect.width/1920f, canvas.rect.height/1080f);
             var rect = (RectTransform)EndPhotoShortcut.transform;
             rect.anchorMin=rect.anchorMax=rect.pivot=Vector2.one;
@@ -264,7 +284,7 @@ namespace MeowKitchen
             foreach (var item in game.model.onFloor) if (item != null) yield return item;
         }
         Item Find(Kind kind) => Items().FirstOrDefault(i => i.kind == kind);
-        Item EmptyBowl() => Items().FirstOrDefault(i => i.kind == Kind.SmallBowl || i.kind == Kind.Bowl);
+        Item EmptyBowl() => Items().FirstOrDefault(i => i.kind == Kind.SmallBowl && i.bowlType==BowlType.WhiteFilling);
         void Target(Spot spot) { target = game.TutorialItemTarget(null, spot); }
         void Target(Item item, Spot fallback) { target = game.TutorialItemTarget(item, fallback); }
         string NeedHeld(Item item, string id, Spot fallback)
@@ -321,6 +341,8 @@ namespace MeowKitchen
             var batter = Find(Kind.Batter);
             if (batter != null)
             {
+                if(practice&&!Items().Any(i=>i.kind==Kind.CookedPotato&&i.bowlType==BowlType.WhiteFilling))return Potato(null);
+                if(h!=null&&h!=batter){Target(Spot.Spare);return "TUT-03A";}
                 if (h != batter) return NeedHeld(batter, "TUT-03A", Spot.Mixing);
                 Target(KitchenModel.BakingSpots.First(p => m.CakeInPan(p) == null)); return "TUT-03B";
             }
@@ -333,8 +355,8 @@ namespace MeowKitchen
             }
             var flour = Find(Kind.FlourBowl);
             if (flour != null) { Target(h == flour ? null : flour, h == flour ? Spot.Water : Spot.Mixing); return "TUT-02A"; }
-            var bowl = EmptyBowl();
-            if (bowl == null || h != bowl) return NeedHeld(bowl, "TUT-01A", Spot.BowlShelf);
+            var bowl = Find(Kind.Bowl);
+            if (bowl == null || h != bowl) return NeedHeld(bowl, "TUT-01A", Spot.BatterShelf);
             Target(Spot.Flour); return "TUT-01B";
         }
 

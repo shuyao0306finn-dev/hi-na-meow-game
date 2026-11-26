@@ -12,6 +12,30 @@ namespace MeowKitchen
     public partial class KitchenGame
     {
         int orderMotionChecks;
+        IEnumerator CheckStartFooter()
+        {
+            Screen.SetResolution(1440,900,false);yield return new WaitForSecondsRealtime(.6f);
+            var menu=openingMenu.GetComponentInChildren<NiniUI.StartMenu.StartMenuPage>(true);
+            ORequire(menu.GetComponentsInChildren<Button>(true).Length==3&&menu.Effects.Length==3&&!menu.transform.Find("RecipeButton"),"recipe control is removed and opening/settings/quit remain");
+            var left=(RectTransform)menu.settingsButton.transform;var right=(RectTransform)menu.QuitButton.transform;
+            ORequire(left.sizeDelta==new Vector2(178.25f,92)&&right.sizeDelta==new Vector2(230,92),"both footer buttons grow fifteen percent with original artwork proportions");
+            float gap=right.anchoredPosition.x-right.rect.width*.5f-(left.anchoredPosition.x+left.rect.width*.5f);
+            ORequire(Mathf.Abs(gap-12)<.01f&&left.anchoredPosition.y==right.anchoredPosition.y,"footer buttons align with a compact twelve-unit gap");
+            for(int i=0;i<80&&openingMenu.BackgroundVideo&&!openingMenu.BackgroundVideo.Image.enabled;i++)yield return new WaitForSecondsRealtime(.1f);
+            yield return new WaitForSecondsRealtime(2);yield return CaptureBakingTimers("开门页_删除菜谱_双按钮放大靠拢.png");
+            // A detached page exercises quit callback without exiting the test player.
+            var clone=Instantiate(openingUiAssets.mainMenu,pauseView.Canvas.transform,false).GetComponent<NiniUI.StartMenu.StartMenuPage>();
+            ((RectTransform)clone.transform).localScale=Vector3.one*.7f;
+            int settings=0,quit=0;clone.onSettingsRequested.AddListener(()=>settings++);clone.onQuitRequested.AddListener(()=>quit++);
+            yield return MotionCheck(clone.Effects[1],()=>ClickCookingHud(clone.settingsButton),1,()=>settings);
+            yield return MotionCheck(clone.Effects[2],()=>ClickCookingHud(clone.QuitButton),1,()=>quit);
+            clone.settingsButton.onClick.Invoke();clone.gameObject.SetActive(false);yield return new WaitForSecondsRealtime(.3f);
+            ORequire(settings==1&&!clone.IsAnimating,"closing cancels an unfinished footer click");Destroy(clone.gameObject);yield return null;
+            ClickCookingHud(menu.settingsButton);yield return new WaitForSecondsRealtime(.4f);
+            ORequire(openingMenu.SettingsOpen,"real enlarged settings button still opens settings");openingMenu.Back();yield return null;
+            ORequire(menu.gameObject.activeInHierarchy,"return restores the revised opening page");
+            File.WriteAllText(Path.Combine(EvidenceDirectory,"开门页双按钮检查.txt"),"PASS "+orderMotionChecks+" focused layout and direct footer callback checks.");
+        }
         bool MergeAudioCheck=>Array.IndexOf(Environment.GetCommandLineArgs(),"-merge-ui-audio-only")>=0;
         void PrepareButtonAudioCheck()
         {
@@ -24,20 +48,6 @@ namespace MeowKitchen
             Screen.SetResolution(1440,900,false);yield return new WaitForSecondsRealtime(.6f);
             var menu=openingMenu.GetComponentInChildren<NiniUI.StartMenu.StartMenuPage>(true);
             var page=fishOpening.Page;
-            ORequire(menu.font&&menu.font==page.font&&menu.RecipeCaption.font==page.font&&menu.RecipeStatus.font==page.font,"recipe uses the same native ZCOOL font as the selection UI, including after host binding");
-            ORequire(menu.RecipeCaption.text=="菜谱"&&menu.RecipeCaption.font.HasCharacter('菜')&&menu.RecipeCaption.font.HasCharacter('谱'),"recipe caption has both ZCOOL glyphs");
-            if(Array.IndexOf(Environment.GetCommandLineArgs(),"-recipe-style-only")>=0)
-            {
-                var outline=menu.RecipeCaption.GetComponent<Outline>();
-                ORequire(outline&&outline.enabled&&menu.RecipeCaption.color.r>.9f&&outline.effectColor.r<.3f,"recipe has light footer lettering with the original dark brown outline colour");
-                ORequire(menu.RecipeCaption.fontSize==34&&outline.effectDistance==new Vector2(.8f,-.8f),"recipe visible letter size and thin outline match native footer art");
-                for(int i=0;i<80&&openingMenu.BackgroundVideo&&!openingMenu.BackgroundVideo.Image.enabled;i++)yield return new WaitForSecondsRealtime(.1f);
-                yield return new WaitForSecondsRealtime(2f);yield return CaptureBakingTimers("03_菜谱与左右按钮样式对齐.png");
-                File.WriteAllText(Path.Combine(EvidenceDirectory,"菜谱描边与字号检查.txt"),"PASS "+orderMotionChecks+" recipe-style checks. Previously passed 47 cat-card/font checks were not rerun; card code unchanged.");
-                yield break;
-            }
-            for(int i=0;i<80&&openingMenu.BackgroundVideo&&!openingMenu.BackgroundVideo.Image.enabled;i++)yield return new WaitForSecondsRealtime(.1f);
-            yield return new WaitForSecondsRealtime(2f);yield return CaptureBakingTimers("01_菜谱站酷快乐体.png");
             ClickCookingHud(menu.openBusinessButton);yield return new WaitForSecondsRealtime(.4f);
             ORequire(page.gameObject.activeInHierarchy&&page.CardEffects.Length==4,"selection page exposes four shared interaction effects");
             page.PlayerName.text="动效核对";page.ShopName.text="小店";
@@ -104,13 +114,13 @@ namespace MeowKitchen
             // quitting the test player or transitioning away from the live opening.
             var menu=Instantiate(openingUiAssets.mainMenu,pauseView.Canvas.transform,false).GetComponent<NiniUI.StartMenu.StartMenuPage>();
             var menuRect=(RectTransform)menu.transform;menuRect.localScale=Vector3.one*.7f;
-            menu.RecipeCaption.font=menu.RecipeStatus.font=world.chineseFont;
-            int[] calls=new int[4];var events=new[]{menu.onOpenBusinessRequested,menu.onSettingsRequested,menu.onRecipeRequested,menu.onQuitRequested};
-            for(int i=0;i<4;i++){int index=i;events[i].AddListener(()=>calls[index]++);}
-            ORequire(menu.Effects.Length==4&&menu.RecipeCaption.text=="菜谱"&&menu.RecipeButton.GetComponent<Image>()&&menu.QuitButton.targetGraphic.GetComponent<Image>().sprite,"four real start controls use native frames and recipe replaces credits");
-            for(int i=0;i<4;i++){int index=i;yield return MotionCheck(menu.Effects[i],()=>menu.Effects[index].Button.onClick.Invoke(),1,()=>calls[index]);}
-            menu.RecipeButton.onClick.Invoke();menu.gameObject.SetActive(false);yield return new WaitForSecondsRealtime(.3f);menu.gameObject.SetActive(true);
-            ORequire(calls[2]==1&&!menu.IsAnimating,"closing during a bounce cancels the pending recipe callback");
+
+            int[] calls=new int[3];var events=new[]{menu.onOpenBusinessRequested,menu.onSettingsRequested,menu.onQuitRequested};
+            for(int i=0;i<3;i++){int index=i;events[i].AddListener(()=>calls[index]++);}
+            ORequire(menu.Effects.Length==3&&menu.QuitButton.targetGraphic.GetComponent<Image>().sprite,"three real start controls retain native artwork without recipe");
+            for(int i=0;i<3;i++){int index=i;yield return MotionCheck(menu.Effects[i],()=>menu.Effects[index].Button.onClick.Invoke(),1,()=>calls[index]);}
+            menu.settingsButton.onClick.Invoke();menu.gameObject.SetActive(false);yield return new WaitForSecondsRealtime(.3f);menu.gameObject.SetActive(true);
+            ORequire(calls[1]==1&&!menu.IsAnimating,"closing during a bounce cancels the pending settings callback");
             Destroy(menu.gameObject);yield return null;
             yield return StartFeedbackFixture("按钮订货核对");automated=false;
             tablet.Open();tabletDesktop.Sync();yield return null;

@@ -10,7 +10,7 @@ namespace NiniUI.NewItems
         public RectTransform iconVisual;
         public Image iconGray, iconColor, background, check;
         public Text title, description;
-        public Sprite learnedBackground, lockedBackground;
+        public Sprite learnedBackground;
         public Button button;
         public NewItemDefinition Definition {get; private set;}
         public bool Revealed {get; private set;}
@@ -33,7 +33,7 @@ namespace NiniUI.NewItems
         }
         public void Click()
         {
-            if(!page || !page.IsOpen || Bouncing || Pending || Revealed) return;
+            if(known||Pending)return;
             Bouncing=true;bounceTime=0;
             page.RequestLearn(this);
         }
@@ -74,12 +74,12 @@ namespace NiniUI.NewItems
         {
             iconGray.enabled=RevealAmount<1;
             iconColor.color=new Color(1,1,1,RevealAmount);
-            title.gameObject.SetActive(RevealAmount>0);
-            description.gameObject.SetActive(RevealAmount>0);
-            title.color=new Color(.27f,.20f,.15f,RevealAmount);
-            description.color=new Color(.39f,.33f,.27f,RevealAmount);
+            title.gameObject.SetActive(true);
+            description.gameObject.SetActive(true);
+            title.color=Color.Lerp(new Color(.52f,.50f,.46f),new Color(.27f,.20f,.15f),RevealAmount);
+            description.color=Color.Lerp(new Color(.56f,.54f,.50f),new Color(.39f,.33f,.27f),RevealAmount);
             check.gameObject.SetActive(RevealAmount>0);check.color=new Color(1,1,1,RevealAmount);
-            background.sprite=RevealAmount>0?learnedBackground:lockedBackground;
+            background.sprite=learnedBackground;
         }
         public void OnPointerEnter(PointerEventData _) {Hovered=true;}
         public void OnPointerExit(PointerEventData _) {Hovered=false;}

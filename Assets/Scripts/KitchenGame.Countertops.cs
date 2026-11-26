@@ -24,7 +24,7 @@ namespace MeowKitchen
             }
         }
 
-        static bool IsGeneralSurfaceStation(Spot spot) => spot == Spot.Mixing || spot == Spot.Filling ||
+        static bool IsGeneralSurfaceStation(Spot spot) => spot == Spot.BatterShelf || spot == Spot.Mixing || spot == Spot.Filling ||
             spot == Spot.Spare || spot == Spot.ToolShelf || spot == Spot.BowlShelf || spot == Spot.PlateShelf || spot == Spot.ExtinguisherShelf;
 
         void LookPastSurfaceMarker(Ray ray)
