@@ -1,9 +1,11 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 
 namespace MeowKitchen
 {
+    public enum ReviewSourceChannel { DineIn, Takeaway }
     /// <summary>
     /// M2-B2：店铺档案。店名与封面由同一份数据驱动；命名输入流程归 M3，本期只给默认值并允许注入。
     /// </summary>
@@ -13,8 +15,11 @@ namespace MeowKitchen
         public const string DefaultName = "我的蛋烘糕店";
         public const string DefaultCoverKey = "shop.cover";
 
+        public const string DefaultOwnerName = "新老板";
         public string shopName = DefaultName;
         public string coverKey = DefaultCoverKey;
+        /// <summary>M4-T1：老板名与店名同属店铺档案，文本占位符从这里取同一份真源。</summary>
+        public string ownerName = DefaultOwnerName;
 
         public ShopProfile() { }
 
@@ -28,7 +33,8 @@ namespace MeowKitchen
     /// <summary>
     /// M2-B2：一条顾客评价的不可变快照。字段按主文档冻结点②冻结：
     /// reviewId / orderId / customerId / customerName / stars / comment / photoKey /
-    /// wrong / burnt / late / waitingSeconds / deliveredSequence / copiedCakeIngredients[] / isRead。
+    /// wrong / burnt / late / waitingSeconds / deliveredSequence / copiedCakeIngredients[]。
+    /// 回复文字与回执另行保存；不记录阅读状态。
     /// 食品安全事实在「清盘之前」深拷贝进来，交付后盘里的饼被清空、被丢弃或换下一单都不影响这条记录。
     /// </summary>
     public sealed class ReviewEntry
@@ -51,8 +57,14 @@ namespace MeowKitchen
         public readonly int deliveredSequence;
         /// <summary>每份饼一份料表（与交付时的一一对应），是深拷贝而不是盘里 List 的引用。</summary>
         public readonly Ingredient[][] copiedCakeIngredients;
-        /// <summary>已读是唯一可变字段；只能经 ReviewStore.MarkRead 改写。</summary>
-        public bool isRead;
+        /// <summary>Legacy view alias for reply completion. Reading never changes this value.</summary>
+        public bool isRead => Replied;
+        public string replyText="";
+        public int businessDay=1;
+        public int minuteOfDay, replyDay, replyMinuteOfDay;
+        public string replyRequestId="";
+        public ReviewSourceChannel channel;
+        public bool Replied=>!string.IsNullOrWhiteSpace(replyText);
 
         public ReviewEntry(string reviewId, string orderId, string customerId, string customerName,
                            int stars, string comment, string photoKey,
@@ -72,7 +84,6 @@ namespace MeowKitchen
             this.waitingSeconds = waitingSeconds;
             this.deliveredSequence = deliveredSequence;
             this.copiedCakeIngredients = copiedCakeIngredients ?? new Ingredient[0][];
-            this.isRead = isRead;
         }
 
         /// <summary>证据用：把快照里的食品事实摊平成 "Ham+Potato+Floss / Strawberry+Cream"。</summary>
@@ -110,13 +121,12 @@ namespace MeowKitchen
                  + ",\"waitingSeconds\":" + waitingSeconds.ToString("0.###", CultureInfo.InvariantCulture)
                  + ",\"deliveredSequence\":" + deliveredSequence
                  + ",\"copiedCakeIngredients\":" + ReviewStore.Q(CopiedCakeIngredientsText)
-                 + ",\"isRead\":" + ReviewStore.B(isRead) + "}";
+                 + ",\"replyText\":" + ReviewStore.Q(replyText) + ",\"replyState\":" + ReviewStore.Q(Replied?"已回复":"等待回复") + "}";
         }
     }
 
     /// <summary>
-    /// M2-B2：评价账本。只做数据与事件（追加 / 查 / 标已读 / 平均星），
-    /// 「这条评价到底有没有被玩家看见」的判定归 U2，这里不猜可见性。
+    /// 评价账本保存评价、一次性回复与最近二十条平均分，不保存阅读状态。
     /// 规则：有效交付恰追加一条；同 reviewId 幂等；重开清空并换回合 ID；无条目不虚造星。
     /// </summary>
     public sealed class ReviewStore
@@ -129,21 +139,30 @@ namespace MeowKitchen
         public string RoundId { get { return roundId; } }
         public IReadOnlyList<ReviewEntry> Entries { get { return entries; } }
         public int Count { get { return entries.Count; } }
+        public int CurrentDay {get;private set;}=1;
+        public int Version {get;private set;}
+        public int CurrentMinute {get;set;}
+        public Action Changed;
+        public void BeginDay(string id,int day){roundId=id;CurrentDay=day;CurrentMinute=0;}
+        public bool TryReply(string reviewId,string text){var e=Find(reviewId);if(e==null||e.Replied||!MailboxReplyRules.Validate(text,out var cleaned,out _))return false;e.replyText=cleaned;Version++;Changed?.Invoke();return true;}
+        internal void SavedReplyChanged(){Version++;}
+        public int WaitingReplyCount {get {int n=0;foreach(var entry in entries)if(!entry.Replied)n++;return n;}}
 
         /// <summary>最近一条（没有则 null）。旧单页评价面板读它。</summary>
         public ReviewEntry Latest { get { return entries.Count == 0 ? null : entries[entries.Count - 1]; } }
 
         public int UnreadCount
         {
-            get { int n = 0; foreach (ReviewEntry e in entries) if (!e.isRead) n++; return n; }
+            get { return WaitingReplyCount; }
         }
 
-        /// <summary>两级红点的共同条件：任一未读即为真。具体画在平板入口还是评价软件由 U2 决定。</summary>
+        /// <summary>Legacy notification alias: true while any review still awaits a reply.</summary>
         public bool HasUnread { get { return UnreadCount > 0; } }
 
         public void Reset(string newRoundId)
         {
             entries.Clear();
+            Version++;
             roundId = string.IsNullOrEmpty(newRoundId) ? "R1" : newRoundId;
         }
 
@@ -165,14 +184,17 @@ namespace MeowKitchen
         /// 用一次交付的事实造快照。plate 必须在清盘之前传进来，这里会逐份饼逐种料复制，
         /// 之后盘里的 List 被清空也不会影响这条记录。
         /// </summary>
-        public ReviewEntry Build(OrderDef order, RatingFacts facts, Item plate, int sequence, string comment)
+        public ReviewEntry Build(OrderDef order, RatingFacts facts, Item plate, int sequence, string comment) =>
+            BuildFromCakes(order, facts, plate?.cakes, sequence, comment);
+
+        internal ReviewEntry BuildFromCakes(OrderDef order, RatingFacts facts, IReadOnlyList<Item> cakes, int sequence, string comment)
         {
             if (order == null || facts == null) return null;
-            int cakeCount = plate == null || plate.cakes == null ? 0 : plate.cakes.Count;
+            int cakeCount = cakes?.Count ?? 0;
             var copied = new Ingredient[cakeCount][];
             for (int i = 0; i < cakeCount; i++)
             {
-                Item cake = plate.cakes[i];
+                Item cake = cakes[i];
                 List<Ingredient> got = cake == null ? null : cake.contents;
                 if (got == null) { copied[i] = new Ingredient[0]; continue; }
                 var one = new Ingredient[got.Count];
@@ -180,10 +202,17 @@ namespace MeowKitchen
                 copied[i] = one;
             }
             return new ReviewEntry(
-                ReviewIdOf(order.id), order.id, CustomerIdOf(order.id), order.customer,
+                ReviewIdOf(order.id), order.id, CustomerIdFor(order), order.customer,
                 facts.stars, comment ?? "", PhotoKeyOf(order.id),
                 facts.wrong, facts.burnt, facts.late, facts.waitingSeconds,
-                sequence, copied, false);
+                sequence, copied, false){businessDay=CurrentDay,minuteOfDay=CurrentMinute};
+        }
+
+        static string CustomerIdFor(OrderDef order)
+        {
+            for(int i=0;i<Orders.All.Length;i++)
+                if(Orders.All[i].customer==order.customer)return "Customer"+(i+1).ToString("00");
+            return CustomerIdOf(order.id);
         }
 
         /// <summary>追加。同 reviewId 已存在则不加、返回 false —— 交付重入不会多出一条评价。</summary>
@@ -191,8 +220,9 @@ namespace MeowKitchen
         {
             if (entry == null) return false;
             for (int i = 0; i < entries.Count; i++)
-                if (entries[i].reviewId == entry.reviewId) return false;
+                if (entries[i].reviewId == entry.reviewId || (!string.IsNullOrEmpty(entry.orderId)&&entries[i].orderId==entry.orderId&&entries[i].businessDay==entry.businessDay)) return false;
             entries.Add(entry);
+            Version++;
             return true;
         }
 
@@ -204,21 +234,23 @@ namespace MeowKitchen
             return null;
         }
 
-        /// <summary>唯一写已读入口。不存在的 ID 或已是已读一律返回 false，且不改动其他条目。</summary>
+        /// <summary>Compatibility entry for old views; read-state mutation has been removed.</summary>
         public bool MarkRead(string reviewId)
         {
-            ReviewEntry e = Find(reviewId);
-            if (e == null || e.isRead) return false;
-            e.isRead = true;
-            return true;
+            return false;
         }
 
         public bool MarkLatestRead()
         {
-            ReviewEntry e = Latest;
-            if (e == null || e.isRead) return false;
-            e.isRead = true;
-            return true;
+            return false;
+        }
+
+        /// <summary>
+        /// Old views may report visible rows; visibility no longer changes business data.
+        /// </summary>
+        public int MarkReadUpTo(int visibleCount)
+        {
+            return 0;
         }
 
         public double AverageStars
@@ -227,12 +259,13 @@ namespace MeowKitchen
             {
                 if (entries.Count == 0) return 0d;
                 double sum = 0;
-                for (int i = 0; i < entries.Count; i++) sum += entries[i].stars;
-                return sum / entries.Count;
+                var recent=entries.OrderByDescending(e=>e.deliveredSequence).ThenByDescending(e=>e.businessDay).ThenByDescending(e=>e.minuteOfDay).ThenBy(e=>e.reviewId,StringComparer.Ordinal).Take(20).ToArray();
+                foreach(var entry in recent)sum+=entry.stars;
+                return sum/recent.Length;
             }
         }
 
-        /// <summary>分母是已交付顾客条数；无条目为“暂无评分”，不虚造 5.0。</summary>
+        /// <summary>两渠道最新最多二十条有效评价的均值；无条目为“暂无评分”。</summary>
         public string AverageStarsText
         {
             get { return entries.Count == 0 ? EmptyAverageText : FormatAverage(AverageStars); }

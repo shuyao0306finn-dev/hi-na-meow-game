@@ -1,0 +1,182 @@
+[
+  {
+    "source": "土豆.png",
+    "asset": "RawPotato",
+    "crop": [
+      142,
+      225,
+      1066,
+      1018
+    ]
+  },
+  {
+    "source": "奶油.png",
+    "asset": "ReadyCream",
+    "crop": [
+      321,
+      236,
+      840,
+      645
+    ]
+  },
+  {
+    "source": "巧克力.png",
+    "asset": "RawChocolate",
+    "crop": [
+      430,
+      192,
+      825,
+      679
+    ]
+  },
+  {
+    "source": "火腿肠.png",
+    "asset": "RawHam",
+    "crop": [
+      317,
+      448,
+      935,
+      669
+    ]
+  },
+  {
+    "source": "炒熟的土豆丝.png",
+    "asset": "CookedPotatoShreds",
+    "crop": [
+      145,
+      252,
+      1107,
+      916
+    ]
+  },
+  {
+    "source": "生的土豆丝.png",
+    "asset": "RawPotatoShreds",
+    "crop": [
+      145,
+      255,
+      1107,
+      916
+    ]
+  },
+  {
+    "source": "稀奶油.png",
+    "asset": "RawCream",
+    "crop": [
+      347,
+      28,
+      984,
+      1001
+    ]
+  },
+  {
+    "source": "肉松.png",
+    "asset": "RawFloss",
+    "crop": [
+      308,
+      236,
+      895,
+      638
+    ]
+  },
+  {
+    "source": "草莓.png",
+    "asset": "RawStrawberry",
+    "crop": [
+      290,
+      41,
+      964,
+      784
+    ]
+  },
+  {
+    "source": "草莓酱.png",
+    "asset": "ReadyStrawberryJam",
+    "crop": [
+      476,
+      31,
+      774,
+      737
+    ]
+  },
+  {
+    "source": "面粉.png",
+    "asset": "RawFlour",
+    "crop": [
+      108,
+      123,
+      975,
+      980
+    ]
+  },
+  {
+    "source": "放在盘子里的食物/土豆丝.png",
+    "asset": "PlatePotatoCake",
+    "crop": [
+      73,
+      52,
+      617,
+      639
+    ]
+  },
+  {
+    "source": "放在盘子里的食物/奶油.png",
+    "asset": "PlateCream",
+    "crop": [
+      73,
+      52,
+      617,
+      639
+    ]
+  },
+  {
+    "source": "放在盘子里的食物/巧克力.png",
+    "asset": "PlateRawChocolate",
+    "crop": [
+      73,
+      52,
+      617,
+      639
+    ]
+  },
+  {
+    "source": "放在盘子里的食物/火腿.png",
+    "asset": "PlateRawHam",
+    "crop": [
+      73,
+      52,
+      617,
+      639
+    ]
+  },
+  {
+    "source": "放在盘子里的食物/肉丝.png",
+    "asset": "PlateFloss",
+    "crop": [
+      73,
+      52,
+      617,
+      639
+    ]
+  },
+  {
+    "source": "放在盘子里的食物/草莓.png",
+    "asset": "PlateRawStrawberry",
+    "crop": [
+      73,
+      52,
+      617,
+      639
+    ]
+  },
+  {
+    "source": "放在盘子里的食物/草莓酱.png",
+    "asset": "PlateStrawberryJam",
+    "crop": [
+      73,
+      52,
+      617,
+      639
+    ]
+  }
+]

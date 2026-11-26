@@ -1,0 +1,295 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.UI;
+
+namespace MeowKitchen
+{
+    /// <summary>
+    /// ADR-001 · S2（<c>I-02</c> / <c>I-05</c> / <c>I-06</c> / <c>I-07</c> / <c>I-43</c> / <c>I-44</c>）：
+    /// 平板五软件的 uGUI 视图。挂在 <c>Assets/Resources/UI/Tablet.prefab</c> 的根上，
+    /// 由 <see cref="KitchenUi"/> 在运行时实例化并注入 <see cref="KitchenGame"/>。
+    ///
+    /// 三条边界，写在这里是为了以后别顺手越过去：
+    ///   1. **只读模型、只调公开入口**：设置页直调 <c>SetLights</c>/<c>SetBgm</c>/<c>SetMusicVolume</c>
+    ///      （<c>I-44</c> 豁免，不包命令）；上新 / 订货只走 <c>CommerceState</c> 与 <c>TabletCart</c>；
+    ///      平板的开合与翻页只走 <see cref="TabletState"/>。这里不新增第五个暂停源（<c>§2</c> 约束 4）。
+    ///   2. **不画字进贴图**：所有中文都由 <c>world.chineseFont</c> 在运行时赋给 <c>Text.font</c>（`§5.4`）。
+    ///   3. **节点名与设计矩形唯一真源在 <see cref="TabletLayout.TabletUi"/>**：本文件按名取节点，
+    ///      名字改了会编译失败而不是静默错位。
+    ///
+    /// 小喵信箱使用独立页面；本视图不再因阅读、滚动或可见性改写消息状态。
+    /// </summary>
+    public class TabletView : MonoBehaviour
+    {
+        // ── 依赖 ────────────────────────────────────────────────────────
+        KitchenGame game;
+        Font font;
+        Canvas canvas;
+        CanvasScaler scaler;
+        RectTransform frame;
+        RectTransform scrimRoot;
+        RectTransform shell;
+        Text titleText, hintText;
+        RectTransform backRect;
+        Button backButton;
+
+        // 桌面
+        RectTransform desktop;
+        readonly RectTransform[] tiles = new RectTransform[5];
+        readonly Text[] tileNames = new Text[5];
+        readonly Text[] tileBadges = new Text[5];
+
+        // 五页
+        readonly Dictionary<TabletApp, RectTransform> pages = new Dictionary<TabletApp, RectTransform>();
+
+        // 设置
+        Button lightButton, bgmButton;
+        Text lightLabel, bgmLabel, volumeText;
+        RectTransform volumeFill;
+        Button vol0, volMinus, volPlus, vol100;
+        float volumeBarWidth;
+
+        /// <summary>门店配色，取自 <c>KitchenHud</c> 的 ink / muted / green / accent（M-06 观感一致）。</summary>
+        static readonly Color Ink = new Color(0.18f, 0.25f, 0.22f);
+        static readonly Color Muted = new Color(0.42f, 0.46f, 0.40f);
+        static readonly Color Paper = new Color(0.99f, 0.97f, 0.90f, 0.97f);
+        static readonly Color Accent = new Color(0.83f, 0.47f, 0.24f);
+        static readonly Color Green = new Color(0.31f, 0.49f, 0.38f);
+        static readonly Color Secondary = new Color(0.87f, 0.88f, 0.80f);
+        static readonly Color TileColor = new Color(0.90f, 0.88f, 0.79f);
+        static readonly Color Scrim = new Color(0.10f, 0.16f, 0.13f, 0.72f);
+
+
+        /// <summary>审计入口：给 <see cref="LayoutAudit"/> 与验收探针用。</summary>
+        public RectTransform Frame { get { return frame; } }
+        public CanvasScaler Scaler { get { return scaler; } }
+        public ScrollRect ReviewsScroll { get { return game && game.reviewsUi ? game.reviewsUi.Page.scroll : null; } }
+        public int ReviewRowCount { get { return game && game.reviewsUi ? game.reviewsUi.Page.Cards.Count : 0; } }
+
+        // ── 绑定 ────────────────────────────────────────────────────────
+
+        /// <summary>由 <see cref="KitchenUi"/> 注入。必须在 <c>Awake</c> 之后、第一次 <c>Refresh</c> 之前调用。</summary>
+        public void Bind(KitchenGame owner, Canvas ownerCanvas, CanvasScaler ownerScaler)
+        {
+            game = owner;
+            canvas = ownerCanvas;
+            scaler = ownerScaler;
+            font = owner != null && owner.world != null ? owner.world.chineseFont : null;
+            CacheNodes();
+            ApplyFonts();
+            WireCallbacks();
+            Refresh(true);
+        }
+
+        /// <summary>
+        /// M3-D3：正式重开时清掉上一回合的评价行缓存。只复位本视图的显示状态：
+        /// 销毁旧行与 reviewRowIds、把行数缓存置为 -1、要求下次打开时重建、滚动停惯性归顶、
+        /// 隐藏平板与遮罩，并清掉只属于本平板子树的键盘选择。这里不读模型、不标已读、
+        /// 不写保存，也不改正常 <see cref="Refresh(bool)"/> 的语义。旧模式的重开不调用本方法。
+        /// </summary>
+        public void ResetRoundView()
+        {
+            game.reviewsUi?.CloseForReset();
+            game.newItemsUi?.CloseForReset();
+            game.orderingUi?.CloseForReset();
+
+            if (frame != null) frame.gameObject.SetActive(false);
+            if (scrimRoot != null) scrimRoot.gameObject.SetActive(false);
+
+            // 只在焦点位于平板子树内时清 selection；别的页面的键盘焦点保持不动。
+            EventSystem events = EventSystem.current;
+            if (events != null)
+            {
+                GameObject selected = events.currentSelectedGameObject;
+                if (selected != null && selected.transform.IsChildOf(transform))
+                    events.SetSelectedGameObject(null);
+            }
+        }
+
+        void CacheNodes()
+        {
+            frame = Find<RectTransform>(TabletLayout.TabletUi.Frame);
+            scrimRoot = Find<RectTransform>(TabletLayout.TabletUi.Scrim);
+            shell = Find<RectTransform>(TabletLayout.TabletUi.Frame + "/" + TabletLayout.TabletUi.Shell);
+            titleText = Find<Text>(TabletLayout.TabletUi.Frame + "/" + TabletLayout.TabletUi.Title);
+            hintText = Find<Text>(TabletLayout.TabletUi.Frame + "/" + TabletLayout.TabletUi.Hint);
+            backButton = Find<Button>(TabletLayout.TabletUi.Frame + "/" + TabletLayout.TabletUi.Back);
+            backRect = backButton != null ? backButton.transform as RectTransform : null;
+
+            string f = TabletLayout.TabletUi.Frame + "/" + TabletLayout.TabletUi.Desktop;
+            desktop = Find<RectTransform>(TabletLayout.TabletUi.Frame + "/" + TabletLayout.TabletUi.Desktop);
+            for (int i = 0; i < 5; i++)
+            {
+                string tile = f + "/" + TabletLayout.TabletUi.TilePrefix + i;
+                tiles[i] = Find<RectTransform>(tile);
+                tileNames[i] = Find<Text>(tile + "/" + TabletLayout.TabletUi.TileName);
+                tileBadges[i] = Find<Text>(tile + "/" + TabletLayout.TabletUi.TileBadge);
+            }
+
+            foreach (TabletApp app in TabletState.Apps)
+            {
+                string p = TabletLayout.TabletUi.Frame + "/" + TabletLayout.TabletUi.PageOf(app);
+                pages[app] = Find<RectTransform>(p);
+            }
+
+            string st = PagePath(TabletApp.Settings);
+            lightButton = Find<Button>(st + "/" + TabletLayout.TabletUi.LightButton);
+            bgmButton = Find<Button>(st + "/" + TabletLayout.TabletUi.BgmButton);
+            lightLabel = FindLabel(lightButton);
+            bgmLabel = FindLabel(bgmButton);
+            volumeText = Find<Text>(st + "/" + TabletLayout.TabletUi.VolumeText);
+            volumeFill = Find<RectTransform>(st + "/" + TabletLayout.TabletUi.VolumeBar + "/" + TabletLayout.TabletUi.VolumeFill);
+            vol0 = Find<Button>(st + "/" + TabletLayout.TabletUi.Vol0);
+            volMinus = Find<Button>(st + "/" + TabletLayout.TabletUi.VolMinus);
+            volPlus = Find<Button>(st + "/" + TabletLayout.TabletUi.VolPlus);
+            vol100 = Find<Button>(st + "/" + TabletLayout.TabletUi.Vol100);
+            RectTransform bar = Find<RectTransform>(st + "/" + TabletLayout.TabletUi.VolumeBar);
+            volumeBarWidth = bar != null ? bar.rect.width : 0f;
+
+        }
+
+        static string PagePath(TabletApp app)
+        {
+            return TabletLayout.TabletUi.Frame + "/" + TabletLayout.TabletUi.PageOf(app);
+        }
+
+        T Find<T>(string path) where T : Component
+        {
+            Transform t = string.IsNullOrEmpty(path) ? null : transform.Find(path);
+            return t == null ? null : t.GetComponent<T>();
+        }
+
+        static Text FindLabel(Button button)
+        {
+            if (button == null) return null;
+            Transform t = button.transform.Find(TabletLayout.TabletUi.Label);
+            return t == null ? null : t.GetComponent<Text>();
+        }
+
+        /// <summary>ADR §5.4：中文一律运行时注入，prefab 里 <c>Text.font</c> 是空的。</summary>
+        void ApplyFonts()
+        {
+            if (font == null) return;
+            foreach (Text t in GetComponentsInChildren<Text>(true)) t.font = font;
+        }
+
+        // ── 回调接线（唯一的一处：所有点击都在这里）─────────────────────
+
+        void WireCallbacks()
+        {
+            if (backButton != null) backButton.onClick.AddListener(() => { if (game != null) KitchenAudioUi.Run(backButton, "tablet.back", () => game.tablet.Back()); });
+            for (int i = 0; i < 5; i++)
+            {
+                int index = i;
+                Button b = tiles[i] != null ? tiles[i].GetComponentInChildren<Button>(true) : null;
+                if (b != null) b.onClick.AddListener(() => { if (game != null) KitchenAudioUi.Run(b, "tablet.app." + index, () => game.tablet.OpenApp(TabletState.Apps[index])); });
+            }
+
+            // I-44：设置页 6 个控件直调 public setter，不经过命令层。
+            if (lightButton != null) lightButton.onClick.AddListener(() => { if (game != null) KitchenAudioUi.Run(lightButton, "tablet.settings.lights", () => game.SetLights(!game.pref.lightsOn)); });
+            if (bgmButton != null) bgmButton.onClick.AddListener(() => { if (game != null) KitchenAudioUi.Run(bgmButton, "tablet.settings.music", () => game.SetBgm(!game.pref.bgmOn)); });
+            if (vol0 != null) vol0.onClick.AddListener(() => { if (game != null) KitchenAudioUi.Run(vol0, "tablet.settings.volume0", () => game.SetMusicVolume(0)); });
+            if (volMinus != null) volMinus.onClick.AddListener(() => { if (game != null) KitchenAudioUi.Run(volMinus, "tablet.settings.volume-minus", () => game.SetMusicVolume(Mathf.Max(0, game.pref.musicVolume - 10))); });
+            if (volPlus != null) volPlus.onClick.AddListener(() => { if (game != null) KitchenAudioUi.Run(volPlus, "tablet.settings.volume-plus", () => game.SetMusicVolume(Mathf.Min(100, game.pref.musicVolume + 10))); });
+            if (vol100 != null) vol100.onClick.AddListener(() => { if (game != null) KitchenAudioUi.Run(vol100, "tablet.settings.volume100", () => game.SetMusicVolume(100)); });
+
+        }
+
+        // ── 每帧刷新 ────────────────────────────────────────────────────
+
+        void LateUpdate()
+        {
+            if (game == null) return;
+            Refresh(false);
+        }
+
+        /// <summary>
+        /// 一次刷新只做「状态 → 文字 / interactable」的映射，不创建销毁节点
+        /// （评价行是唯一例外，按条数变化重建）。
+        /// </summary>
+        public void Refresh(bool force)
+        {
+            if (game == null) return;
+            TabletState tablet = game.tablet;
+
+            bool open = tablet.IsOpen;
+            bool opening = open && frame != null && !frame.gameObject.activeSelf;
+            // 只开关子节点，不关自己：关掉根节点会让 LateUpdate 停摆，平板再也打不开。
+            if (scrimRoot != null && scrimRoot.gameObject.activeSelf != open) scrimRoot.gameObject.SetActive(open);
+            if (frame != null && frame.gameObject.activeSelf != open) frame.gameObject.SetActive(open);
+            if (!open) return;
+            if (opening && TryGetComponent(out Animator pageMotion)) pageMotion.Play("Enter", 0, 0f);
+
+            bool desktopOpen = tablet.Current == TabletApp.Desktop;
+            if (desktop != null && desktop.gameObject.activeSelf != desktopOpen) desktop.gameObject.SetActive(desktopOpen);
+            foreach (TabletApp app in TabletState.Apps)
+            {
+                RectTransform page;
+                if (!pages.TryGetValue(app, out page) || page == null) continue;
+                bool show = tablet.Current == app;
+                if (page.gameObject.activeSelf != show) page.gameObject.SetActive(show);
+            }
+            if (backButton != null)
+            {
+                // 桌面没有「返回桌面」可回，隐藏掉（软件内才显示）。
+                bool showBack = !desktopOpen;
+                if (backButton.gameObject.activeSelf != showBack) backButton.gameObject.SetActive(showBack);
+            }
+
+            if (titleText != null) titleText.text = desktopOpen ? "平板" : TabletState.Label(tablet.Current);
+            if (hintText != null) hintText.text = "Tab 关平板　·　Esc 返回桌面";
+
+            if (desktopOpen) RefreshDesktop();
+            else if (tablet.Current == TabletApp.Settings) RefreshSettings();
+
+
+        }
+
+        void RefreshDesktop()
+        {
+            for (int i = 0; i < 5; i++)
+            {
+                TabletApp app = TabletState.Apps[i];
+                if (tileNames[i] != null) tileNames[i].text = TabletState.Label(app);
+                if (tileBadges[i] != null) tileBadges[i].text = Badge(app);
+            }
+        }
+
+        string Badge(TabletApp app)
+        {
+            switch (app)
+            {
+                case TabletApp.Settings: return (game.pref.lightsOn ? "灯 开" : "灯 关") + "\n音量 " + game.pref.musicVolume + "%";
+                case TabletApp.Reviews: return "共 " + game.model.reviews.Count + " 条\n均分 " + game.model.reviews.AverageStarsText;
+                case TabletApp.Unlocks: return "五项配方\n教学后开放";
+                case TabletApp.Supply: return "原料补货\n下单即到箱";
+                case TabletApp.Ranking: return "美食大赛\n满意度 / 大富豪";
+                default: return "";
+            }
+        }
+
+        void RefreshSettings()
+        {
+            if (lightLabel != null) lightLabel.text = game.pref.lightsOn ? "店灯：开（点此关灯）" : "店灯：关（点此开灯）";
+            if (bgmLabel != null) bgmLabel.text = game.pref.bgmOn ? "环境音乐：开（点此关）" : "环境音乐：关（点此开）";
+            if (volumeText != null) volumeText.text = game.pref.musicVolume + " %";
+            if (volumeFill != null)
+            {
+                float width = volumeBarWidth > 0f ? volumeBarWidth : 760f;
+                Vector2 size = volumeFill.sizeDelta;
+                size.x = width * Mathf.Clamp01(game.pref.musicVolume / 100f);
+                volumeFill.sizeDelta = size;
+            }
+            // 音量到边界时把对应档位按钮置灰，避免点了没反应（与 IMGUI 版语义一致但更明确）。
+            if (vol0 != null) vol0.interactable = game.pref.musicVolume > 0;
+            if (volMinus != null) volMinus.interactable = game.pref.musicVolume > 0;
+            if (volPlus != null) volPlus.interactable = game.pref.musicVolume < 100;
+            if (vol100 != null) vol100.interactable = game.pref.musicVolume < 100;
+        }
+
+
+    }
+}

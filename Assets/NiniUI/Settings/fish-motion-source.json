@@ -1,0 +1,60 @@
+{
+  "fishCommit": "ad640b0",
+  "spineUnity": "4.3.121",
+  "records": [
+    {
+      "name": "LightRow",
+      "source": "Assets\\ui\\settingui\\animation1\\settingblock.json",
+      "animationsUnchanged": true,
+      "spine": "4.3.26"
+    },
+    {
+      "name": "SoundRow",
+      "source": "Assets\\ui\\settingui\\animation2\\settingblock.json",
+      "animationsUnchanged": true,
+      "spine": "4.3.26"
+    },
+    {
+      "name": "VolumeRow",
+      "source": "Assets\\ui\\settingui\\animation3\\settingblock.json",
+      "animationsUnchanged": true,
+      "spine": "4.3.26"
+    },
+    {
+      "name": "HelpRow",
+      "source": "Assets\\ui\\settingui\\animation4\\settingblock.json",
+      "animationsUnchanged": true,
+      "spine": "4.3.26"
+    },
+    {
+      "name": "Back",
+      "source": "Assets\\ui\\settingui\\return\\settingblock.json",
+      "animationsUnchanged": true,
+      "spine": "4.3.26"
+    },
+    {
+      "name": "Reset",
+      "source": "Assets\\ui\\settingui\\origin\\settingblock.json",
+      "animationsUnchanged": true,
+      "spine": "4.3.26"
+    },
+    {
+      "name": "Save",
+      "source": "Assets\\ui\\settingui\\save\\settingblock.json",
+      "animationsUnchanged": true,
+      "spine": "4.3.26"
+    },
+    {
+      "name": "Toggle",
+      "source": "Assets\\ui\\settingui\\toggle\\skeleton.json",
+      "animationsUnchanged": true,
+      "spine": "4.3.26"
+    }
+  ],
+  "repairs": [
+    "音响条旧灯光字改为正确文案",
+    "音量区移除1920x1080误用附件",
+    "返回/保存/重置等修正附件尺寸与中心",
+    "开关使用用户单独导出的开关图，保留On/ON1/ON2原动画"
+  ]
+}

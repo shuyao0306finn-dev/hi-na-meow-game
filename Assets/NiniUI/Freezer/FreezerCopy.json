@@ -1,0 +1,47 @@
+{
+  "source": "2026-11-23 user screenshots P4/P5 of Feishu freezer configuration",
+  "items": [
+    {
+      "id": "ING-HAM",
+      "name": "火腿",
+      "description": "【生鲜】需要切成细碎的小丁，咸香扑鼻，铺进饼里粒粒都咬得着，隔壁烙锅贴老板馋哭了。",
+      "icon": "Ham",
+      "order": 1,
+      "requiresBowl": false,
+      "unlock": "火腿配菜已学会"
+    },
+    {
+      "id": "ING-STRAWBERRY",
+      "name": "草莓",
+      "description": "【生鲜】红彤彤的小草莓，甜得大锤直咽口水。送进神奇的冰箱，还能变出亮晶晶的草莓酱喵！",
+      "icon": "Strawberry",
+      "order": 2,
+      "requiresBowl": false,
+      "unlock": "草莓酱配菜已学会"
+    },
+    {
+      "id": "ING-CREAM",
+      "name": "稀奶油",
+      "description": "【生鲜】软乎乎的奶油云朵还在睡觉，打发一下就蓬松起来啦。大锤想钻进去打个滚，老板快拦住这只咪！",
+      "icon": "Cream",
+      "order": 3,
+      "requiresBowl": true,
+      "unlock": "奶油配菜已学会"
+    },
+    {
+      "id": "ING-CHOCO",
+      "name": "巧克力碎",
+      "description": "【干料】奥奥巧克力碎，伟大无需多言！要美味有美味，要颜值也有美味。大锤说先尝一粒，结果小碗空了喵。",
+      "icon": "Chocolate",
+      "order": 4,
+      "requiresBowl": true,
+      "unlock": "巧克力碎配菜已学会"
+    }
+  ],
+  "locked": "情报暂未解锁，快去【上新】里看看喵～",
+  "outOfStock": "缺货啦，去平板订货喵！",
+  "full": "已经装得满满当当啦！",
+  "needBowl": "先拿一个空小碗来喵！",
+  "needHands": "先腾出双爪，再来拿喵！",
+  "creamIcon": "用户已确认：用已打发奶油图标暂代稀奶油图标，不改变原料状态"
+}

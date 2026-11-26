@@ -1,0 +1,5 @@
+art.png
+size:65,70
+filter:Linear,Linear
+Back
+bounds:0,0,65,70

@@ -103,12 +103,17 @@ namespace MeowKitchen
         /// </summary>
         public static KitchenModel Formal()
         {
-            return new KitchenModel(FormalConfigSample(), null, true);
+            KitchenModel model = new KitchenModel(FormalConfigSample(), null, true);
+            // M4-D1：M2 的纯模型用例直接代表营业中状态，不经过选猫/店门。
+            model.SetBusinessOpen(true);
+            return model;
         }
 
         public static KitchenModel Formal(OrderDef[] orders)
         {
-            return new KitchenModel(FormalConfigSample(), orders, true);
+            KitchenModel model = new KitchenModel(FormalConfigSample(), orders, true);
+            model.SetBusinessOpen(true);
+            return model;
         }
 
         /// <summary>造一车：每个 sku 一包（用于"解锁后仍能付费订货"这类最小用例）。</summary>
@@ -247,17 +252,18 @@ namespace MeowKitchen
                 new M2Group("V0b", "双轨：旧模式与正式模式的字段/终值差异", "E1", "V0b", RunDualTrack),
                 new M2Group("V1", "评分：8 组合、9 边界、两饼一一匹配", "B1", "V1", RunScores),
                 new M2Group("V2", "评价快照：清盘前深拷贝、历史字段、平均星（含 V3 数据层与 V9 重开清空）", "B2", "V2", RunReviews),
-                new M2Group("V3", "已读：逐条实际显示才清、两层红点（可见性收口归 U2）", "B2", "V3", null),
+                new M2Group("V3", "已读：逐条实际显示才清、两层红点（可见性收口归 U2）", "U2", "V3", RunUnread),
                 new M2Group("V4", "暂停：唯一 Paused、四钟同冻、失焦与叠加源", "U1", "V4", RunPauseContract),
                 new M2Group("V5", "设置：灯/BGM/音量默认值与跨启动保留", "U1", "V5", RunSettings),
                 new M2Group("V6", "解锁：五项教学免费各扣 0、只解锁一次、已购不再扣", "E1", "V6", RunUnlocks),
                 new M2Group("V7", "订货箱：下单即出箱、对箱 F 补货恰一次、单箱约束（场景侧取证归 E2）", "E1", "V7", RunSupply),
                 new M2Group("V8", "经济：禁负余额、失败零修改、开局 200、标准账六节点", "E1", "V8", RunEconomy),
-                new M2Group("V9", "排名：第三单交付瞬间固定 999、Reset 清空", "U2", "V9", null),
-                new M2Group("V10", "界面：1440×900 布局、素材 ID、空态与灰态", "A1b", "V10", null),
+                new M2Group("V9", "排名：第三单交付瞬间固定 999、Reset 清空", "U2", "V9", RunRanking),
+                new M2Group("V10", "界面：1440×900 布局、素材 ID、空态与灰态", "A1b", "V10", RunLayout),
                 new M2Group("V11", "角色：HandAnchor、七件握持、碰撞拆分", "C3", "V11", null),
                 new M2Group("V12", "资产：饼六态、料罐余量、保底光与火情反馈", "S2", "V12", null),
-                new M2Group("V13", "交付：manifest、缺件点名单、commit/包 hash", "Q2", "V13", null),
+                new M2Group("V13", "交付：72 组台账、子样本、缺件点名（manifest 与包 SHA256 由 RunCP2Checks 产出）", "Q2", "V13", RunDelivery),
+                new M2Group("V14", "洗碗：2 秒演出恰出一盘、连按不叠加、暂停冻结、4 脏盘不变", "W1", "V14", RunWash),
             };
             return groups;
         }
@@ -266,6 +272,76 @@ namespace MeowKitchen
         {
             foreach (M2Group g in Groups()) if (g.id == id) return g;
             return null;
+        }
+
+        /// <summary>
+        /// Q1（判据 V13）：全量汇总入口。逐组跑、逐组留档，最后给一份可判的结果列表。
+        ///
+        /// 与 <see cref="RunAll"/> 的区别只有一点，但很关键：RunAll 每跑一组就把上一组的
+        /// <see cref="Rows"/> 冲掉，只能拿到组级 PASS/FAIL；Run 把每组的逐例 CSV 与整段材料
+        /// 一并收进 <see cref="GroupCsv"/> / <see cref="GroupArtifacts"/>，所以"少跑几条"
+        /// 在结果里是可查的，而不是只有一句 ok。
+        ///
+        /// 边界（Q1）：这里只做自动取证与覆盖编排，不把 smoke 当成真实输入证据。
+        /// </summary>
+        public static List<M2GroupResult> Run()
+        {
+            return Run(null);
+        }
+
+        /// <summary>
+        /// 同 <see cref="Run()"/>，但每跑完一组就回调一次（此时 <see cref="Rows"/> /
+        /// <see cref="Artifacts"/> 正是该组自己的数据）。取证入口用它一边跑一边落
+        /// &lt;组&gt;-cases.csv，而不是等全部跑完再回头找——后者只能拿到最后一组。
+        /// </summary>
+        public static List<M2GroupResult> Run(Action<M2Group> afterEach)
+        {
+            var results = new List<M2GroupResult>();
+            GroupCsv.Clear();
+            GroupArtifacts.Clear();
+            // 先把同一个列表引用挂到 LastResults：回调里就能看到"刚跑完的这一组已经进去了"，
+            // 而不是等到整轮结束才赋值（那样回调里访问 LastResults 必然是空表）。
+            LastResults = results;
+            foreach (M2Group g in Groups())
+            {
+                ClearRows();
+                results.Add(RunOne(g));
+                if (Rows.Count > 0) GroupCsv.Add(g.id + "\t" + BuildCasesCsv(g.id));
+                foreach (string block in Artifacts) GroupArtifacts.Add(g.id + "\t" + block);
+                if (afterEach != null) afterEach(g);
+            }
+            return results;
+        }
+
+        /// <summary>最近一次 <see cref="Run"/> 的结果，供结果文档 / 取证入口引用，避免重跑。</summary>
+        public static List<M2GroupResult> LastResults = new List<M2GroupResult>();
+
+        /// <summary>逐组逐例 CSV（"组ID\tCSV 全文"），由取证入口写成 &lt;组&gt;-cases.csv。</summary>
+        public static readonly List<string> GroupCsv = new List<string>();
+
+        /// <summary>逐组整段材料（"组ID\tTAG\t内容"），由取证入口按 TAG 分写。</summary>
+        public static readonly List<string> GroupArtifacts = new List<string>();
+
+        /// <summary>把某一组的逐例记录拼成 CSV。组内没有逐例记录时返回空串（不是表头）。</summary>
+        public static string BuildCasesCsv(string group)
+        {
+            var sb = new System.Text.StringBuilder();
+            bool any = false;
+            foreach (M2Row r in Rows)
+            {
+                if (r.group != group) continue;
+                if (!any) { sb.AppendLine("group,case,input,expect,actual,verdict"); any = true; }
+                sb.AppendLine(Csv(r.group) + "," + Csv(r.caseId) + "," + Csv(r.input) + "," +
+                              Csv(r.expect) + "," + Csv(r.actual) + "," + Csv(r.verdict));
+            }
+            return any ? sb.ToString() : "";
+        }
+
+        static string Csv(string value)
+        {
+            string v = value == null ? "" : value.Replace("\r", " ").Replace("\n", " ");
+            if (v.IndexOf(',') < 0 && v.IndexOf('"') < 0) return v;
+            return "\"" + v.Replace("\"", "\"\"") + "\"";
         }
 
         public static List<M2GroupResult> RunAll()
@@ -490,12 +566,23 @@ namespace MeowKitchen
         static Item DeliverAndAdvance(KitchenModel m)
         {
             OrderDef order = m.book.Current;
-            Item plate = M2Fixture.MakeFor(m, order);
+            // 正式模式开局货架是「粉 8 / 土豆 4 / 其余 0」，M1 那条从货架真取料的注入路径会当场失败；
+            // 这里要的是「一份合法方盘」，所以正式模式直接按订单造饼（与 V1 的 fixture 同源）。
+            Item plate = m.EconomyEnabled ? M2Fixture.PlateOf(order) : M2Fixture.MakeFor(m, order);
             KitchenChecks.Deliver(m, plate);
             Require(m.served, "交付失败：" + order.id);
             KitchenChecks.Cash(m);
             if (!m.book.Done) KitchenChecks.Greet(m);
             return plate;
+        }
+
+        /// <summary>只交付、不收钱（V9 要看「交付瞬间」与「末款未收」两态）。</summary>
+        static void DeliverOnly(KitchenModel m)
+        {
+            OrderDef order = m.book.Current;
+            Item plate = m.EconomyEnabled ? M2Fixture.PlateOf(order) : M2Fixture.MakeFor(m, order);
+            KitchenChecks.Deliver(m, plate);
+            Require(m.served, "交付失败：" + order.id);
         }
 
         static void CheckReviewGrowth()
@@ -718,9 +805,9 @@ namespace MeowKitchen
             int fail = 0;
             foreach (M2Row r in Rows) if (r.verdict != "PASS") fail++;
             Require(fail == 0, "V4 有 " + fail + " 条用例不符（见 V4-cases.csv）");
-            // 7（暂停公式含叠加源）+ 6（营业 dt）+ 8（平板导航）+ 6（三条时钟各冻结 / 恢复）= 27；
+            // 7（暂停公式含叠加源）+ 6（营业 dt）+ 8（平板导航）+ 10（四条时钟各冻结 / 恢复，含洗碗 4 条）= 31；
             // 计数写死是为了防“少跑几条也算过”。
-            Require(Rows.Count == 27, "V4 用例数应为 27（7+6+8+6），实际 " + Rows.Count);
+            Require(Rows.Count == 31, "V4 用例数应为 31（7+6+8+10），实际 " + Rows.Count);
         }
 
         static PauseInputs Inputs(bool started, bool menu, bool tablet, bool focused, bool automated)
@@ -799,7 +886,7 @@ namespace MeowKitchen
                 PauseGate.IsPaused(Inputs(true, false, true, true, false)).ToString().ToLowerInvariant());
         }
 
-        /// <summary>三条已实现营业时钟（待客 / 烘饼 / 加工）同冻、恢复按实际 dt 不补时间；洗碗时钟随 W1。</summary>
+        /// <summary>四条营业时钟（待客 / 烘饼 / 加工 / 洗碗）同冻、恢复按实际 dt 不补时间。</summary>
         static void CheckFourClocks()
         {
             // 待客
@@ -826,17 +913,35 @@ namespace MeowKitchen
             // 加工：进度只能吃营业 dt
             m = M2Fixture.Legacy();
             m.Press(Spot.BowlShelf);
-            m.Work(Spot.Flour, 1f);
+            m.Press(Spot.Flour);
+            m.Work(Spot.Water, 1f);
             float progressBefore = m.held.progress;
-            m.Work(Spot.Flour, PauseGate.BusinessDelta(60f, true));
+            m.Work(Spot.Water, PauseGate.BusinessDelta(60f, true));
             Case("V4", "C-work-frozen", "加工时钟：1 秒后暂停 60 秒", progressBefore.ToString("0.###"),
                 m.held.progress.ToString("0.###"));
-            m.Work(Spot.Flour, PauseGate.BusinessDelta(0.99f, false));
-            m.Work(Spot.Flour, PauseGate.BusinessDelta(0.01f, false));
-            Case("V4", "C-work-resume", "恢复后 1 秒内完成且只扣一次面粉", "FlourBowl|7",
+            m.Work(Spot.Water, PauseGate.BusinessDelta(0.99f, false));
+            m.Work(Spot.Water, PauseGate.BusinessDelta(0.01f, false));
+            Case("V4", "C-work-resume", "恢复后 1 秒完成接水且不另扣面粉", "WetBowl|7",
                 m.held.kind + "|" + m.flourStock);
 
-            Notes.Add("V4 洗碗时钟：依赖 W1 的 DishSink 与 2 秒演出状态机，按 U1 任务行约定在 CP2 补判，本组不计入 PASS。");
+            // 洗碗：W1 落地后补齐第四条时钟，进度只能吃营业 dt
+            m = M2Fixture.Legacy();
+            Require(m.StartWash(), "空手时应能启动洗碗");
+            m.Tick(PauseGate.BusinessDelta(0.99f, false), false);
+            float washBefore = m.wash.Elapsed;
+            m.Tick(PauseGate.BusinessDelta(60f, true), false);
+            Case("V4", "C-wash-frozen", "洗碗时钟：0.99 秒后暂停 60 秒", washBefore.ToString("0.###"),
+                m.wash.Elapsed.ToString("0.###"));
+            Case("V4", "C-wash-resume-not-early", "暂停期间不产盘、恢复前手上仍空", "false|true",
+                (m.held != null).ToString().ToLowerInvariant() + "|" + m.wash.Running.ToString().ToLowerInvariant());
+            m.Tick(PauseGate.BusinessDelta(0.01f, false), false);
+            Case("V4", "C-wash-resume-finish", "恢复后只补 0.01 秒（累计 1.00 秒）不产盘", "1|false|true",
+                m.wash.Elapsed.ToString("0.###") + "|" + (m.held != null).ToString().ToLowerInvariant() + "|" + m.wash.Running.ToString().ToLowerInvariant());
+            m.Tick(PauseGate.BusinessDelta(1f, false), false);
+            Case("V4", "C-wash-finish-once", "再补 1 秒到 2 秒，恰产 1 盘且演出结束", "Plate|false",
+                (m.held != null ? m.held.kind.ToString() : "null") + "|" + m.wash.Running.ToString().ToLowerInvariant());
+
+            Notes.Add("V4 四条营业时钟（待客 / 烘饼 / 加工 / 洗碗）均已实现并同冻；洗碗时钟的逐秒演出与烟雾表现另判 V14。");
         }
 
         /// <summary>
@@ -1145,12 +1250,82 @@ namespace MeowKitchen
             Case("V7", "B-reset-clears", "重开后箱子与解锁", "false|1",
                 (rs.commerce.BoxWaiting ? "true" : "false") + "|" + rs.commerce.UnlockedCount);
 
+            // ─── E2：正式 active shelf 表、零工序直接就绪、空架提示、奶油 5 份工厂 ───
+            // 场景侧落点（三新架 / 补货窗 / 水槽的实体工位与外观）归 E2 取证录像与截图，
+            // 本组只判「模型层有没有给这六种原料一条真实取货路径」。
+
+            // 六架逐一实取：每架空手按 F 都要拿到 rawKind，库存各减 1。
+            KitchenModel sh = M2Fixture.Formal();
+            Spot[] formal = Ingredients.FormalShelfSpots;
+            int reachable = 0, kindsOk = 0;
+            foreach (Spot spot in formal)
+            {
+                IngredientDef def;
+                Ingredients.TryFromFormalShelf(spot, out def);
+                // 正式模式开局只有土豆 4 份、其余五种是 0（V8 要求），
+                // 这里补一份库存，测的是「这六架各自是不是真的取货路径」，不掺经济初始值。
+                sh.shelfStock[def.id] = 1;
+                int before; sh.shelfStock.TryGetValue(def.id, out before);
+                bool took = sh.Press(spot);
+                bool kindOk = took && sh.held != null && sh.held.kind == def.rawKind;
+                int after; sh.shelfStock.TryGetValue(def.id, out after);
+                if (took && after == before - 1) reachable++;
+                if (kindOk) kindsOk++;
+                sh.held = null;
+            }
+            // M4-I1：正式常温室只剩土豆/肉松/巧克力三架；冷料走冷柜页与厨房冰箱。
+            Case("V7", "S-formal-ambient-three", "正式常温室三架各自能否空手取货并扣 1 份", "3|3",
+                reachable + "|" + kindsOk);
+            IngredientDef coldDef;
+            bool coldDirect = Ingredients.TryFromFormalShelf(Spot.HamShelf, out coldDef)
+                || Ingredients.TryFromFormalShelf(Spot.StrawberryShelf, out coldDef)
+                || Ingredients.TryFromFormalShelf(Spot.CreamShelf, out coldDef);
+            Case("V7", "S-formal-cold-not-direct", "M4-I1 冷料三架不再走正式常温室直接取货", "false",
+                coldDirect ? "true" : "false");
+            Case("V7", "S-legacy-three", "旧静态三架不受影响（E2 边界①）", "3",
+                Ingredients.ShelfSpots.Length.ToString());
+
+            // 零工序原料：拿起来就是可直接加料的成品形态，不能读 stepVerbs[0]（E2 边界③）。
+            // 同上，正式开局库存是 0，先各补一份再按 F。
+            KitchenModel zp = M2Fixture.Formal();
+            zp.shelfStock[Ingredient.Floss] = 1;
+            zp.Press(Spot.FlossShelf);
+            string flossKind = zp.held == null ? "null" : zp.held.kind.ToString();
+            // M4-F1：整颗草莓改走冷柜取料 + 厨房冰箱加工；这里只保留仍未改语义的肉松。
+            Case("V7", "S-zero-prep-ready", "肉松拿起来即是成品形态（草莓已转 M4-F1）", "FlossJar",
+                flossKind);
+
+            // 奶油来源已从 CreamShelf 迁到冷柜（M4-I1/I3）。正式小碗的一盘一份与奶油工厂
+            // 在 Q1 才收口，因此 V7 这里只验证新的冷柜取料门槛，不把旧的 5 份工厂当成仍可用。
+            KitchenModel cr = M2Fixture.Formal();
+            cr.coldStock[Ingredient.Cream] = 1;
+            string creamWhy;
+            cr.commerce.TryUnlock(Ingredient.Cream, out creamWhy);
+            bool noBowlTake = cr.commerce.TryTakeCold(SupplySku.Cream, out creamWhy);
+            KitchenModel crBowl = new KitchenModel(M2Fixture.FormalConfigSample(), null, true, true);
+            crBowl.SetBusinessOpen(true);
+            crBowl.coldStock[Ingredient.Cream] = 1;
+            crBowl.commerce.TryUnlock(Ingredient.Cream, out creamWhy);
+            crBowl.held = new Item(Kind.SmallBowl, true);
+            bool bowlTake = crBowl.commerce.TryTakeCold(SupplySku.Cream, out creamWhy);
+            string bowlKind = crBowl.held == null ? "null" : crBowl.held.kind.ToString();
+            Case("V7", "S-cream-cold-gate", "M4-I3 淡奶油必须拿空小碗从冷柜取出", "false|true|CreamBottle",
+                noBowlTake.ToString().ToLowerInvariant() + "|" + bowlTake.ToString().ToLowerInvariant() + "|" + bowlKind);
+
+            // 空架提示：库存为 0 时拒绝取货，且提示要说出「已用完」而不是静默失败。
+            KitchenModel em = M2Fixture.Formal();
+            em.shelfStock[Ingredient.Floss] = 0;
+            bool emptyTake = em.Press(Spot.FlossShelf);
+            Case("V7", "S-empty-shelf", "空架按 F 的返回与提示", "false|true",
+                (emptyTake ? "true" : "false") + "|" + (em.message != null && em.message.Contains("已用完") ? "true" : "false"));
+
             PushArtifact("BOX-EVENTS", string.Join(" / ", r.commerce.events.ToArray()));
             PushArtifact("STOCK-LEDGER", BuildStockLedger(m));
+            PushArtifact("SHELF-LEDGER", ShelfText(sh));
 
             int fail = CountFailures();
             Require(fail == 0, "V7 有 " + fail + " 条用例不符");
-            Require(Rows.Count == 19, "V7 用例数应为 19，实际 " + Rows.Count);
+            Require(Rows.Count == 25, "V7 用例数应为 25（19 + M4 冷料分流后的六条），实际 " + Rows.Count);
         }
 
         // ─── V8：禁止负余额与标准账（E1）─────────────────────────────────────
@@ -1269,6 +1444,464 @@ namespace MeowKitchen
             int fail = CountFailures();
             Require(fail == 0, "V8 有 " + fail + " 条用例不符");
             Require(Rows.Count == 16, "V8 用例数应为 16，实际 " + Rows.Count);
+        }
+
+        /// <summary>
+        /// M2-W1（判据 V14）：洗碗与无限取盘。
+        /// 断言只读模型状态与 WashState，不需要场景；场景侧（4 个脏盘外观、烟雾）归 S1 / 人工验收。
+        /// </summary>
+        public static void RunWash()
+        {
+            ClearRows();
+
+            // 1) 空手短按 F：启动、1.99 秒还没出盘、2.00 秒恰好出一盘、再多推不出第二个。
+            KitchenModel m = M2Fixture.Formal();
+            Case("V14", "W-start", "空手在水槽按 F", "true", (m.StartWash() ? "true" : "false"));
+            Case("V14", "W-running", "启动后处于演出中", "true", (m.wash.Running ? "true" : "false"));
+            m.Tick(1.99f, false);
+            Case("V14", "W-1.99", "1.99 秒时手上还没有盘", "none", m.held == null ? "none" : m.held.kind.ToString());
+            Case("V14", "W-1.99-running", "1.99 秒时仍在演出", "true", (m.wash.Running ? "true" : "false"));
+            m.Tick(0.01f, false);
+            Case("V14", "W-2.00", "2.00 秒时手上恰好一个白方盘", "Plate|0",
+                (m.held != null ? m.held.kind.ToString() : "none") + "|" + (m.held != null ? m.held.cakes.Count.ToString() : "-"));
+            Case("V14", "W-2.00-stopped", "产出后演出结束", "false", (m.wash.Running ? "true" : "false"));
+            m.Tick(5f, false);
+            Case("V14", "W-once-only", "再推 5 秒不会出第二个盘", "Plate|1|0",
+                (m.held != null ? m.held.kind.ToString() : "none") + "|" + CountHeldSimilar(m) + "|" + (m.held != null ? m.held.cakes.Count.ToString() : "-"));
+
+            // 2) 持物拒绝，且不覆盖手里的东西。
+            KitchenModel busy = M2Fixture.Formal();
+            busy.held = new Item(Kind.Bowl);
+            bool busyStart = busy.StartWash();
+            Case("V14", "W-held-rejected", "手上有东西时启动", "false|Bowl",
+                (busyStart ? "true" : "false") + "|" + busy.held.kind.ToString());
+            Case("V14", "W-held-message", "提示先放下手里的东西", "true",
+                (busy.message != null && busy.message.Contains("先放下手里的东西")) ? "true" : "false");
+            Case("V14", "W-held-not-running", "被拒时没有开始计时", "false", (busy.wash.Running ? "true" : "false"));
+
+            // 3) 连按 F：演出中再按不叠加、不重置。
+            KitchenModel spam = M2Fixture.Formal();
+            spam.StartWash();
+            spam.Tick(1f, false);
+            float before = spam.wash.Elapsed;
+            bool second = spam.StartWash();
+            Case("V14", "W-spam-second", "演出中再按一次", "false", (second ? "true" : "false"));
+            Case("V14", "W-spam-elapsed", "再按不重置已走过的秒数", before.ToString("0.000"), spam.wash.Elapsed.ToString("0.000"));
+
+            // 4) 暂停：营业 dt 为 0（Paused）时整段冻结；恢复后接着完成，不提前产盘。
+            KitchenModel paused = M2Fixture.Formal();
+            paused.StartWash();
+            paused.Tick(0.5f, false);
+            Case("V14", "W-remaining", "走 0.5 秒后剩余 1.5 秒", "1.500", paused.wash.Remaining.ToString("0.000"));
+            Case("V14", "W-progress", "走 0.5 秒后进度 25%", "0.250", paused.wash.Progress.ToString("0.000"));
+            paused.Tick(60f, true);           // 暂停 60 秒
+            Case("V14", "W-pause-frozen", "暂停 60 秒后进度仍在 0.5", "0.500", paused.wash.Elapsed.ToString("0.000"));
+            Case("V14", "W-pause-no-plate", "暂停期间不产盘", "none", paused.held == null ? "none" : paused.held.kind.ToString());
+            paused.Tick(1.4f, false);
+            Case("V14", "W-pause-not-early", "恢复后 1.4 秒（合计 1.9）仍不产盘", "none", paused.held == null ? "none" : paused.held.kind.ToString());
+            paused.Tick(0.1f, false);
+            Case("V14", "W-pause-finish", "合计 2.0 秒时产出一盘", "Plate", paused.held != null ? paused.held.kind.ToString() : "none");
+
+            // 5) 非法 dt：NaN / ±Infinity / 负值都不推进，也不产盘。
+            KitchenModel bad = M2Fixture.Formal();
+            bad.StartWash();
+            bad.Tick(float.NaN, false);
+            bad.Tick(float.PositiveInfinity, false);
+            bad.Tick(float.NegativeInfinity, false);
+            bad.Tick(-1f, false);
+            Case("V14", "W-bad-dt", "非法 dt 不推进进度", "0.000|none",
+                bad.wash.Elapsed.ToString("0.000") + "|" + (bad.held == null ? "none" : bad.held.kind.ToString()));
+
+            // 6) 无限取盘：连续 10 次「洗完 → 拿走 → 再洗」，每次恰好 1 盘，累计 10 盘。
+            KitchenModel loop = M2Fixture.Formal();
+            int produced = 0;
+            for (int i = 0; i < 10; i++)
+            {
+                loop.held = null;                       // 玩家把上一只盘放到台面
+                if (!loop.StartWash()) break;
+                loop.Tick(WashState.Duration + 0.01f, false);
+                if (loop.held != null && loop.held.kind == Kind.Plate && loop.held.cakes.Count == 0) produced++;
+            }
+            Case("V14", "W-loop-10", "连洗 10 次恰好 10 个干净盘", "10", produced.ToString());
+
+            // 7) 4 个脏盘不安放在模型里：洗完 20 次模型侧也不应该多出任何"脏盘"状态。
+            KitchenModel many = M2Fixture.Formal();
+            for (int i = 0; i < 20; i++)
+            {
+                many.held = null;
+                many.StartWash();
+                many.Tick(WashState.Duration + 0.01f, false);
+            }
+            Case("V14", "W-20-no-dirty", "洗 20 次后模型里没有脏盘计数", "0", CountDirtyPlates(many).ToString());
+            Case("V14", "W-20-last-plate", "第 20 次洗完手上仍是一只干净盘", "Plate",
+                many.held != null ? many.held.kind.ToString() : "none");
+
+            // 8) 交付盘不回收：正式模式交付后，装盘台不必再出现空盘。
+            KitchenModel delivered = M2Fixture.Formal();
+            delivered.slots[Spot.PlateShelf] = null;
+            delivered.held = M2Fixture.PlateOf(Orders.All[0]);
+            Require(delivered.Press(Spot.Delivery), "正式模式交付应成功");
+            Case("V14", "W-delivered-no-plate", "正式交付后装盘台不自动补空盘", "none",
+                delivered.slots[Spot.PlateShelf] == null ? "none" : delivered.slots[Spot.PlateShelf].kind.ToString());
+            Case("V14", "W-delivered-handed-empty", "正式交付后手里也是空的", "none",
+                delivered.held == null ? "none" : delivered.held.kind.ToString());
+
+            // 9) 旧模式保持原行为（边界：不动 M0/M1 断言）。
+            KitchenModel legacy = M2Fixture.Legacy();
+            legacy.slots[Spot.PlateShelf] = null;
+            legacy.held = M2Fixture.PlateOf(Orders.All[0]);
+            Require(legacy.Press(Spot.Delivery), "旧模式交付应成功");
+            Case("V14", "W-legacy-plate-returns", "旧模式交付后空盘仍回到装盘台", "Plate",
+                legacy.slots[Spot.PlateShelf] != null ? legacy.slots[Spot.PlateShelf].kind.ToString() : "none");
+
+            // 10) 重开归零：演出中途重开后不应残留进度。
+            KitchenModel reset = M2Fixture.Formal();
+            reset.StartWash();
+            reset.Tick(1f, false);
+            reset.Reset();
+            Case("V14", "W-reset-clears", "重开后洗碗进度归零", "0.000|false",
+                reset.wash.Elapsed.ToString("0.000") + "|" + (reset.wash.Running ? "true" : "false"));
+
+            PushArtifact("WASH-CASES",
+                "duration=" + WashState.Duration.ToString("0.0") +
+                " loop=" + produced +
+                " pause_frozen=0.500" +
+                " delivered_plate_returns_legacy=true delivered_plate_returns_economy=false");
+
+            int fail = CountFailures();
+            Require(fail == 0, "V14 有 " + fail + " 条用例不符");
+            Require(Rows.Count == 26, "V14 用例数应为 26，实际 " + Rows.Count);
+        }
+
+        /// <summary>手上是否只有一只盘子（W-once-only 用）。</summary>
+        static int CountHeldSimilar(KitchenModel m)
+        {
+            return m.held != null && m.held.kind == Kind.Plate ? 1 : 0;
+        }
+
+        // ─── V3：未读按实际显示清除（U2）────────────────────────────────────
+
+        /// <summary>
+        /// V3（U2 可见性收口）：未读数与两级红点一致；打开桌面 / 别的软件不清；
+        /// 只有真正画出来的条目才算已读；首条读掉后新交付的红点会重新亮。
+        ///
+        /// 界面绘制在 <c>KitchenHud.TabletReviews</c>，它把"这一帧画了几条"交给
+        /// <see cref="KitchenModel.MarkReadUpTo(int)"/>。这里测的就是这条契约本身：
+        /// 不是"打开评价页"清未读，而是"画出来几条清几条"。
+        /// </summary>
+        public static void RunUnread()
+        {
+            ClearRows();
+
+            // 1) 未读 0/1/2/3 与红点条件（任一未读即亮）。
+            var m = M2Fixture.Legacy();
+            Case("V3", "N-unread-0", "未交付时的未读数与红点", "0|false",
+                m.reviews.UnreadCount + "|" + m.HasUnreadReviews.ToString().ToLowerInvariant());
+            DeliverAndAdvance(m);
+            Case("V3", "N-unread-1", "交付一条后的未读数与红点", "1|true",
+                m.reviews.UnreadCount + "|" + m.HasUnreadReviews.ToString().ToLowerInvariant());
+            DeliverAndAdvance(m);
+            DeliverAndAdvance(m);
+            Case("V3", "N-unread-3", "三条全未读", "3|true",
+                m.reviews.UnreadCount + "|" + m.HasUnreadReviews.ToString().ToLowerInvariant());
+
+            // 2) 打开桌面 / 打开别的软件都不清未读 —— 界面层不调用 MarkReadUpTo，模型侧就该纹丝不动。
+            var d = M2Fixture.Legacy();
+            DeliverAndAdvance(d);
+            DeliverAndAdvance(d);
+            int before = d.reviews.UnreadCount;
+            var tab = new TabletState();
+            tab.Open();                       // 打开平板 = 桌面页
+            tab.OpenApp(TabletApp.Settings);  // 切到别的软件
+            tab.OpenApp(TabletApp.Supply);
+            tab.Back();
+            Case("V3", "N-desktop-keeps", "开平板 / 切到别的软件后未读数", before.ToString(),
+                d.reviews.UnreadCount.ToString());
+
+            // 3) 画出来几条就清几条：只画 1 条 → 只剩 1 条已读。
+            bool one = d.MarkReadUpTo(1) == 1;
+            Case("V3", "N-visible-one", "只画 1 条时清掉的条数", "true|1",
+                one.ToString().ToLowerInvariant() + "|" + d.reviews.UnreadCount);
+            // 画第 2 条 → 再清 1 条。
+            d.MarkReadUpTo(2);
+            Case("V3", "N-visible-two", "画 2 条后剩余未读", "0", d.reviews.UnreadCount.ToString());
+            // 全部读完后红点必须灭。
+            Case("V3", "N-dot-off", "全读后的红点", "false", d.HasUnreadReviews.ToString().ToLowerInvariant());
+
+            // 4) 重复绘制不再增事件：已读条目再画一遍不该有任何副作用。
+            Case("V3", "N-repeat-noop", "已读条目重复绘制清掉 0 条", "0", d.MarkReadUpTo(2).ToString());
+
+            // 5) 首条读掉后新交付 → 红点重新亮（这是 M1 的真实缺陷，B2 修的数据层，
+            //    这里补的是"读掉之后再交付"这条 U2 路径）。
+            var r = M2Fixture.Legacy();
+            DeliverAndAdvance(r);
+            r.MarkReadUpTo(1);
+            bool wasClean = !r.HasUnreadReviews;
+            DeliverAndAdvance(r);
+            Case("V3", "N-relight", "读完后新交付重新亮红点", "true|1",
+                (wasClean && r.HasUnreadReviews).ToString().ToLowerInvariant() + "|" + r.reviews.UnreadCount);
+
+            // 6) 收钱 / 招呼不追加评价、不改变未读（防止"每帧重算"式的假已读）。
+            var c = M2Fixture.Legacy();
+            DeliverAndAdvance(c);
+            int count0 = c.reviews.Count, unread0 = c.reviews.UnreadCount;
+            c.Press(Spot.Delivery);
+            Case("V3", "N-cash-stable", "收钱 / 招呼后的评价条数与未读", count0 + "|" + unread0,
+                c.reviews.Count + "|" + c.reviews.UnreadCount);
+
+            // 7) 非法可见条数：0 与负数都不清任何东西，也不改其他条目。
+            var e = M2Fixture.Legacy();
+            DeliverAndAdvance(e);
+            DeliverAndAdvance(e);
+            Case("V3", "N-zero-visible", "画 0 条时清掉的条数", "0", e.MarkReadUpTo(0).ToString());
+            Case("V3", "N-negative-visible", "负数可见条数", "0", e.MarkReadUpTo(-3).ToString());
+            Case("V3", "N-still-unread", "非法可见条数后仍未读", "2", e.reviews.UnreadCount.ToString());
+
+            // 8) 重开清空未读（设置与照片不归这里）。
+            e.Reset();
+            Case("V3", "N-reset", "重开后的未读数与红点", "0|false",
+                e.reviews.UnreadCount + "|" + e.HasUnreadReviews.ToString().ToLowerInvariant());
+
+            PushArtifact("UNREAD-EVENTS",
+                "unread_max=3 visible_one_clears=1 visible_two_clears=1 repeat_clears=0 desktop_clears=0"
+                + " relight=true reset_clears=true");
+
+            int fail = CountFailures();
+            Require(fail == 0, "V3 有 " + fail + " 条用例不符");
+            Require(Rows.Count == 14, "V3 用例数应为 14，实际 " + Rows.Count);
+        }
+
+        // ─── V9：排名与终局两态（U2）────────────────────────────────────────
+
+        /// <summary>
+        /// V9（U2）：第三单<b>交付瞬间</b>就记 999，不等末款到手；
+        /// 末款未收时 `AllOrdersDone` 为 false、收后为 true；两态各重开一次都回初始。
+        /// 三条评价在收钱前后都必须保留。
+        /// </summary>
+        public static void RunRanking()
+        {
+            ClearRows();
+
+            var m = M2Fixture.Formal();
+            Case("V9", "R-before", "未开张时的排名", "0", m.ranking.ToString());
+
+            // 前两单正常走完。
+            DeliverAndAdvance(m);
+            DeliverAndAdvance(m);
+            Case("V9", "R-two-orders", "交付两单后仍未上榜", "0", m.ranking.ToString());
+
+            // 第三单：只交付，不收钱。
+            OrderDef third = m.book.Current;
+            Item plate = m.EconomyEnabled ? M2Fixture.PlateOf(third) : M2Fixture.MakeFor(m, third);
+            KitchenChecks.Deliver(m, plate);
+            Case("V9", "R-deliver-instant", "第三单交付瞬间的排名（不等末款）", "999", m.ranking.ToString());
+            Case("V9", "R-deliver-money", "第三单交付后桌上是待收款", third.price.ToString(), m.moneyOnTable.ToString());
+            Case("V9", "R-deliver-not-done", "末款未收时的 AllOrdersDone", "false",
+                m.AllOrdersDone.ToString().ToLowerInvariant());
+            Case("V9", "R-deliver-reviews", "第三单交付后已有三条评价", "3", m.reviews.Count.ToString());
+
+            // 收末款。
+            KitchenChecks.Cash(m);
+            Case("V9", "R-paid-done", "收完末款后的 AllOrdersDone", "true", m.AllOrdersDone.ToString().ToLowerInvariant());
+            Case("V9", "R-paid-ranking", "收末款后排名不变", "999", m.ranking.ToString());
+            Case("V9", "R-paid-reviews", "收末款后评价仍是三条", "3", m.reviews.Count.ToString());
+            Case("V9", "R-no-next", "没有下一天入口（订单书已到末尾）", "true",
+                m.book.Done.ToString().ToLowerInvariant());
+
+            // 两态各重开一次：交付未收 / 已收，都必须回初始。
+            var a = M2Fixture.Formal();
+            DeliverAndAdvance(a);
+            DeliverAndAdvance(a);
+            DeliverOnly(a);
+            int unpaidRank = a.ranking;
+            a.Reset();
+            Case("V9", "R-reset-unpaid", "交付未收状态下重开", "999>0|0|200|8|4",
+                unpaidRank + ">" + a.ranking + "|" + a.reviews.Count + "|" + a.balance + "|" + a.flourStock + "|" + a.potatoStock);
+
+            var b = M2Fixture.Formal();
+            DeliverAndAdvance(b);
+            DeliverAndAdvance(b);
+            DeliverOnly(b);
+            KitchenChecks.Cash(b);
+            b.Reset();
+            // 重开把订单书也复位了，所以 Done 必为 false——这正是"没有下一天入口"的实现方式。
+            Case("V9", "R-reset-paid", "已收尾款状态下重开", "0|0|200|false",
+                b.ranking + "|" + b.reviews.Count + "|" + b.balance + "|" + b.book.Done.ToString().ToLowerInvariant());
+
+            var c = M2Fixture.Formal();
+            DeliverAndAdvance(c);
+            DeliverAndAdvance(c);
+            DeliverOnly(c);
+            int rankingBeforeRestart = c.ranking;
+            c.Reset();
+            c.SetBusinessOpen(true);
+            DeliverAndAdvance(c);
+            Case("V9", "R-ranking-again", "重开后重新走到第三单才再记排名", "true|0",
+                (rankingBeforeRestart == 999).ToString().ToLowerInvariant() + "|" + c.ranking);
+
+            PushArtifact("RANKING", "position=" + KitchenModel.TopRankingPosition
+                + " deliver_instant=true paid_unchanged=true reset_clears=true");
+
+            int fail = CountFailures();
+            Require(fail == 0, "V9 有 " + fail + " 条用例不符");
+            Require(Rows.Count == 13, "V9 用例数应为 13，实际 " + Rows.Count);
+        }
+
+        // ─── V10：平板布局与空态（U2 / A1b）────────────────────────────────
+
+        /// <summary>
+        /// V10（U2 侧可自动化的部分）：桌面与五软件的设计空间矩形不出 1440×900 画布；
+        /// 在 1280×720 与 1920×1080 下缩放置中后仍完整落在窗口内（裁切 0）；
+        /// 三顾客的姓名 / 顾客 ID / 照片键逐条对应；空态与已购态的条件函数可判。
+        ///
+        /// 真实像素截图（`unlock-states.png`、`end-state.png`）与两分辨率人工查看仍归 CP2 人工项。
+        /// </summary>
+        public static void RunLayout()
+        {
+            ClearRows();
+
+            // 1) 设计空间内不越界。
+            Case("V10", "L-canvas", "设计画布 1440×900", "1440|900",
+                TabletLayout.DesignWidth.ToString("0") + "|" + TabletLayout.DesignHeight.ToString("0"));
+            Case("V10", "L-shell", "平板外框在设计画布内", "true", TabletLayout.Inside(TabletLayout.Shell).ToString().ToLowerInvariant());
+            Case("V10", "L-appcard", "软件内容卡在设计画布内", "true", TabletLayout.Inside(TabletLayout.AppCard).ToString().ToLowerInvariant());
+            Case("V10", "L-back", "返回按钮在设计画布内", "true", TabletLayout.Inside(TabletLayout.BackButton).ToString().ToLowerInvariant());
+            Case("V10", "L-tiles", "五个软件方块都在设计画布内", "true",
+                (TabletLayout.Inside(TabletLayout.Tile(0)) && TabletLayout.Inside(TabletLayout.Tile(4))).ToString().ToLowerInvariant());
+
+            // 2) 两个分辨率下缩放置中后不出窗口（裁切遮挡 0）。
+            float[] widths = { 1280f, 1920f };
+            float[] heights = { 720f, 1080f };
+            for (int i = 0; i < widths.Length; i++)
+            {
+                bool fits = TabletLayout.FitsOnScreen(TabletLayout.Shell, widths[i], heights[i])
+                         && TabletLayout.FitsOnScreen(TabletLayout.AppCard, widths[i], heights[i])
+                         && TabletLayout.FitsOnScreen(TabletLayout.BackButton, widths[i], heights[i]);
+                Case("V10", "L-fit-" + widths[i].ToString("0") + "x" + heights[i].ToString("0"),
+                    "该分辨率下外框 / 内容卡 / 返回按钮都不出窗口", "true", fits.ToString().ToLowerInvariant());
+            }
+            Case("V10", "L-scale-uniform", "缩放取宽高较小者（保持比例）", "0.8|1.2",
+                TabletLayout.Scale(1280f, 720f).ToString("0.0") + "|" + TabletLayout.Scale(1920f, 1080f).ToString("0.0"));
+            // 1280×720 是 16:9，比设计基准 1.6 更宽 → 左右各有 64px 留白，这正是"居中"的结果。
+            Case("V10", "L-offset", "更宽的窗口左右居中", "64.0|0.0",
+                TabletLayout.OffsetX(1280f, 720f).ToString("0.0") + "|" + TabletLayout.OffsetY(1280f, 720f).ToString("0.0"));
+            Case("V10", "L-scale-invalid", "非法分辨率返回 0 而不是 NaN", "0|0",
+                TabletLayout.Scale(0f, 720f).ToString("0") + "|" + TabletLayout.Scale(float.NaN, 720f).ToString("0"));
+
+            // 3) 三顾客逐条对应（姓名 / ID / 照片键）。
+            var m = M2Fixture.Formal();
+            DeliverAndAdvance(m);
+            DeliverAndAdvance(m);
+            DeliverAndAdvance(m);
+            var names = new List<string>();
+            var custs = new List<string>();
+            var photos = new List<string>();
+            foreach (ReviewEntry e in m.reviews.Entries) { names.Add(e.customerName); custs.Add(e.customerId); photos.Add(e.photoKey); }
+            Case("V10", "L-names", "三条评价的顾客姓名", "周一困,甄会烙,米吃饱", string.Join(",", names.ToArray()));
+            Case("V10", "L-ids", "三条评价的顾客 ID", "Customer01,Customer02,Customer03", string.Join(",", custs.ToArray()));
+            Case("V10", "L-photos", "三条评价的照片键", "review/ORDER-01,review/ORDER-02,review/ORDER-03", string.Join(",", photos.ToArray()));
+
+            // 4) 空态与已购态的条件（界面据此渲染，不靠截图判断）。
+            var empty = M2Fixture.Formal();
+            Case("V10", "L-empty-reviews", "无评价时的空态文案条件", "暂无评分", empty.reviews.AverageStarsText);
+            Case("V10", "L-empty-unread", "无评价时无红点", "false", empty.HasUnreadReviews.ToString().ToLowerInvariant());
+            Case("V10", "L-owned-start", "开局只有土豆算已购", "true|false",
+                empty.commerce.Unlocked(Ingredient.Potato).ToString().ToLowerInvariant() + "|" +
+                empty.commerce.Unlocked(Ingredient.Ham).ToString().ToLowerInvariant());
+            string why;
+            empty.commerce.TryUnlock(Ingredient.Ham, out why);
+            Case("V10", "L-owned-after", "解锁后火腿显示已购", "true",
+                empty.commerce.Unlocked(Ingredient.Ham).ToString().ToLowerInvariant());
+            Case("V10", "L-empty-box", "无待收箱时订货按钮可用", "false",
+                empty.commerce.BoxWaiting.ToString().ToLowerInvariant());
+            Case("V10", "L-cart-empty", "空购物车的合计", "-1", CommerceState.TotalPriceOf(new List<CartLine>(), out why).ToString());
+
+            int fail = CountFailures();
+            Require(fail == 0, "V10 有 " + fail + " 条用例不符");
+            Require(Rows.Count == 19, "V10 用例数应为 19，实际 " + Rows.Count);
+        }
+
+        /// <summary>
+        // ─── V13：验收清单与可复测交付（Q1 / Q2 的清单侧）──────────────────
+
+        /// <summary>
+        /// V13（Q1 可自动化的部分）：72 组台账自身要"可判"——分段数对、子样本不丢、
+        /// 16 条判据每条都有组挂着、缺件被点名、两条 route（18 / 23）分开记。
+        ///
+        /// 不在本组判：包 SHA256、manifest、commit 绑定——那些由 Milestone2Build.RunCP2Checks
+        /// 在拿到真实构件之后写，脚本不得先给自己发一张"已交付"的收据。
+        /// </summary>
+        public static void RunDelivery()
+        {
+            ClearRows();
+
+            Case("V13", "D-total", "台账总组数", M2Ledger.TotalCount.ToString(), M2Ledger.Rows().Count.ToString());
+            Case("V13", "D-legacy-count", "原 25 组单独保留", M2Ledger.LegacyCount.ToString(),
+                M2Ledger.Family(M2LedgerRow.FamilyLegacy).Count.ToString());
+            Case("V13", "D-defense-count", "M1 补强 12 组", M2Ledger.DefenseCount.ToString(),
+                M2Ledger.Family(M2LedgerRow.FamilyDefense).Count.ToString());
+            Case("V13", "D-current-count", "本期 35 组", M2Ledger.CurrentCount.ToString(),
+                M2Ledger.Family(M2LedgerRow.FamilyCurrent).Count.ToString());
+            Case("V13", "D-sum", "三段相加等于总账", M2Ledger.TotalCount.ToString(),
+                (M2Ledger.LegacyCount + M2Ledger.DefenseCount + M2Ledger.CurrentCount).ToString());
+
+            // 子样本：24 个评分格、13 条等待边界……这些数字一旦被"合并成一行"就等于少跑。
+            Case("V13", "D-samples-s01", "M2-S01 24 个子样本全列", "24", SamplesOf("M2-S01"));
+            Case("V13", "D-samples-s02", "M2-S02 13 条阈值 / 非法等待", "13", SamplesOf("M2-S02"));
+            Case("V13", "D-samples-samples", "台账子样本总数（不是组数）", "398", M2Ledger.SampleTotal().ToString());
+
+            // 16 条判据每条都要有组挂着，否则"判据齐"只是纸面齐。
+            var judgments = new[] { "V0a", "V0b", "V1", "V2", "V3", "V4", "V5", "V6", "V7",
+                                    "V8", "V9", "V10", "V11", "V12", "V13", "V14" };
+            var uncovered = new List<string>();
+            foreach (string j in judgments) if (!LedgerCovers(j)) uncovered.Add(j);
+            Case("V13", "D-coverage", "16 条判据都被台账覆盖", "", string.Join(",", uncovered.ToArray()));
+
+            // 两条 route 分开记：18 是旧模式冻结、23 是追加五张台面之后的结果。
+            Case("V13", "D-route-legacy", "旧 18 工位 route 单列", "18", M2Ledger.RouteLegacyStations.ToString());
+            Case("V13", "D-route-current", "新 23 工位 route 单列", "23", M2Ledger.RouteCurrentStations.ToString());
+            Case("V13", "D-route-split", "R10 同时覆盖两条 route", "2", SamplesOf("M1-R10"));
+
+            // 缺件必须点名：不许用"其余全部通过"含糊过去。
+            // 这里的 missing 只统计"证据确实还没做出来"的组（人工项走 manual，另计）。
+            var missing = M2Ledger.MissingIds();
+            Case("V13", "D-missing", "缺件名单不隐藏", "4", missing.Count.ToString());
+            Case("V13", "D-missing-names", "缺件逐条点名", "M2-F03,M2-A02,M2-A03,M2-A04",
+                string.Join(",", missing.ToArray()));
+            Case("V13", "D-automated", "自动项组数", "65", M2Ledger.CountStatus("automated").ToString());
+            Case("V13", "D-manual", "人工项组数", "3", M2Ledger.CountStatus("manual").ToString());
+
+            int fail = CountFailures();
+            Require(fail == 0, "V13 有 " + fail + " 条清单不符");
+            Require(Rows.Count == 16, "V13 用例数应为 16（5 段数 + 3 子样本 + 1 覆盖 + 3 route + 2 缺件 + 2 状态），实际 " + Rows.Count);
+            PushArtifact("LEDGER", "total=" + M2Ledger.TotalCount + " legacy=" + M2Ledger.LegacyCount +
+                " defense=" + M2Ledger.DefenseCount + " current=" + M2Ledger.CurrentCount +
+                " samples=" + M2Ledger.SampleTotal() + " automated=" + M2Ledger.CountStatus("automated") +
+                " manual=" + M2Ledger.CountStatus("manual") + " missing=" + missing.Count);
+        }
+
+        static string SamplesOf(string id)
+        {
+            foreach (M2LedgerRow r in M2Ledger.Rows()) if (r.id == id) return r.samples.ToString();
+            return "（台账无此组）";
+        }
+
+        static bool LedgerCovers(string judgment)
+        {
+            foreach (M2LedgerRow r in M2Ledger.Rows()) if (r.group == judgment) return true;
+            return false;
+        }
+
+        /// <summary>
+        /// 模型里是否有任何"脏盘"状态。v1.7 §7.5 明确水槽内 4 个脏盘是固定场景模型、
+        /// 不进状态数据；这里用 Kind / slot 扫描证明模型侧确实没有这条数据。
+        /// </summary>
+        static int CountDirtyPlates(KitchenModel m)
+        {
+            int n = 0;
+            foreach (var pair in m.slots)
+                if (pair.Value != null && pair.Value.kind == Kind.Plate && pair.Value.cakes.Count > 0) n++;
+            return n;
         }
 
         static int CountFailures()

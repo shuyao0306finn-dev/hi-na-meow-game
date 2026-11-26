@@ -1,0 +1,94 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6af3fc5dd9f64647a3bb2ec742baf72d, type: 3}
+  m_Name: KitchenAudioConfig
+  m_EditorClassIdentifier: 
+  sfx:
+  - id: SFX-CUT
+    clip: {fileID: 0}
+    volume: 1
+    spatialBlend: 1
+    loop: 1
+    notes: Continuous cutting; duration follows remaining gameplay progress.
+  - id: SFX-FRY
+    clip: {fileID: 0}
+    volume: 1
+    spatialBlend: 1
+    loop: 1
+    notes: Continuous stir-frying per pan; duration follows remaining progress.
+  - id: SFX-PAN-SIZZLE
+    clip: {fileID: 0}
+    volume: 1
+    spatialBlend: 1
+    loop: 1
+    notes: Per-pan sizzle from batter pour until removal or fire.
+  - id: SFX-PAN-STATE
+    clip: {fileID: 0}
+    volume: 1
+    spatialBlend: 1
+    loop: 0
+    notes: One-shot state transition; deduplicated by pan, cake and state.
+  - id: SFX-PAN-FIRE
+    clip: {fileID: 0}
+    volume: 1
+    spatialBlend: 1
+    loop: 1
+    notes: Looping fire until extinguished or cleared.
+  - id: SFX-PICKUP
+    clip: {fileID: 0}
+    volume: 1
+    spatialBlend: 1
+    loop: 0
+    notes: Successful pickup only.
+  - id: SFX-PUTDOWN
+    clip: {fileID: 0}
+    volume: 1
+    spatialBlend: 1
+    loop: 0
+    notes: Successful placement only.
+  - id: SFX-CREAM-WHIP
+    clip: {fileID: 0}
+    volume: 1
+    spatialBlend: 1
+    loop: 1
+    notes: Continuous whipping; duration follows remaining progress.
+  - id: SFX-TABLET-OPEN
+    clip: {fileID: 0}
+    volume: 1
+    spatialBlend: 0
+    loop: 0
+    notes: Tablet closed-to-open transition only.
+  - id: SFX-FREEZER-OPEN
+    clip: {fileID: 0}
+    volume: 1
+    spatialBlend: 0
+    loop: 0
+    notes: Freezer closed-to-open transition only.
+  - id: SFX-UI-CLICK
+    clip: {fileID: 0}
+    volume: 1
+    spatialBlend: 0
+    loop: 0
+    notes: Accepted ordinary button click only.
+  - id: SFX-CUSTOMER-ORDER
+    clip: {fileID: 0}
+    volume: 1
+    spatialBlend: 1
+    loop: 0
+    notes: One per newly available order.
+  - id: SFX-CASH-COLLECT
+    clip: {fileID: 0}
+    volume: 1
+    spatialBlend: 1
+    loop: 0
+    notes: One per cash ledger collection.
+  bgm: []

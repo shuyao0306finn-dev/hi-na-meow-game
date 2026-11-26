@@ -1,0 +1,78 @@
+{
+  "source": "Feishu 2026-11-23; latest owner overrides: unified list, learn five individually during second customer tutorial",
+  "items": [
+    {
+      "key": "T",
+      "copyId": "NEWS-COPY-T",
+      "name": "土豆",
+      "description": "【蔬菜】圆滚滚的小土豆，穿着土黄色睡衣来报到！切成细丝，再去锅里翻个跟头，就能变成咸香的土豆丝。大锤说它和自己一样，都是深藏不露的实力派喵！",
+      "icon": "RawPotato",
+      "ingredientId": "ING-POTATO",
+      "productId": "FOOD-POTATO-SHREDS",
+      "sortOrder": 10,
+      "initiallyKnown": true,
+      "unlockSource": "NEW-GAME"
+    },
+    {
+      "key": "X",
+      "copyId": "NEWS-COPY-X",
+      "name": "巧克力",
+      "description": "【干料】一整块香浓的巧克力，先在菜板上切成碎，再装进配料碗，就能给蛋烘糕添上甜甜的巧克力香喵。",
+      "icon": "RawChocolate",
+      "ingredientId": "ING-CHOCO",
+      "productId": "FOOD-CHOCO-CHOPPED",
+      "sortOrder": 20,
+      "initiallyKnown": false,
+      "unlockSource": "TXT-SUP-03"
+    },
+    {
+      "key": "J",
+      "copyId": "NEWS-COPY-J",
+      "name": "草莓",
+      "description": "【生鲜】红彤彤的小草莓，顶着绿帽子来报到！送进神奇的冰箱，出来就是亮晶晶的草莓酱。大锤盯了半天，也没找着里面的魔法师喵！",
+      "icon": "RawStrawberry",
+      "ingredientId": "ING-STRAWBERRY",
+      "productId": "FOOD-STRAWBERRY-JAM",
+      "sortOrder": 30,
+      "initiallyKnown": false,
+      "unlockSource": "TXT-SUP-03"
+    },
+    {
+      "key": "H",
+      "copyId": "NEWS-COPY-H",
+      "name": "火腿",
+      "description": "【生鲜】需要切成细碎的小丁，咸香扑鼻，铺进饼里粒粒都咬得着，隔壁烙锅贴老板馋哭了。",
+      "icon": "RawHam",
+      "ingredientId": "ING-HAM",
+      "productId": "FOOD-HAM-DICED",
+      "sortOrder": 40,
+      "initiallyKnown": false,
+      "unlockSource": "TXT-SUP-03"
+    },
+    {
+      "key": "C",
+      "copyId": "NEWS-COPY-C",
+      "name": "稀奶油",
+      "description": "【湿料】白白的稀奶油，还没变成小云朵呢！请搅拌器跳支舞，打发后就能挤出蓬松的奶油花。大锤已经张开嘴了——老板，是挤进饼里，不是挤进这只咪嘴里喵！",
+      "icon": "RawCream",
+      "ingredientId": "ING-CREAM",
+      "productId": "FOOD-WHIPPED-CREAM",
+      "sortOrder": 50,
+      "initiallyKnown": false,
+      "unlockSource": "TXT-SUP-03"
+    },
+    {
+      "key": "R",
+      "copyId": "NEWS-COPY-R",
+      "name": "肉松",
+      "description": "【干料】金灿灿、毛茸茸，一夹就往饼里扑！咸香的小肉松才不是猫咪掉的毛，大锤已经举起双爪保证了喵。",
+      "icon": "RawFloss",
+      "ingredientId": "ING-FLOSS",
+      "productId": "FOOD-FLOSS",
+      "sortOrder": 60,
+      "initiallyKnown": false,
+      "unlockSource": "TXT-SUP-03"
+    }
+  ],
+  "placeholders": []
+}

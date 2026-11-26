@@ -1,0 +1,71 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ae469079d9beaf540b83a4b504d9b9a7, type: 3}
+  m_Name: OrderingCatalog
+  m_EditorClassIdentifier: 
+  ingredients:
+  - id: FLOUR
+    displayName: "\u9762\u7C89"
+    icon: {fileID: 21300000, guid: 72a26108e689d56449e8f8d1cdc90820, type: 3}
+    alwaysAvailable: 1
+    missingRawIcon: 0
+    order: 0
+    defaultUnitPrice: 5
+    defaultCapacity: 30
+  - id: STRAWBERRY
+    displayName: "\u8349\u8393"
+    icon: {fileID: 21300000, guid: 752961a4c7d1dea45b4160174fe3b2d6, type: 3}
+    alwaysAvailable: 0
+    missingRawIcon: 0
+    order: 10
+    defaultUnitPrice: 10
+    defaultCapacity: 20
+  - id: CHOCOLATE
+    displayName: "\u5DE7\u514B\u529B"
+    icon: {fileID: 21300000, guid: 2d675fbc7c8827c409a1019b3bd2fb2b, type: 3}
+    alwaysAvailable: 0
+    missingRawIcon: 0
+    order: 20
+    defaultUnitPrice: 10
+    defaultCapacity: 20
+  - id: POTATO
+    displayName: "\u571F\u8C46"
+    icon: {fileID: 21300000, guid: 028c586b624f0f54ab28b4547de14062, type: 3}
+    alwaysAvailable: 1
+    missingRawIcon: 0
+    order: 30
+    defaultUnitPrice: 10
+    defaultCapacity: 20
+  - id: HAM
+    displayName: "\u706B\u817F"
+    icon: {fileID: 21300000, guid: cf4db955918e08747adf2ef1403e3bf4, type: 3}
+    alwaysAvailable: 0
+    missingRawIcon: 0
+    order: 40
+    defaultUnitPrice: 10
+    defaultCapacity: 20
+  - id: CREAM
+    displayName: "\u7A00\u5976\u6CB9"
+    icon: {fileID: 21300000, guid: 2a9e4ed098aa7e44c854438a737acad0, type: 3}
+    alwaysAvailable: 0
+    missingRawIcon: 0
+    order: 50
+    defaultUnitPrice: 10
+    defaultCapacity: 20
+  - id: FLOSS
+    displayName: "\u8089\u677E"
+    icon: {fileID: 21300000, guid: 76544006411fb5840bc2702f45de13af, type: 3}
+    alwaysAvailable: 0
+    missingRawIcon: 0
+    order: 60
+    defaultUnitPrice: 10
+    defaultCapacity: 20

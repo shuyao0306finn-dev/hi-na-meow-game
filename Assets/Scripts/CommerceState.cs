@@ -9,7 +9,7 @@ namespace MeowKitchen
     /// </summary>
     public enum SupplySku { Flour, Potato, Ham, Floss, Strawberry, Chocolate, Cream }
 
-    /// <summary>购物车里的一行：数量是<b>包数</b>，不是份数。正整数。</summary>
+    /// <summary>购物车里的一行：数量为原料份数。packs 字段名仅为旧调用与存档兼容。</summary>
     public sealed class CartLine
     {
         public readonly SupplySku sku;
@@ -39,20 +39,20 @@ namespace MeowKitchen
     ///
     /// 合同（冻结点④）：
     ///   Stock = 原料份数（不是罐内加料次数）
-    ///   SKU flour: packPrice=20, unitsPerPack=4；其余六项 20 / 2
-    ///   购物车数量 = 包数；总价 = sum(包数*20)
-    ///   下单：balance >= 总价才扣；不足则整条失败、四字段零修改；Idle→BoxWaiting
-    ///   对箱短按 F：每料库存 += 包数*unitsPerPack；BoxWaiting→Idle，箱子消失
+    ///   面粉每份5，其余六种每份10；购买、预留和收箱统一为份
+    ///   面粉上限30，其余20；总价 = sum(原料份数*对应单份价)
+    ///   下单允许赊账；扣款后≤-300进入破产且不生成可收货箱
+    ///   对箱短按 F：每料库存 += 该原料购买份数；BoxWaiting→Idle，箱子消失
     ///   解锁：Potato 已有；其余五项教学免费，扣 0，只执行一次，不增加库存
-    ///   正式开局 balance=200；任何命令不得使 balance&lt;0
+    ///   正式开局 balance=200；-299可继续，≤-300终止营业
     /// </summary>
-    public sealed class CommerceState
+    public sealed partial class CommerceState
     {
         public const int UnlockPrice = 0;
         public const int PackPrice = 20;
-        public const int FlourUnitsPerPack = 4;
-        public const int OtherUnitsPerPack = 2;
-        /// <summary>单行包数上限：它让 sum(packs*price) 在 long 里安全，也让 UI 的输入框有上界。</summary>
+        public const int FlourUnitsPerPack = 1;
+        public const int OtherUnitsPerPack = 1;
+        /// <summary>旧调用兼容常量；正式限购按 CapacityOf 与 AvailableSpace 判定。</summary>
         public const int MaxPacksPerLine = 999;
 
         readonly KitchenModel model;
@@ -85,7 +85,10 @@ namespace MeowKitchen
             return sku == SupplySku.Flour ? FlourUnitsPerPack : OtherUnitsPerPack;
         }
 
-        public static int PackPriceOf(SupplySku sku) { return PackPrice; }
+        public static int PackPriceOf(SupplySku sku) { return sku==SupplySku.Flour?5:10; }
+        public static int CapacityOf(SupplySku sku)=>sku==SupplySku.Flour?30:20;
+        public int ReservedOf(SupplySku sku)=>box?.PacksOf(sku)??0;
+        public int AvailableSpace(SupplySku sku)=>Math.Max(0,CapacityOf(sku)-StockOf(sku)-ReservedOf(sku));
 
         /// <summary>SKU ↔ 食材。Flour 没有对应食材（面粉是独立计数），所以返回 false。</summary>
         public static bool TryIngredientOf(SupplySku sku, out Ingredient id)
@@ -101,10 +104,23 @@ namespace MeowKitchen
             }
         }
 
+        /// <summary>M4-I2：食材反查订货 SKU；Flour 不是 Ingredient，返回 false。</summary>
+        public static bool TrySkuOf(Ingredient id, out SupplySku sku)
+        {
+            switch (id) {
+                case Ingredient.Potato: sku = SupplySku.Potato; return true;
+                case Ingredient.Ham: sku = SupplySku.Ham; return true;
+                case Ingredient.Floss: sku = SupplySku.Floss; return true;
+                case Ingredient.Strawberry: sku = SupplySku.Strawberry; return true;
+                case Ingredient.Chocolate: sku = SupplySku.Chocolate; return true;
+                case Ingredient.Cream: sku = SupplySku.Cream; return true;
+                default: sku = SupplySku.Flour; return false;
+            }
+        }
+
         public static string NameOf(SupplySku sku)
         {
-            Ingredient id;
-            return TryIngredientOf(sku, out id) ? Ingredients.Of(id).name : "面粉";
+            switch(sku){case SupplySku.Potato:return "土豆";case SupplySku.Ham:return "火腿";case SupplySku.Floss:return "肉松";case SupplySku.Strawberry:return "草莓";case SupplySku.Cream:return "稀奶油";case SupplySku.Chocolate:return "巧克力";default:return "面粉";}
         }
 
         // ── 解锁 ───────────────────────────────────────────────────────────────
@@ -124,13 +140,13 @@ namespace MeowKitchen
         /// </summary>
         public bool TryUnlock(Ingredient ingredient, out string reason)
         {
+            if(model.Business!=null&&(model.Business.Bankrupt||model.Business.SaveBlocked)){reason="当前不能学习新原料。";return false;}
             if (!enabled) { reason = "旧模式没有上新与解锁"; return false; }
             if (ingredient == Ingredient.Potato) { reason = "土豆已经会做了，不用再学。"; return false; }
             if (unlocked.Contains(ingredient)) { reason = "这一项已经学会了，点一次就够了。"; return false; }
             // 免费：即使是 0 也走一次"余额足够"的判定，避免将来改价时漏掉余额检查。
-            if (model.balance < UnlockPrice) { reason = "余额不足，暂时学不了这一项。"; return false; }
-            model.balance -= UnlockPrice;
             Unlock(ingredient, "教学免费");
+            model.Business?.CompleteMutation();
             reason = "";
             return true;
         }
@@ -146,29 +162,35 @@ namespace MeowKitchen
             for (int i = 0; i < cart.Count; i++) {
                 CartLine line = cart[i];
                 if (line == null) { reason = "购物车里有一行是空的。"; return -1; }
-                if (line.packs <= 0) { reason = "包数必须是正整数。"; return -1; }
-                if (line.packs > MaxPacksPerLine) { reason = "单行包数太多，请分开下。"; return -1; }
-                total += (long)line.packs * PackPrice;
+                if(!Enum.IsDefined(typeof(SupplySku),line.sku)){reason="原料编号无效。";return -1;}
+                if (line.packs <= 0) { reason = "原料份数必须是正整数。"; return -1; }
+                if (line.packs > CapacityOf(line.sku)) { reason = "这份原料快住不下啦，先腾点位置再来喵！"; return -1; }
+                total += (long)line.packs * PackPriceOf(line.sku);
                 if (total > int.MaxValue) { reason = "总价超出可结算范围。"; return -1; }
             }
             if (total <= 0) { reason = "总价必须为正。"; return -1; }
             return total;
         }
 
-        /// <summary>下单前先验：未解锁 / 空车 / 已有箱 / 余额不足，四者都返回 false 且零修改。</summary>
+        /// <summary>下单检查解锁、购物车、已有箱与容量；允许赊账，实付后检查破产。</summary>
         public bool CanSubmit(IReadOnlyList<CartLine> cart, out string reason)
         {
             if (!enabled) { reason = "旧模式没有订货"; return false; }
             string why;
             long total = TotalPriceOf(cart, out why);
             if (total < 0) { reason = why; return false; }
+            var quantities = new Dictionary<SupplySku, long>();
             for (int i = 0; i < cart.Count; i++) {
+                long count;quantities.TryGetValue(cart[i].sku,out count);quantities[cart[i].sku]=count+cart[i].packs;
                 Ingredient id;
                 if (!TryIngredientOf(cart[i].sku, out id)) continue;  // 面粉不需要解锁
                 if (!unlocked.Contains(id)) { reason = UsesLockedName(cart[i].sku) + "还没解锁，先去平板上新里学。"; return false; }
             }
-            if (box != null) { reason = "先收取现有箱子，再下新的单。"; return false; }
-            if (model.balance < total) { reason = "余额不足：这单要 " + total + "，现在只有 " + model.balance + "。"; return false; }
+            if (box != null) { reason = "上一箱原料还在窗口等您，先按F收货喵！"; return false; }
+            foreach(var pair in quantities) {
+                if(pair.Value>AvailableSpace(pair.Key)){reason="这份原料快住不下啦，先腾点位置再来喵！";return false;}
+            }
+            if(model.Business!=null&&(model.Business.Bankrupt||model.Business.SaveBlocked)){reason="当前不能订货。";return false;}
             reason = "";
             return true;
         }
@@ -185,9 +207,11 @@ namespace MeowKitchen
             long total = TotalPriceOf(cart, out reason);
             if (total < 0) return false;
             int before = model.balance;
-            model.balance -= (int)total;
-            if (model.balance < 0) { model.balance = before; reason = "余额不足，这单下不了。"; return false; }
             string id = roundId + "-BOX" + (++boxSeq);
+            if(model.Business!=null){
+                if(!model.Business.TryCash("purchase:"+id,-(int)total,"采购",false)){reason="该笔订货未受理。";return false;}
+                if(model.Business.Bankrupt){model.RecordPurchase((int)total);model.Business.CompleteMutation();reason="小店暂时歇业啦，这笔采购已触发破产，不生成货箱。";return true;}
+            }else model.balance-=(int)total;
             var created = new SupplyBox(id, (int)total);
             for (int i = 0; i < cart.Count; i++) {
                 SupplySku sku = cart[i].sku;
@@ -196,6 +220,8 @@ namespace MeowKitchen
                 created.packs[sku] = n + cart[i].packs;  // 同 SKU 多行合并
             }
             box = created;
+            model.RecordPurchase((int)total);
+            model.Business?.CompleteMutation();
             events.Add("submit:" + id + ":total=" + total + ":balance=" + before + "->" + model.balance);
             reason = "";
             return true;
@@ -207,21 +233,32 @@ namespace MeowKitchen
         /// </summary>
         public bool TryReceiveBox(out string reason)
         {
+            if(model.Business!=null&&(model.Business.Bankrupt||model.Business.SaveBlocked)){reason="当前不能收货。";return false;}
             if (!enabled) { reason = "旧模式没有订货"; return false; }
             if (box == null) { reason = "现在没有待收的箱子。"; return false; }
             if (model.held != null) { reason = "先放下手里的东西，再补货。"; return false; }
             // 先把所有增量算出来并验溢出，全部通过才落账——失败必须零修改。
             var pending = new Dictionary<SupplySku, long>();
             foreach (KeyValuePair<SupplySku, int> pair in box.packs) {
-                long add = (long)pair.Value * UnitsPerPack(pair.Key);
+                long add = pair.Value;
                 long have = StockOf(pair.Key);
-                if (have + add > int.MaxValue) { reason = NameOf(pair.Key) + "补货后数量超出上限。"; return false; }
+                if (have + add > CapacityOf(pair.Key)) { reason = NameOf(pair.Key) + "补货后数量超出上限。"; return false; }
+                Ingredient coldId;
+                if (TryIngredientOf(pair.Key, out coldId) && IntroduceAndFridgeContract.IsCold(coldId)) {
+                    // 收箱时这只箱子的预留会同时释放，容量只按当前实物 + 本箱增量判断。
+                    if (model.ColdStockOf(coldId) + add > KitchenModel.ColdCapacityPerItem) {
+                        reason = NameOf(pair.Key) + "冷冻柜放不下：现有 " + model.ColdStockOf(coldId)
+                            + " 份，本箱 " + add + " 份，上限 " + KitchenModel.ColdCapacityPerItem + " 份。";
+                        return false;
+                    }
+                }
                 pending[pair.Key] = have + add;
             }
             foreach (KeyValuePair<SupplySku, long> pair in pending) SetStock(pair.Key, (int)pair.Value);
             string id = box.boxId;
             int paid = box.paid;
             box = null;
+            model.Business?.CompleteMutation();
             events.Add("receive:" + id + ":paid=" + paid);
             reason = "";
             return true;
@@ -229,21 +266,34 @@ namespace MeowKitchen
 
         // ── 库存 ───────────────────────────────────────────────────────────────
 
-        /// <summary>库存真值：面粉走 KitchenModel.flourStock，其余走 shelfStock。只读，不建键。</summary>
+        /// <summary>
+        /// 库存真值：面粉走 flourStock；冷料走 coldStock；其余常温料走 shelfStock。
+        /// 只读，不建键。M4-I2 起冷料不再读写 shelfStock。
+        /// </summary>
         public int StockOf(SupplySku sku)
         {
             if (sku == SupplySku.Flour) return model.flourStock;
             Ingredient id;
             if (!TryIngredientOf(sku, out id)) return 0;
+            if (enabled && IntroduceAndFridgeContract.IsCold(id)) return model.ColdStockOf(id);
             int n;
             return model.shelfStock.TryGetValue(id, out n) ? n : 0;
+        }
+
+        /// <summary>按食材读库存；供教程/UI 只读消费者使用，避免各自判断冷/常温。</summary>
+        public int StockOfIngredient(Ingredient id)
+        {
+            SupplySku sku;
+            return TrySkuOf(id, out sku) ? StockOf(sku) : 0;
         }
 
         void SetStock(SupplySku sku, int value)
         {
             if (sku == SupplySku.Flour) { model.flourStock = value; return; }
             Ingredient id;
-            if (TryIngredientOf(sku, out id)) model.shelfStock[id] = value;
+            if (!TryIngredientOf(sku, out id)) return;
+            if (enabled && IntroduceAndFridgeContract.IsCold(id)) model.coldStock[id] = value;
+            else model.shelfStock[id] = value;
         }
 
         /// <summary>
@@ -252,6 +302,7 @@ namespace MeowKitchen
         /// </summary>
         public bool TryTakeStock(SupplySku sku, out string reason)
         {
+            if(!model.CanOperateBusiness){reason="当前不能取用食材。";return false;}
             // 旧模式的取货是货架上按 F（KitchenModel.Press），这里再开一条写库存的路就是两条真值。
             if (!enabled) { reason = "旧模式直接在货架上按 F 取货。"; return false; }
             if (model.held != null) { reason = "一次只能拿一个物件，先放下手持物。"; return false; }
@@ -259,15 +310,157 @@ namespace MeowKitchen
             if (!TryIngredientOf(sku, out id)) { reason = "面粉要用空铁盆去取，不能直接拿走。"; return false; }
             if (enabled && !unlocked.Contains(id)) { reason = NameOf(sku) + "还没解锁。"; return false; }
             int have = StockOf(sku);
-            if (have <= 0) { reason = NameOf(sku) + "货架空了，去平板上订货。"; return false; }
+            if (have <= 0) {
+                reason = NameOf(sku) + (IntroduceAndFridgeContract.IsCold(id) ? "冷冻柜空了，去平板上订货。" : "货架空了，去平板上订货。");
+                return false;
+            }
             SetStock(sku, have - 1);
             model.held = new Item(Ingredients.Of(id).rawKind);
+            if (IntroduceAndFridgeContract.IsCold(id)) model.held.coldRaw = true;
             events.Add("take:" + sku + ":left=" + (have - 1));
             reason = "";
             return true;
         }
 
-        // ── 重开 ───────────────────────────────────────────────────────────────
+        /// <summary>
+        /// M4-I3：冷柜取一份。火腿/整颗草莓要求空手；淡奶油要求手持空小碗。
+        /// 失败路径零修改；取料不记成本，只写 take 事件。
+        /// </summary>
+        public bool TryTakeCold(SupplySku sku, out string reason)
+        {
+            Ingredient id;
+            if (!TryIngredientOf(sku, out id) || !IntroduceAndFridgeContract.IsCold(id)) {
+                reason = "这个货位不是冷冻柜。";
+                return false;
+            }
+            return TryTakeCold(id, out reason);
+        }
+
+        /// <summary>M4-S2：按钮只读门禁，不改库存；与 TryTakeCold 共用同一套规则。</summary>
+        public bool CanTakeCold(SupplySku sku, out string reason)
+        {
+            Ingredient id;
+            if (!TryIngredientOf(sku, out id) || !IntroduceAndFridgeContract.IsCold(id)) {
+                reason = "这个货位不是冷冻柜。";
+                return false;
+            }
+            return CanTakeCold(id, out reason);
+        }
+
+        public bool CanTakeCold(Ingredient id, out string reason)
+        {
+            if(!model.CanOperateBusiness){reason="当前不能取用食材。";return false;}
+            if (!enabled) { reason = "旧模式没有冷柜。"; return false; }
+            if (!IntroduceAndFridgeContract.IsCold(id)) { reason = "这个食材不在冷冻柜。"; return false; }
+            if (!unlocked.Contains(id)) { reason = Ingredients.Of(id).name + "还没解锁。"; return false; }
+            if (model.ColdStockOf(id) <= 0) { reason = Ingredients.Of(id).name + "冷冻柜空了，去平板上订货。"; return false; }
+            if (id == Ingredient.Cream) {
+                if (!IsEmptySharedBowl(model.held)) { reason = "拿空的白色小碗来装淡奶油。"; return false; }
+            } else if (model.held != null) {
+                reason = "一次只能拿一个物件，先放下手持物。";
+                return false;
+            }
+            reason = "";
+            return true;
+        }
+
+        public bool TryTakeCold(Ingredient id, out string reason)
+        {
+            if (!CanTakeCold(id, out reason)) return false;
+            int have = model.ColdStockOf(id);
+
+            if (id == Ingredient.Cream) {
+                model.held.kind = Ingredients.Of(id).rawKind;
+                model.held.stock = 0;
+                model.held.progress = 0f;
+                model.held.task = null;
+                model.held.coldRaw = true;
+            } else {
+                model.held = new Item(Ingredients.Of(id).rawKind) { coldRaw = true };
+            }
+
+            model.coldStock[id] = have - 1;
+            SupplySku sku;
+            TrySkuOf(id, out sku);
+            events.Add("take:" + sku + ":left=" + (have - 1));
+            reason = "";
+            return true;
+        }
+
+        /// <summary>
+        /// M4-S2：放回只读门禁，不改库存；与 TryPutBackCold 共用同一套规则。
+        /// 只接受冷柜取出的 coldRaw 同种未加工原料，预留位不足时整次拒绝。
+        /// </summary>
+        public bool CanPutBackCold(Item item, out string reason)
+        {
+            if(!model.CanOperateBusiness){reason="当前不能放回食材。";return false;}
+            if (!enabled) { reason = "旧模式没有冷柜。"; return false; }
+            if (item == null) { reason = "手里没有可放回的原料。"; return false; }
+            if (!ReferenceEquals(model.held, item)) { reason = "只能放回手里的原料。"; return false; }
+
+            Ingredient id;
+            if (!Ingredients.TryFromKind(item.kind, out id) || !IntroduceAndFridgeContract.IsCold(id)) {
+                reason = "这个物件不是冷柜原料。";
+                return false;
+            }
+            if (!item.coldRaw || item.kind != Ingredients.Of(id).rawKind
+                || item.contents.Count != 0 || item.cakes.Count != 0 || item.stock != 0 || item.progress > 0f) {
+                reason = "只能放回同种未加工原料。";
+                return false;
+            }
+
+            int have = model.ColdStockOf(id);
+            int reserved = model.ColdReservedOf(id);
+            if (have + reserved + 1 > KitchenModel.ColdCapacityPerItem) {
+                reason = Ingredients.Of(id).name + "冷冻柜放不下了：现有 " + have + " 份，待收占 " + reserved
+                    + " 份，上限 " + KitchenModel.ColdCapacityPerItem + " 份。";
+                return false;
+            }
+            reason = "";
+            return true;
+        }
+
+        public bool TryPutBackCold(Item item, out string reason)
+        {
+            if (!CanPutBackCold(item, out reason)) return false;
+            Ingredient id;
+            Ingredients.TryFromKind(item.kind, out id);
+            int have = model.ColdStockOf(id);
+            model.coldStock[id] = have + 1;
+            if (id == Ingredient.Cream) {
+                item.kind = Kind.SmallBowl;
+                item.stock = 0;
+                item.progress = 0f;
+                item.task = null;
+                item.coldRaw = false;
+            } else {
+                item.coldRaw = false;
+                model.held = null;
+            }
+
+            SupplySku sku;
+            TrySkuOf(id, out sku);
+            events.Add("putback:" + sku + ":left=" + (have + 1));
+            reason = "";
+            return true;
+        }
+
+        static bool IsEmptySharedBowl(Item item)
+        {
+            return item != null
+                && item.kind == Kind.SmallBowl
+                && item.sharedBowl
+                && item.contents.Count == 0
+                && item.cakes.Count == 0;
+        }
+
+        // ── 跨日 / 重开 ────────────────────────────────────────────────────────
+
+        /// <summary>D3：保留已解锁配方，只清当日的货箱、序号和事件；库存/余额由模型保留。</summary>
+        public void BeginNextDay()
+        {
+            events.Clear();
+        }
 
         /// <summary>重开：解锁回到只有土豆、箱子与事件清零、换回合 ID。余额与库存由 KitchenModel.Reset 负责。</summary>
         public void Reset(string newRoundId)

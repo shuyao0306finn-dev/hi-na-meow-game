@@ -1,0 +1,5 @@
+art.png
+size:1063,153
+filter:Linear,Linear
+LightRow
+bounds:0,0,1063,153
