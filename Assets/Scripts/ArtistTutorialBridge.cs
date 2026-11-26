@@ -34,6 +34,7 @@ namespace MeowKitchen
             taskHome = ((RectTransform)adapter.page.taskStrip.transform).anchoredPosition;
             pageSibling = adapter.page.transform.GetSiblingIndex();
             adapter.page.onDialogueRead.AddListener(Read);
+            adapter.page.onGlyphRevealed.AddListener(_ => KitchenAudioUi.PlayTyping());
             adapter.onNamesCommitted.AddListener(Names);
             adapter.page.onSkipPracticeRequested.AddListener(game.TutorialSkipConfirmed);
             adapter.page.onModalRequested.AddListener(_ => game.RefreshCursor());
@@ -137,7 +138,7 @@ namespace MeowKitchen
                 EndPhotoShortcut = Instantiate(game.cookingHud.Page.photoButton, canvas, false);
                 EndPhotoShortcut.name = "收工相机 · 原生 HUD 素材";
                 EndPhotoShortcut.onClick.RemoveAllListeners();
-                EndPhotoShortcut.onClick.AddListener(() => { game.tablet.Open(); game.tabletPhotos.OpenCamera(); game.RefreshCursor(); });
+                EndPhotoShortcut.onClick.AddListener(() => { if (game == null) return; KitchenAudioUi.Run(EndPhotoShortcut, "tutorial.end-photo", () => { game.tablet.Open(); game.tabletPhotos.OpenCamera(); game.RefreshCursor(); }); });
             }
             Adapter.page.transform.SetSiblingIndex(pageSibling);
             if (closing && !game.menuOpen) Adapter.page.transform.SetAsLastSibling();

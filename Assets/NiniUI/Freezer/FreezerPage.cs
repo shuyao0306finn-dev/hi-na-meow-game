@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using MeowKitchen;
 using UnityEngine;
 using UnityEngine.UI;
 namespace NiniUI.Freezer
@@ -29,7 +30,11 @@ namespace NiniUI.Freezer
         void Awake()
         {
             catalog.Validate();
-            backButton.onClick.AddListener(()=>{if(closePending)return;closePending=true;backButton.GetComponent<FreezerButtonMotion>().Press(Close);});
+            backButton.onClick.AddListener(()=>{
+                if(closePending||!KitchenAudioUi.CanAccept(backButton))return;
+                KitchenAudioUi.PlayAccepted(backButton,"freezer.back");
+                closePending=true;backButton.GetComponent<FreezerButtonMotion>().Press(Close);
+            });
             scroll.onValueChanged.AddListener(_=>thermometer.SetProgress(1-scroll.verticalNormalizedPosition));
             thermometer.scroll=scroll;
         }

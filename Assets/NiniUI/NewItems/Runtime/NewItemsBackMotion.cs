@@ -1,5 +1,7 @@
 using UnityEngine;
+using MeowKitchen;
 using UnityEngine.EventSystems;
+using UnityEngine.UI;
 
 namespace NiniUI.NewItems
 {
@@ -10,7 +12,12 @@ namespace NiniUI.NewItems
         bool hover,busy;float elapsed;
         public void OnPointerEnter(PointerEventData _) {hover=true;}
         public void OnPointerExit(PointerEventData _) {hover=false;}
-        public void Click() {if(!busy) {busy=true;elapsed=0;}}
+        public void Click()
+        {
+            if(busy || !KitchenAudioUi.CanAccept(GetComponent<Button>())) return;
+            KitchenAudioUi.PlayAccepted(GetComponent<Button>(),"newitems.back");
+            busy=true;elapsed=0;
+        }
         void Update()
         {
             float target=hover?1.06f:1;

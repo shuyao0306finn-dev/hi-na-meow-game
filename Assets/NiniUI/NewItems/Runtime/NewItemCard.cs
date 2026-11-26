@@ -29,13 +29,15 @@ namespace NiniUI.NewItems
             iconColor.sprite=item.icon;iconGray.sprite=item.grayIcon;
             title.text=item.displayName;description.text=item.description;
             RevealAmount=learned?1:0;revealAnimating=false;ApplyVisual();
-            button.onClick.RemoveListener(Click);button.onClick.AddListener(Click);
+            button.onClick.RemoveAllListeners();
+            button.onClick.AddListener(()=>{if(Click())MeowKitchen.KitchenAudioUi.PlayAccepted(button,"newitem."+(Definition!=null?Definition.key:"unknown"));});
         }
-        public void Click()
+        public bool Click()
         {
-            if(!page || !page.IsOpen || Bouncing || Pending || Revealed) return;
+            if(!page || !page.IsOpen || Bouncing || Pending || Revealed || Definition==null) return false;
             Bouncing=true;bounceTime=0;
             page.RequestLearn(this);
+            return true;
         }
         public void SetPending(bool value) {Pending=value;}
         public void SetKnown(bool value,bool animate)
