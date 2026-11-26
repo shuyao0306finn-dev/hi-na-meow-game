@@ -1,8 +1,9 @@
 # Audio assets
 
-正式 SFX 与 BGM 由资源负责人交付后再导入本目录，并在
-`Assets/Resources/Audio/KitchenAudioConfig.asset` 中绑定。当前工程没有正式音频，
-配置保持空 clip、空 BGM 列表，运行时会安全静音。
+欧欧 2026-11-26 交付的 13 类正式 SFX、教程逐字声和三个可选锅状态提示导入在
+`Assets/Audio/SFX`。13 个稳定 ID 与逐字声已绑定到
+`Assets/Resources/Audio/KitchenAudioConfig.asset`；三个可选锅状态提示暂不启用，
+默认使用 `SFX-PAN-STATE`。正式 BGM 尚未交付，BGM 列表仍为空。
 
 - 不得把测试 Tone、临时生成波形或占位音保存为正式素材。
 - 正式 BGM 的稳定 ID、曲名、排序与独立增益在配置资产中登记。

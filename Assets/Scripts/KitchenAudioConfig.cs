@@ -89,6 +89,14 @@ namespace MeowKitchen
         public const string DefaultResourcePath = "Audio/KitchenAudioConfig";
 
         public KitchenSfxDefinition[] sfx = Array.Empty<KitchenSfxDefinition>();
+
+        [Tooltip("Tutorial body typewriter click. This is intentionally separate from the thirteen stable gameplay/UI SFX IDs.")]
+        public AudioClip typingClip;
+
+        [Range(0f, 2f)]
+        [Tooltip("Typewriter click gain, applied on top of the shared SFX volume.")]
+        public float typingVolume = .6f;
+
         public KitchenMusicDefinition[] bgm = Array.Empty<KitchenMusicDefinition>();
 
         public KitchenSfxDefinition FindSfx(string sfxId)
