@@ -149,6 +149,7 @@ namespace MeowKitchen
                 m3ModalOpen = M3ModalOpen,
                 coldStorageOpen = ColdStorageOpen,
                 openingModalOpen = FirstDayModalOpen,
+                cookbookOpen = CookbookOpen,
                 focused = focusOverride.HasValue ? focusOverride.Value : Application.isFocused,
                 automated = automated,
                 rightButtonHeld = Input.GetMouseButton(1),

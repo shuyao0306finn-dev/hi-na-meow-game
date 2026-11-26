@@ -109,6 +109,7 @@ namespace MeowKitchen {
    ApplyRestoredBusiness(restored,checkpoint);return true;
   }
   void ApplyRestoredBusiness(KitchenModel restored,BusinessCheckpoint checkpoint){
+   ResetCookbook();
    customerArrival?.Reset();ClearBusinessPlacedItems();tablet.Close();if(ColdStorageOpen)CloseColdStorage();
    model=restored;model.useChilledFoodLayout=true;model.AutoCustomerFlow=true;
    namedPlayer=model.shop.ownerName;SelectedPlayerId=checkpoint.player;ConfirmedPlayerId=checkpoint.player;

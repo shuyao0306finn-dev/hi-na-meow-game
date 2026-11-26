@@ -65,7 +65,7 @@ namespace MeowKitchen
         /// U1：整局唯一的暂停判定。四条营业时钟（待客 / 烘饼 / 加工 / 洗碗）都靠这一个值停，
         /// 不许在别处再写第二份 `timeScale` 或 `if(paused)`。公式见冻结点③ / PauseGate。
         /// </summary>
-        public PauseInputs Inputs { get { return new PauseInputs { started = started, menuOpen = menuOpen, tabletOpen = tablet.IsOpen, m3ModalOpen = M3ModalOpen, coldStorageOpen = ColdStorageOpen, openingModalOpen = FirstDayModalOpen, focused = Application.isFocused, automated = automated }; } }
+        public PauseInputs Inputs { get { return new PauseInputs { started = started, menuOpen = menuOpen, tabletOpen = tablet.IsOpen, m3ModalOpen = M3ModalOpen, coldStorageOpen = ColdStorageOpen, openingModalOpen = FirstDayModalOpen, cookbookOpen = CookbookOpen, focused = Application.isFocused, automated = automated }; } }
         public bool Paused => PauseGate.IsPaused(Inputs);
         void Awake()
         {
@@ -145,6 +145,7 @@ namespace MeowKitchen
             UpdatePanPreview();
             if (tutorialIntegrationCheck || cookingHudCheck || settingsUiCheck || titleVideoCheck || fridgeCollisionCheck) return;
             if(automated) return;
+            if (HandleCookbookInput()) return;
             if(formalWorld && FormalBlocked) { RefreshCursor(); return; }
             // M4-T1：开场/命名模态只处理空格续气泡；F/E/移动由 Paused 门挡住。
             if (FirstDayModalOpen) { if(!artistTutorial) UpdateFirstDayModalInput(); RefreshCursor(); return; }
@@ -662,6 +663,7 @@ namespace MeowKitchen
         {
             processingLocked=false;
             if(panWorkEffects) panWorkEffects.Present(world, null, false, false);
+            ResetCookbook();
             model.Reset(); ResetAudioScene("legacy-restart"); foreach(var f in floorItems) if(f) Destroy(f.gameObject); floorItems.Clear();
             if(controller!=null) controller.enabled=false;
             if(world!=null && world.cat!=null) { world.cat.SetPositionAndRotation(world.SpawnPosition,world.SpawnRotation); }

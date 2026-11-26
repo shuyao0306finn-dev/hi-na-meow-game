@@ -206,6 +206,7 @@ namespace MeowKitchen
             string previousRoundId = model.reviews != null ? model.reviews.RoundId : string.Empty;
 
             // KitchenModel.Reset 保留为业务重置的唯一实现；这里只补回合外状态。
+            ResetCookbook();
             ResetBusinessVisualPresentation();
             model.Reset();
             if (model.shop != null)
