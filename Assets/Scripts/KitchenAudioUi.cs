@@ -76,6 +76,11 @@ namespace MeowKitchen
             return Play(sourceId, "ui");
         }
 
+        public static bool PlayTyping()
+        {
+            return manager != null && manager.PlayTyping();
+        }
+
         static bool Play(string sourceId, string instanceId)
         {
             if (manager == null) return false;

@@ -4,9 +4,9 @@ using UnityEngine;
 
 namespace NiniUI.Integration
 {
-    // The artist settings page uses these two values for background music only.
+    // The artist settings page exposes the shared sound state. KitchenMusicController
+    // mirrors it to the independent BGM and SFX buses without touching AudioListener.
     // Keep the v2 keys and migrate the old v1 BGM values once when a key is absent.
-    // Critical SFX stay on the KitchenAudioManager bus and never read AudioListener.
     public static class SettingsMasterAudio
     {
         public const string EnabledKey = "hina.settings.v2.masterEnabled";
@@ -91,9 +91,8 @@ namespace NiniUI.Integration
             store.Flush();
         }
 
-        // Kept for existing call sites. AudioListener is deliberately untouched:
-        // this setting controls BGM only. KitchenMusicController forwards the value
-        // to KitchenAudioManager.SetMusicEnabled every frame.
+        // Kept for existing call sites. AudioListener is deliberately untouched;
+        // KitchenMusicController forwards the value to both manager buses every frame.
         public static void Apply() { }
     }
 }

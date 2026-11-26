@@ -61,6 +61,8 @@ namespace MeowKitchen
         bool musicAudible;
         bool selectionChangedWhileMuted;
         string selectedTrackId = string.Empty;
+        bool sfxEnabled = true;
+        float sfxVolume = 1f;
 
         // Read-only diagnostics used by integration checks. These never expose
         // mutable collections and never affect playback.
@@ -83,6 +85,8 @@ namespace MeowKitchen
         public bool MusicEnabled { get { return musicEnabled; } }
         public bool MusicAudible { get { return musicAudible; } }
         public float MusicVolume { get { return musicVolume; } }
+        public bool SfxEnabled { get { return sfxEnabled; } }
+        public float SfxVolume { get { return sfxVolume; } }
         public string SelectedTrackId { get { return selectedTrackId; } }
         public string ActiveMusicTrackId { get; private set; }
         public AudioSource ActiveMusicSource { get { return activeMusicSlot >= 0 && activeMusicSlot < musicSources.Length ? musicSources[activeMusicSlot] : null; } }
@@ -177,7 +181,7 @@ namespace MeowKitchen
             source.spatialBlend = Mathf.Clamp01(def.spatialBlend);
             source.loop = false;
             source.volume = 1f;
-            source.PlayOneShot(def.clip, Mathf.Clamp(def.volume, 0f, 2f));
+            source.PlayOneShot(def.clip, Mathf.Clamp(def.volume, 0f, 2f) * SfxGain);
 
             playedOneShotCount++;
             if (!string.IsNullOrEmpty(eventId))
@@ -231,7 +235,7 @@ namespace MeowKitchen
                     KitchenSfxDefinition repeated = config != null ? config.FindSfx(sfxId) : null;
                     if (repeated != null)
                     {
-                        existing.Source.volume = Mathf.Clamp(repeated.volume, 0f, 2f);
+                        existing.Source.volume = Mathf.Clamp(repeated.volume, 0f, 2f) * SfxGain;
                         existing.Source.spatialBlend = Mathf.Clamp01(repeated.spatialBlend);
                     }
                     if (existing.Timed && existing.Remaining <= 0f)
@@ -254,7 +258,7 @@ namespace MeowKitchen
             AudioSource source = CreateSource("Loop_" + Sanitize(sfxId) + "_" + Sanitize(instanceId), position, def.spatialBlend);
             source.clip = def.clip;
             source.loop = true;
-            source.volume = Mathf.Clamp(def.volume, 0f, 2f);
+            source.volume = Mathf.Clamp(def.volume, 0f, 2f) * SfxGain;
             source.time = 0f;
             source.Play();
 
@@ -305,6 +309,43 @@ namespace MeowKitchen
             }
             // Music is intentionally untouched: pause layers keep BGM playing, and
             // one-shot UI sounds use their own sources.
+        }
+
+        /// <summary>
+        /// Controls the SFX bus without touching AudioListener or the independent BGM
+        /// transport. The settings screen mirrors its sound toggle and volume here.
+        /// </summary>
+        public void SetSfxEnabled(bool enabled, float volume)
+        {
+            sfxEnabled = enabled;
+            sfxVolume = Mathf.Clamp01(volume);
+            foreach (LoopVoice voice in loops.Values)
+            {
+                if (voice == null || voice.Source == null) continue;
+                KitchenSfxDefinition def = config != null ? config.FindSfx(voice.SfxId) : null;
+                if (def != null) voice.Source.volume = Mathf.Clamp(def.volume, 0f, 2f) * SfxGain;
+            }
+        }
+
+        /// <summary>Plays the tutorial typewriter click on the shared UI/SFX bus.</summary>
+        public bool PlayTyping()
+        {
+            if (!initialized) EnsureDefaultInitialized();
+            if (config == null || config.typingClip == null)
+            {
+                missingClipCount++;
+                LogOnce("typing-missing", "[KitchenAudio] Typing clip is unbound; tutorial text remains silent.");
+                return false;
+            }
+
+            AudioSource source = TakeOneShotSource();
+            source.transform.position = Vector3.zero;
+            source.spatialBlend = 0f;
+            source.loop = false;
+            source.volume = 1f;
+            source.PlayOneShot(config.typingClip, Mathf.Clamp(config.typingVolume, 0f, 2f) * SfxGain);
+            playedOneShotCount++;
+            return true;
         }
 
         public void ClearSceneSounds(string runId)
@@ -829,6 +870,8 @@ namespace MeowKitchen
                 if (!char.IsLetterOrDigit(chars[i]) && chars[i] != '-' && chars[i] != '_') chars[i] = '_';
             return new string(chars);
         }
+
+        float SfxGain { get { return sfxEnabled ? sfxVolume : 0f; } }
 
         void LogOnce(string key, string message)
         {

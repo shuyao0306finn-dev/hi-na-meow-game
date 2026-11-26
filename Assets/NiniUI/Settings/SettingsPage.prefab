@@ -3268,7 +3268,7 @@ MonoBehaviour:
     m_HorizontalOverflow: 0
     m_VerticalOverflow: 0
     m_LineSpacing: 1
-  m_Text: "仅调整背景音乐（K/L 切歌），操作提示音保持播放。"
+  m_Text: "调整背景音乐与操作提示音；K/L 切换音乐。"
 --- !u!114 &581526518988935678
 MonoBehaviour:
   m_ObjectHideFlags: 0

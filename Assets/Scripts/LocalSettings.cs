@@ -127,7 +127,7 @@ namespace MeowKitchen
             return true;
         }
 
-        /// <summary>冻结点③：BGM 音量 = 百分比 / 100，开关只动音乐总线，不动关键 SFX。</summary>
+        /// <summary>Legacy BGM values still store the shared settings-screen sound state for migration.</summary>
         public static float VolumeFromPercent(int percent)
         {
             int safe = ClampOr(DefaultMusicVolume, percent);
