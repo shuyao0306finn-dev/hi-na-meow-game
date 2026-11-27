@@ -9,9 +9,8 @@ namespace MeowKitchen
     public enum ColdSku
     {
         Ham = 0,
-        Strawberry = 1,
+        Chocolate = 1,
         Cream = 2,
-        Chocolate = 3,
     }
 
     /// <summary>首日开店前阶段；只表示流程位置，不写模型。</summary>
