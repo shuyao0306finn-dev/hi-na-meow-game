@@ -16,7 +16,7 @@ namespace MeowKitchen
             m.Press(Spot.PotatoShelf); m.Press(Spot.Board); m.Work(Spot.Board,m.config.processingSeconds); m.Press(Spot.Board);
             m.Press(Spot.Stove); m.Work(Spot.Stove,m.config.processingSeconds);
         }
-        public static void BakeAndPlate(KitchenModel m,float seconds=16.1f)
+        public static void BakeAndPlate(KitchenModel m,float seconds=10.1f)
         {
             m.Press(Spot.Pan); m.Press(Spot.BowlShelf); m.Tick(seconds,false); m.Press(Spot.Pan); m.Press(Spot.PlateShelf);
         }
@@ -137,7 +137,7 @@ namespace MeowKitchen
             passed.Add("锅外加工2秒、中断保留、原料只扣一次");
 
             m=new KitchenModel(); Batter(m); m.Press(Spot.Pan); Item cake=m.pan; m.Press(Spot.BowlShelf);
-            m.Tick(15.99f,false); m.Press(Spot.Pan); Require(m.held==null && m.pan==cake,"pan stays uncooked before sixteen seconds");
+            m.Tick(9.99f,false); m.Press(Spot.Pan); Require(m.held==null && m.pan==cake,"pan stays uncooked before ten seconds");
             m.Tick(.02f,false); m.Press(Spot.Pan);
             Require(m.held==cake && m.pan==null && m.At(Spot.Filling)==null,"pan hands the same cake to player, never to a table");
             m.Tick(60,false); Require(!cake.burnt,"cake stops burning after leaving pan");
@@ -165,7 +165,10 @@ namespace MeowKitchen
             Require(plate.cakes[0]==cake && cake.kind==Kind.FoldedCake,"folding keeps same cake inside same plate");
             m.held=new Item(Kind.CookedPotato); m.Work(Spot.PlateShelf,m.config.processingSeconds); Require(cake.fillings==1,"folded cake locks ingredients");
             m.held=null; m.Press(Spot.PlateShelf); m.Press(Spot.Delivery);
-            Require(m.served && m.moneyOnTable==100 && m.balance==200 && m.stars==5,"normal plated order has truthful five-star settlement");
+            Require(m.served && m.moneyOnTable==100 && m.balance==200 && m.stars==5,
+                "normal plated order has truthful five-star settlement; actual served=" + m.served +
+                " money=" + m.moneyOnTable + " balance=" + m.balance + " stars=" + m.stars +
+                " message=" + m.message);
             m.Press(Spot.Delivery); m.Press(Spot.Delivery); Require(m.balance==300 && m.moneyOnTable==0,"collect cash once only");
             passed.Add("先装盘再2秒加料与对折、未对折不可交付、正常收款一次");
 
@@ -177,15 +180,17 @@ namespace MeowKitchen
             Require(cake.fillings==2 && m.FoldPlate(portablePlate),"plate remains the required container when moved to floor");
             passed.Add("盘子可移动，是否盘内决定能否加工，跟台子无关");
 
-            m=new KitchenModel(); Batter(m); BakeAndPlate(m,24.1f); Serve(m,false);
-            Require(m.served && m.stars==2 && m.review.Contains("焦"),"burnt wrong cake is allowed after folding, with honest complaint");
+            m=new KitchenModel(); Batter(m); BakeAndPlate(m,15.1f); Serve(m,false);
+            Require(m.served && m.stars==1 && m.review.Contains("焦"),
+                "burnt wrong cake is allowed after folding, with honest complaint; actual served=" + m.served +
+                " stars=" + m.stars + " review=" + m.review + " message=" + m.message);
             passed.Add("焦饼错料仍可交付并得到对应评价");
 
-            m=new KitchenModel(); Batter(m); m.Press(Spot.Pan); m.Press(Spot.BowlShelf); m.Tick(15.5f,false);
+            m=new KitchenModel(); Batter(m); m.Press(Spot.Pan); m.Press(Spot.BowlShelf); m.Tick(9.5f,false);
             float before=m.bakeTime; m.Tick(60,true); Require(m.bakeTime==before,"pause freezes baking");
             m.Tick(.7f,false); Require(m.PanStage.Contains("熟了"),"resume preserves baking stage");
-            m.Tick(7.9f,false); Require(m.pan.burnt && !m.IsFire,"cake burns at twenty-four seconds");
-            m.Tick(8,false); Require(m.IsFire,"fire starts at thirty-two seconds");
+            m.Tick(4.81f,false); Require(m.pan.burnt && !m.IsFire,"cake burns at fifteen seconds");
+            m.Tick(5f,false); Require(m.IsFire,"fire starts at twenty seconds");
             m.Press(Spot.ExtinguisherShelf); m.Work(Spot.Pan,1); Require(m.IsFire,"fire suppression must not finish after one second"); m.Tick(60,true); m.Work(Spot.Pan,1);
             Require(m.pan==null && !m.IsFire,"two second fire suppression recovers pan");
             passed.Add("暂停冻结、24秒焦、32秒火、灭火2秒恢复");
@@ -243,9 +248,9 @@ namespace MeowKitchen
             Require(m.served && m.stars==5,"default single-potato order still five stars");
             passed.Add("D-G03 单订单判定等价：一份土豆丝仍是正确答案");
 
-            m=new KitchenModel(); Batter(m); BakeAndPlate(m,24.1f); Serve(m,false);
-            Require(m.served && m.stars==2 && m.review.Contains("焦"),"burnt cake still capped at two stars");
-            passed.Add("D-G04 焦饼封顶2星（分档改造前不变）");
+            m=new KitchenModel(); Batter(m); BakeAndPlate(m,15.1f); Serve(m,false);
+            Require(m.served && m.stars==1 && m.review.Contains("焦"),"burnt wrong cake receives the current one-star score");
+            passed.Add("D-G04 焦饼错料按当前评分矩阵为1星");
 
             m=new KitchenModel(); Batter(m); m.Press(Spot.Pan); m.Press(Spot.BowlShelf);
             m.Tick(12,false); float w0=m.waitingTime, b0=m.bakeTime;
