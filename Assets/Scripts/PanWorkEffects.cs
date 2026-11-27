@@ -9,6 +9,8 @@ namespace MeowKitchen
         Spot? activeSpot;
         bool washing;
         bool frozen;
+        PanFireVisual[] fires;
+        static bool SpraysFood(Spot? spot)=>spot.HasValue&&spot!=Spot.Water&&spot!=Spot.Mixing&&!KitchenModel.IsBakingSpot(spot.Value);
 
         public void Present(KitchenWorld world, Spot? work, bool wash, bool paused, Vector3? workOrigin = null)
         {
@@ -38,13 +40,15 @@ namespace MeowKitchen
                         : Mathf.Min(fixtureBounds.size.x,fixtureBounds.size.z)*1.50f;
                     if(work==Spot.Mixing)coverWidth=1.05f;
                     if(work==Spot.Water)coverWidth=1.65f;
+                    if(KitchenModel.IsBakingSpot(work.Value))coverWidth=1.65f;
                     food.transform.position=origin;
                     var shape=food.shape;
                     shape.radius=coverWidth*.18f;
-                    if(work!=Spot.Water) { food.Play(); food.Emit(32); }
+                    if(SpraysFood(work)) { food.Play(); food.Emit(32); }
                     if(work!=Spot.Board)
                         cloudCenter=origin+Vector3.up*.045f;
                     var cloudMain=cutCloud.main;
+                    cloudMain.startColor=Color.white;
                     cloudMain.startSize=new ParticleSystem.MinMaxCurve(coverWidth*.40f,coverWidth*.52f);
                     var cloudShape=cutCloud.shape;
                     cloudShape.radius=coverWidth*.26f;
@@ -81,7 +85,7 @@ namespace MeowKitchen
             foreach (ParticleSystem particles in new[] { food, foam, water, splash, cutCloud })
             {
                 if (paused) particles.Pause();
-                else if (particles == cutCloud ? activeSpot.HasValue : particles == food ? activeSpot.HasValue && activeSpot!=Spot.Water : washing) particles.Play();
+                else if (particles == cutCloud ? activeSpot.HasValue : particles == food ? SpraysFood(activeSpot) : washing) particles.Play();
             }
         }
 
@@ -91,8 +95,21 @@ namespace MeowKitchen
         public bool FoodCovered => cutCloud.isEmitting && cutCloud.particleCount>=12;
         public float WorkCoverWidth => cutCloud.shape.radius/.26f;
         public int LiveFoamCount => foam.particleCount;
-        public bool FoodPlaying => activeSpot.HasValue && activeSpot!=Spot.Water && food.isEmitting;
+        public bool FoodPlaying => SpraysFood(activeSpot) && food.isEmitting;
         public Vector3 WorkOrigin => cutCloud.transform.position;
         public bool WashPlaying => foam.isPlaying && water.isPlaying && splash.isPlaying;
+        public void PresentFires(KitchenWorld world,KitchenModel model,bool paused)
+        {
+            if(fires==null){
+                var prefab=Resources.Load<GameObject>("Art/PanFireEffect");if(!prefab)return;
+                fires=new PanFireVisual[KitchenModel.BakingSpots.Length];
+                for(int i=0;i<fires.Length;i++)fires[i]=Instantiate(prefab,transform).GetComponent<PanFireVisual>();
+            }
+            for(int i=0;i<fires.Length;i++){
+                var spot=KitchenModel.BakingSpots[i];fires[i].transform.position=world.stations[spot].Placement()+Vector3.up*.06f;
+                fires[i].Present(model.FireAt(spot),paused);
+            }
+        }
+        public PanFireVisual FireVisual(int index)=>fires!=null?fires[index]:null;
     }
 }

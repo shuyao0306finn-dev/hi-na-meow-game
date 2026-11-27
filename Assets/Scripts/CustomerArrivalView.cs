@@ -8,18 +8,21 @@ namespace MeowKitchen {
  public CapsuleCollider Body=>body;
  public bool Enabled=>path!=null && path.Length>1;
  public bool Arrived=>arrived;
+ public bool Leaving=>leaving&&actor&&actor.gameObject.activeSelf;
  public Transform Actor=>actor;
  public CustomerArrivalView(KitchenGame owner,ShopEntranceBinding binding){game=owner;path=binding?binding.customerRoute:null;}
  public void Reset(){if(actor)actor.gameObject.SetActive(false);order=-1;arrived=false;leaving=false;spawnPending=false;game.model.WaitingForCustomer=false;}
+ public void PreserveDepartureOrReset(){if(!Leaving)Reset();}
  public void Begin(){
  if(!Enabled)return;
+ if(Leaving){game.model.WaitingForCustomer=true;return;}
  if(actor){actor.gameObject.SetActive(false);Object.Destroy(actor.gameObject);}
  {actor=Object.Instantiate(CatModels.Customer(game.model.CustomerName),game.transform).transform;actor.name="顾客 · "+game.model.CustomerName;actor.localScale=Vector3.one*.83f;
  foreach(var c in actor.GetComponentsInChildren<Collider>(true))c.enabled=false;
  foreach(var t in actor.GetComponentsInChildren<Transform>(true))t.gameObject.layer=2;
  body=actor.gameObject.AddComponent<CapsuleCollider>();body.radius=BodyRadius/actor.lossyScale.x;body.height=1.55f/actor.lossyScale.y;body.center=Vector3.up*(.8f/actor.lossyScale.y);body.isTrigger=false;
  motion=actor.GetComponentInChildren<Animation>(true);game.world.customerRoot=actor;}
- actor.gameObject.SetActive(false);actor.position=path[0];spawnPending=PlayerBlocksStep(path[0],path[0]);actor.gameObject.SetActive(!spawnPending);order=game.model.book.index;next=1;leaving=arrived=false;game.model.WaitingForCustomer=true;Play("Walk");
+ actor.gameObject.SetActive(false);actor.position=path[0];var heading=path[1]-path[0];heading.y=0;if(heading.sqrMagnitude>.001f)actor.rotation=Quaternion.LookRotation(heading);spawnPending=PlayerBlocksStep(path[0],path[0]);actor.gameObject.SetActive(!spawnPending);order=game.model.book.index;next=1;leaving=arrived=false;game.model.WaitingForCustomer=true;Play("Walk");
  }
  void Play(string clip){if(motion&&motion[clip]!=null){motion[clip].wrapMode=WrapMode.Loop;motion.CrossFade(clip,.12f);}}
  bool PlayerBlocksStep(Vector3 start,Vector3 end){
@@ -32,10 +35,10 @@ namespace MeowKitchen {
  }
  public void Tick(float dt){
  if(!Enabled)return;
- if(!game.started || !game.model.DayOpen){Reset();return;}
+ if(!game.started || !game.model.DayOpen&&!Leaving){Reset();return;}
  if(spawnPending){if(dt<=0||PlayerBlocksStep(path[0],path[0]))return;spawnPending=false;actor.gameObject.SetActive(true);Physics.SyncTransforms();}
- if(game.model.served){if(actor&&actor.gameObject.activeSelf&&!leaving){leaving=true;arrived=false;next=path.Length-2;Play("Walk");game.model.AdvanceCustomerAfterServing();}}
- else if(!game.model.book.Done && !game.model.settled && (order!=game.model.book.index || order<0)){
+ if(game.model.DayOpen&&game.model.served){if(actor&&actor.gameObject.activeSelf&&!leaving){leaving=true;arrived=false;next=path.Length-2;Play("Walk");game.model.AdvanceCustomerAfterServing();}}
+ else if(game.model.DayOpen&&!game.model.book.Done && !game.model.settled && (order!=game.model.book.index || order<0)){
  game.model.WaitingForCustomer=true;
  if(!actor || !actor.gameObject.activeSelf || !leaving)Begin();
  }
@@ -46,7 +49,7 @@ namespace MeowKitchen {
  if(PlayerBlocksStep(actor.position,step)){Play("Idle");return;}
  Play("Walk");actor.position=step;Physics.SyncTransforms();
  if(Vector3.Distance(actor.position,destination)>.025f)return;
- if(leaving){if(next>0){next--;return;}actor.gameObject.SetActive(false);return;}
+ if(leaving){if(next>0){next--;return;}actor.gameObject.SetActive(false);leaving=false;order=-1;if(!game.model.DayOpen&&game.world.door)game.world.door.SetOpened(false);return;}
  if(++next<path.Length)return;
  arrived=true;game.model.WaitingForCustomer=false;Play("Idle");
  var counter=game.world.stations[Spot.Delivery].transform.position-actor.position;counter.y=0;if(counter.sqrMagnitude>.001f)actor.rotation=Quaternion.LookRotation(counter);

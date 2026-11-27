@@ -2930,12 +2930,12 @@ MonoBehaviour:
   - {fileID: 8749296321673239053}
   - {fileID: 6288499094037950368}
   ingredientSprites:
-  - {fileID: 21300000, guid: 931afa4443058ae4c9e83a0251141c73, type: 3}
-  - {fileID: 21300000, guid: 991c63d5c4d9d60498212cd16cc818a0, type: 3}
-  - {fileID: 21300000, guid: 027ad18d34e5e974888317e5386e706b, type: 3}
-  - {fileID: 21300000, guid: d6d8c75ebd596554da83ae90c92bcee8, type: 3}
-  - {fileID: 21300000, guid: 3ad2eb8b07e2aa740bcb10122c8b95ce, type: 3}
-  - {fileID: 21300000, guid: aeae616f2fdb2864d9ac8ba69ed91a06, type: 3}
+  - {fileID: 2357811611772110168, guid: 3e8d0db0cd4645047a75b0df174514d0, type: 3}
+  - {fileID: -1105153066206899281, guid: 16f894d88a53d4b4f933dcfbef525b51, type: 3}
+  - {fileID: 3833109627939715668, guid: 0e22d34287d75104d9e0b46da0090191, type: 3}
+  - {fileID: -4827110374620426651, guid: 503d455cc8ff9b84584833d63749ae3b, type: 3}
+  - {fileID: -5164885957586424425, guid: 6ec1f58d7d9342540af1dccbf19c6d2d, type: 3}
+  - {fileID: 5706905062542703924, guid: af1a6b4ccbace9c42aa2004cb187a089, type: 3}
   customerIds:
   - monday
   - zhen

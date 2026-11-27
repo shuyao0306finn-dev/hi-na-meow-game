@@ -57,7 +57,6 @@ namespace MeowKitchen
             menu.onOpenBusinessRequested.AddListener(() => { game.ShowOpeningSelection(); Refresh(); });
             menu.onSettingsRequested.AddListener(() => { settingsOpen = true; Refresh(); });
             menu.onQuitRequested.AddListener(()=>game.DispatchUiCommand(M3UiCommand.Quit));
-            menu.RecipeCaption.font=menu.RecipeStatus.font=menu.font;
             Refresh();
         }
 

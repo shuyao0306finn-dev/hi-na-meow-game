@@ -49,7 +49,7 @@ namespace MeowKitchen
                     : "先把王大锤的开场和命名走完。";
                 return false;
             }
-            if(model.Business!=null&&model.Business.data.completedDay==0&&savedBusinessRun!=model.Business.data.runId){
+            if(model.Business!=null&&model.Business.data.completedDay==0){
                 if(businessSaves.TryRead(out var previous,out _)&&previous.rules.runId!=model.Business.data.runId)supersededBusinessRun=previous.rules.runId;
                 if(!SaveBusinessCheckpoint("Opening"))return false;
             }
@@ -81,7 +81,12 @@ namespace MeowKitchen
             }
 
             firstDay.Reset();
-            customerArrival?.Reset();
+            if(world!=null&&world.cat&&world.IsOutdoorPosition(world.cat.position)){
+                Teleport(world.SpawnPosition);world.cat.rotation=world.SpawnRotation;yaw=world.SpawnRotation.eulerAngles.y;MoveCamera(true);
+            }
+            ResetCookbook();
+            customerArrival?.PreserveDepartureOrReset();
+            closingExploration=false;
             businessSummaryDismissed=businessPresentationCleared=false;
             model.dayRuntime.nextDayApplied=false;
             businessTutorial.Reset();
@@ -93,8 +98,8 @@ namespace MeowKitchen
             blockHeldKey = true;
             if (world != null)
             {
-                world.SetCustomerVisible(false);
-                if (world.door != null) world.door.SetOpened(false);
+                if(customerArrival?.Leaving!=true)world.SetCustomerVisible(false);
+                if (world.door != null&&customerArrival?.Leaving!=true) world.door.SetOpened(false);
             }
             RefreshVisuals(true);
             RefreshCursor();

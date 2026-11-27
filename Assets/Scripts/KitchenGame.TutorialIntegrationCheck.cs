@@ -10,7 +10,13 @@ namespace MeowKitchen {
  Directory.CreateDirectory(EvidenceDirectory);
  var stack=new System.Collections.Generic.Stack<IEnumerator>();stack.Push(CheckTutorialIntegration());
  while(stack.Count>0){var check=stack.Peek();bool more;try{more=check.MoveNext();}catch(Exception e){Debug.LogException(e);FinishSmoke(false,e.ToString());yield break;}if(!more){stack.Pop();continue;}if(check.Current is IEnumerator nested){stack.Push(nested);continue;}yield return check.Current;}
- if(Array.IndexOf(Environment.GetCommandLineArgs(),"-cookbook-only")>=0){FinishSmoke(true,"Cookbook order lines, pause, recipe data and UI reset.");yield break;}
+ if(Array.IndexOf(Environment.GetCommandLineArgs(),"-exterior-walk-only")>=0){FinishSmoke(true,"Exterior only: actual controller street walking, object collision, closed park boundary and preserved indoor return.");yield break;}
+ if(Array.IndexOf(Environment.GetCommandLineArgs(),"-shop-feedback-only")>=0){FinishSmoke(true,Array.IndexOf(Environment.GetCommandLineArgs(),"-shop-route-only")>=0?"Route/closing only: outside customer turns, departure survives closing and next preparation, optional free exploration.":Array.IndexOf(Environment.GetCommandLineArgs(),"-shop-cards-only")>=0?"Cards only: per-card free learning, original gray/color layout and ordering handoff.":"Focused shop feedback: per-card learning, original gray/color layout, outside customer turns and optional closing exploration.");yield break;}
+ if(Array.IndexOf(Environment.GetCommandLineArgs(),"-name-confirm-only")>=0){FinishSmoke(true,"Name confirmation only: real pointer boss/shop confirmation and next tutorial boundary.");yield break;}
+ if(Array.IndexOf(Environment.GetCommandLineArgs(),"-cookbook-only")>=0){FinishSmoke(true,Array.IndexOf(Environment.GetCommandLineArgs(),"-cookbook-no-key-injection")>=0?"Cookbook program checks passed. Physical-key recheck is BLOCKED pending real input; final artist UI remains pending.":"Cookbook order lines, pause, recipe data and UI reset.");yield break;}
+ if(Array.IndexOf(Environment.GetCommandLineArgs(),"-feedback-visuals-only")>=0){FinishSmoke(true,Array.IndexOf(Environment.GetCommandLineArgs(),"-feedback-closing-only")>=0?"Closing-only checks: final payment guidance, real pointer camera, ledger continuation, centered controls and next day.":"Focused feedback: inline teaching, real pointer camera/closing controls, complete order art, authored fire, smoke mixing/extinguish and smaller progress.");yield break;}
+ if(Array.IndexOf(Environment.GetCommandLineArgs(),"-earth-bowl-only")>=0){FinishSmoke(true,"Terracotta/white bowl independence, original practice flow, type gates, cleanup, stage snapshots and in-app ingredient teaching.");yield break;}
+ if(Array.IndexOf(Environment.GetCommandLineArgs(),"-start-footer-only")>=0){FinishSmoke(true,"Opening footer only: recipe removed, settings/quit larger and adjacent.");yield break;}
  if(Array.IndexOf(Environment.GetCommandLineArgs(),"-fengze-layout-only")>=0){FinishSmoke(true,"Fengze scene integration: station anchors, appliance focus, actual entrance route, one gameplay camera and exterior rendering.");yield break;}
  if(Array.IndexOf(Environment.GetCommandLineArgs(),"-merge-ui-audio-only")>=0){FinishSmoke(true,"Merge conflicts only: shared animated buttons retain one action and one audio event, cancellation and real tablet navigation.");yield break;}
  if(Array.IndexOf(Environment.GetCommandLineArgs(),"-recipe-style-only")>=0){FinishSmoke(true,"Recipe footer style only: ZCOOL font, light fill, thin brown outline and visual comparison with adjacent native buttons.");yield break;}
@@ -96,6 +102,12 @@ namespace MeowKitchen {
  artistTutorial.Adapter.page.Advance();yield return null;}
  }
  IEnumerator CheckTutorialIntegration(){
+ if(Array.IndexOf(Environment.GetCommandLineArgs(),"-exterior-walk-only")>=0){yield return CheckExteriorWalking();yield break;}
+ if(Array.IndexOf(Environment.GetCommandLineArgs(),"-shop-feedback-only")>=0){yield return CheckShopFeedback();yield break;}
+ if(Array.IndexOf(Environment.GetCommandLineArgs(),"-name-confirm-only")>=0){yield return CheckNameConfirmation();yield break;}
+ if(Array.IndexOf(Environment.GetCommandLineArgs(),"-feedback-visuals-only")>=0){yield return CheckVisualFeedback();yield break;}
+ if(Array.IndexOf(Environment.GetCommandLineArgs(),"-earth-bowl-only")>=0){yield return CheckEarthBowl();yield break;}
+ if(Array.IndexOf(Environment.GetCommandLineArgs(),"-start-footer-only")>=0){yield return CheckStartFooter();yield break;}
  if(Array.IndexOf(Environment.GetCommandLineArgs(),"-cookbook-only")>=0){yield return CheckCookbook();yield break;}
  if(Array.IndexOf(Environment.GetCommandLineArgs(),"-fengze-layout-only")>=0){yield return CheckFengzeLayout();yield break;}
  if(Array.IndexOf(Environment.GetCommandLineArgs(),"-merge-ui-audio-only")>=0){yield return CheckOrderingButtons();yield break;}

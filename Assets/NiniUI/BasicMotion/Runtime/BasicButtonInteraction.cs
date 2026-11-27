@@ -17,7 +17,7 @@ namespace NiniUI.BasicMotion
         public bool Busy { get; private set; }
         public Button Button { get; private set; }
         float elapsed, startingMultiplier;
-        bool pendingAction, invoking;
+        bool pendingAction, invoking, acceptedImmediately;
         int completedFrame = -1;
 
         protected override void Awake() { base.Awake(); Button = GetComponent<Button>(); }
@@ -29,6 +29,7 @@ namespace NiniUI.BasicMotion
         {
             if (!isActiveAndEnabled || !initialized || !visualTarget || !Button || !Button.IsInteractable() || Busy || invoking || completedFrame == Time.frameCount) return false;
             StartFeedback(!activateImmediately);
+            acceptedImmediately=activateImmediately;
             if (activateImmediately) onActivated.Invoke();
             return true;
         }
@@ -40,6 +41,7 @@ namespace NiniUI.BasicMotion
         void StartFeedback(bool activate)
         {
             Busy = true; pendingAction = activate; elapsed = 0;
+            acceptedImmediately=false;
             startingMultiplier = Hovered ? hoverMultiplier : 1;
         }
         protected override void Update()
@@ -58,13 +60,13 @@ namespace NiniUI.BasicMotion
             try
             {
                 if (activate) { if (Button.IsInteractable()) onActivated.Invoke(); }
-                else onUnavailable.Invoke();
+                else if(!acceptedImmediately)onUnavailable.Invoke();
             }
             finally { invoking = false; }
         }
         public void CancelPending()
         {
-            Busy = false; pendingAction = false; elapsed = 0; ResetVisual();
+            Busy = false; pendingAction = acceptedImmediately = false; elapsed = 0; ResetVisual();
         }
         protected override void OnDisable() { CancelPending(); }
     }

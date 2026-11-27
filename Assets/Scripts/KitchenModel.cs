@@ -9,7 +9,8 @@ namespace MeowKitchen
     /// <c>(int)Spot.Trash + 1 == 18</c> 冻结断言才不会被动到。
     /// </summary>
     public enum Spot { Flour, BowlShelf, Water, Mixing, PotatoShelf, HamShelf, ChocolateShelf, Board, Stove, Pan, Filling, Filling2, PlateShelf, Delivery, ToolShelf, Spare, ExtinguisherShelf, Trash,
-        FlossShelf, StrawberryShelf, CreamShelf, SupplyWindow, DishSink, Pan2, Stove2 }
+        FlossShelf, StrawberryShelf, CreamShelf, SupplyWindow, DishSink, Pan2, Stove2, BatterShelf }
+    public enum BowlType { None, Terracotta, WhiteFilling }
 
     /// <summary>M1-D1a：食材是数据，不是分支。加一种料＝往 Ingredients.All 里加一行，不改任何 switch。</summary>
     public enum Ingredient { Potato, Ham, Floss, Strawberry, Chocolate, Cream }
@@ -207,7 +208,10 @@ namespace MeowKitchen
         public bool coldRaw;
         public readonly List<Item> cakes = new List<Item>();
         public readonly bool sharedBowl;
-        public Item(Kind value, bool sharedBowl = false) { kind = value; this.sharedBowl = sharedBowl; }
+        public BowlType bowlType;
+        public string instanceId;
+        public int bowlCapacity=1;
+        public Item(Kind value, bool sharedBowl = false) { kind = value; this.sharedBowl = sharedBowl; instanceId=Guid.NewGuid().ToString("N");bowlType=sharedBowl?BowlType.WhiteFilling:value==Kind.Bowl||value==Kind.FlourBowl||value==Kind.WetBowl||value==Kind.Batter?BowlType.Terracotta:BowlType.None; }
 
         /// <summary>兼容属性：M0 的九组断言与 HUD 都还在读它，语义等价于加料次数。</summary>
         public int fillings { get { return contents.Count; } }
@@ -235,16 +239,16 @@ namespace MeowKitchen
         public string Name {
             get {
                 switch (kind) {
-                    case Kind.Bowl: return "空铁盆";
-                    case Kind.FlourBowl: return "装面粉的盆";
-                    case Kind.WetBowl: return "待搅拌的粉和水";
-                    case Kind.Batter: return "一盆面糊";
+                    case Kind.Bowl: return "空陶土面糊碗";
+                    case Kind.FlourBowl: return "陶土碗 · 面粉";
+                    case Kind.WetBowl: return "陶土碗 · 待搅拌的粉水";
+                    case Kind.Batter: return "陶土碗 · 面糊（"+batchServings+"份）";
                     case Kind.Mixer: return "手动搅拌器";
                     case Kind.Potato: return "土豆";
                     case Kind.Ham: return "火腿";
                     case Kind.Strawberry: return "整颗草莓";
                     case Kind.Chocolate: return "巧克力";
-                    case Kind.CreamBottle: return "淡奶油";
+                    case Kind.CreamBottle: return "白色配料碗 · 稀奶油";
                     case Kind.WhippedCream: return "打发好的奶油";
                     case Kind.CutPotato:
                     case Kind.CookedPotato:
@@ -253,7 +257,7 @@ namespace MeowKitchen
                     case Kind.FlossJar:
                     case Kind.StrawberryJar:
                     case Kind.CreamJar: return sharedBowl ? BowlName(kind) : JarName();
-                    case Kind.SmallBowl: return "空小碗";
+                    case Kind.SmallBowl: return "空白色小碗（配料碗）";
                     case Kind.OpenCake: return (burnt ? "焦饼" : "熟饼") + " · " + Ingredients.Describe(contents);
                     case Kind.FoldedCake: return (burnt ? "焦" : "") + "对折饼 · " + Ingredients.Describe(contents);
                     case Kind.Plate: return cakes.Count == 0 ? "白色空圆盘" : "白色圆盘 · " + cakes.Count + " 份饼（" + (cakes.Exists(c => c.kind == Kind.OpenCake) ? "有待对折" : "已对折") + "）";
@@ -500,8 +504,8 @@ namespace MeowKitchen
 
         int PlateCapacity => useSharedBowl ? 1 : 2;
         public bool MustWashPlates => useSharedBowl;
-        bool HasEmptySharedBowl => held?.sharedBowl == true && held.kind == Kind.SmallBowl;
-        bool CanTakeFlour => useSharedBowl ? HasEmptySharedBowl : IsHeld(Kind.Bowl);
+        bool HasEmptySharedBowl => held?.bowlType == BowlType.WhiteFilling && held.kind == Kind.SmallBowl;
+        bool CanTakeFlour => held?.bowlType==BowlType.Terracotta && IsHeld(Kind.Bowl);
         /// <summary>D1b：每种货架食材的剩余份数。加火腿架／巧克力架只是多两个键。</summary>
         public readonly Dictionary<Ingredient, int> shelfStock = new Dictionary<Ingredient, int>();
 
@@ -624,8 +628,8 @@ namespace MeowKitchen
         public void Reset()
         {
             deliveredCakes.Clear(); pendingPayments.Clear();
-            slots.Clear(); onFloor.Clear(); foreach (Spot s in Enum.GetValues(typeof(Spot))) slots[s] = null;
-            slots[Spot.BowlShelf] = useSharedBowl ? new Item(Kind.SmallBowl, true) : new Item(Kind.Bowl);
+            terracottaBowl=null;whiteFillingBowl=null;slots.Clear(); onFloor.Clear(); foreach (Spot s in Enum.GetValues(typeof(Spot))) slots[s] = null;
+            ResetPermanentBowls();
             slots[Spot.ToolShelf] = new Item(Kind.Mixer);
             slots[Spot.PlateShelf] = useSharedBowl ? null : new Item(Kind.Plate);
             slots[Spot.ExtinguisherShelf] = new Item(Kind.Extinguisher);
@@ -842,7 +846,7 @@ namespace MeowKitchen
             if(!CanOperateBusiness)return false;
             if (IsKitchenFridge(s)) return magicFridge.phase == MagicFridgePhase.Loaded || magicFridge.phase == MagicFridgePhase.Working;
             if (!useSharedBowl && CanWorkPlate(At(s))) return true;
-            if (s == Spot.Water) return IsHeld(Kind.FlourBowl);
+            if (s == Spot.Water) return held?.bowlType==BowlType.Terracotta&&IsHeld(Kind.FlourBowl);
             if (s == Spot.Mixing) return CanMix(At(s));
             if (s == Spot.Board || IsStove(s)) {
                 // D1b：菜板认土豆／火腿／巧克力，炒锅只认切好的土豆——都由食材表的 prepPath 决定，不再写死 Kind。
@@ -895,7 +899,7 @@ namespace MeowKitchen
         }
 
         public bool CanMix(Item item) => IsHeld(Kind.Mixer) && item != null &&
-            (item.kind == Kind.WetBowl || Ingredients.StepAt(Spot.Mixing, item.kind, out _, out _));
+            (item.kind == Kind.WetBowl&&item.bowlType==BowlType.Terracotta || item.bowlType==BowlType.WhiteFilling&&Ingredients.StepAt(Spot.Mixing, item.kind, out _, out _));
 
         public string MixWorkName(Item item)
         {
@@ -939,15 +943,15 @@ namespace MeowKitchen
             }
             if (TryTapFilling(At(s))) return true;
             if (CanHold(s)) return false;
+            if(s==Spot.Water&&held?.bowlType==BowlType.WhiteFilling){message="面糊要请陶土碗出场喵！";return false;}
             if (IsKitchenFridge(s)) return PressMagicFridge(s);
             if (IsBakingSpot(s)) {
                 BakingPan oven = PanState(s);
-                if (oven.Cake == null && IsHeld(Kind.Batter)) {
+                if (oven.Cake == null && IsHeld(Kind.Batter)&&held.bowlType==BowlType.Terracotta) {
                     oven.Cake = new Item(Kind.OpenCake);
                     oven.Elapsed = 0f;
                     if(held.batchServings>1)held.batchServings--;
-                    else if (useSharedBowl) SetBowlContents(Kind.SmallBowl);
-                    else {held.kind = Kind.Bowl;held.batchServings=held.selectedServings=1;}
+                    else {held.kind = Kind.Bowl;held.progress=0;held.task=null;held.batchServings=held.selectedServings=1;}
                     message = "已倒入面糊，锅会自动烘饼。可以先去准备配菜。"; return true;
                 }
                 if (oven.Cake != null && !FireAt(s) && PanPhase(s) >= 2) {
@@ -960,8 +964,9 @@ namespace MeowKitchen
                 return false;
             }
             if (s == Spot.Flour) {
-                if (!CanTakeFlour) { message = useSharedBowl ? "拿空的白色小碗来取面粉。" : "拿空铁盆来取面粉。"; return false; }
+                if (!CanTakeFlour) { message = "面糊要请陶土碗出场喵！"; return false; }
                 int portions=Math.Max(1,held.selectedServings);
+                if(portions>held.bowlCapacity){message="这只陶土碗本批最多调"+held.bowlCapacity+"份喵。";return false;}
                 if (flourStock < portions) { message = "面粉见底啦！去平板「订货」买需要的份数，再到订货窗口收箱喵。"; return false; }
                 held.kind = Kind.FlourBowl;
                 held.batchServings=portions;
@@ -1011,7 +1016,7 @@ namespace MeowKitchen
                 if (WaitingForCustomer && !settled && !served) { message = "顾客正在走向点单台，请稍等。"; return false; }
                 if (settled) {
                     // 本单的款已收：按 F 接待下一位客人。
-                    if (book.Done) { message = "今天的客人都收到餐啦，按 Tab 看评价，或按 Esc 重新体验。"; return false; }
+                    if (book.Done) { message = "今天已收工，可以查看今日账本，或开始下一天。"; return false; }
                     if (held != null) { message = "先把手里的东西放下，再招呼客人。"; return false; }
                     settled = false; served = false; waitingTime = 0;
                     message = OrderLine();
@@ -1029,7 +1034,7 @@ namespace MeowKitchen
                     RecordIncome(paid);
                     settled = true; book.Next();
                     FinishBusinessDay();
-                    message = "收下了" + paidBy + "的 " + paid + " 条小鱼干。" + (book.Done ? "今天的客人都收到餐啦，按 Tab 看评价。" : "按 F 招呼下一位客人。");
+                    message = "收下了" + paidBy + "的 " + paid + " 条小鱼干。" + (book.Done ? "本日餐费已收齐，日结准备好了。" : "按 F 招呼下一位客人。");
                     return true;
                 }
                 OrderDef order = book.Current;
@@ -1073,6 +1078,7 @@ namespace MeowKitchen
             }
             if (s == Spot.Trash) {
                 if (held == null) { message = "手里没有要丢弃的东西。"; return false; }
+                if(held.bowlType==BowlType.Terracotta){if(held.kind==Kind.Bowl){message="陶土碗还要继续用，放回台面喵。";return false;}ClearBowl(held);message="已清空陶土碗，器具保留。";return true;}
                 if (held.sharedBowl) {
                     if (HasEmptySharedBowl) { message = "把空碗放回台面，下一次还要用。"; return false; }
                     SetBowlContents(Kind.SmallBowl);
@@ -1312,7 +1318,7 @@ namespace MeowKitchen
             slots.Clear();
             onFloor.Clear();
             foreach (Spot spot in Enum.GetValues(typeof(Spot))) slots[spot] = null;
-            slots[Spot.BowlShelf] = useSharedBowl ? new Item(Kind.SmallBowl, true) : new Item(Kind.Bowl);
+            ResetPermanentBowls();
             slots[Spot.ToolShelf] = new Item(Kind.Mixer);
             slots[Spot.PlateShelf] = useSharedBowl ? null : new Item(Kind.Plate);
             slots[Spot.ExtinguisherShelf] = new Item(Kind.Extinguisher);
@@ -1420,7 +1426,7 @@ namespace MeowKitchen
             if (slots != null)
             {
                 foreach (Spot spot in Enum.GetValues(typeof(Spot))) slots[spot] = null;
-                slots[Spot.BowlShelf] = useSharedBowl ? new Item(Kind.SmallBowl, true) : new Item(Kind.Bowl);
+                ResetPermanentBowls();
                 slots[Spot.ToolShelf] = new Item(Kind.Mixer);
                 slots[Spot.PlateShelf] = useSharedBowl ? null : new Item(Kind.Plate);
                 slots[Spot.ExtinguisherShelf] = new Item(Kind.Extinguisher);
@@ -1454,7 +1460,7 @@ namespace MeowKitchen
         string MagicFridgeHint()
         {
             if (magicFridge.phase == MagicFridgePhase.Done)
-                return HasEmptyMagicBowl ? "F · 接一份草莓酱" : "快拿空小碗，草莓酱在等您！";
+                return HasEmptyMagicBowl ? "F · 接一份草莓酱" : "快拿白色空配料碗，草莓酱在等您！";
             if (magicFridge.phase == MagicFridgePhase.Loaded || magicFridge.phase == MagicFridgePhase.Working)
                 return "按住 F · 草莓变身中……";
             if (held == null) return "先拿一颗整颗草莓";
@@ -1480,7 +1486,7 @@ namespace MeowKitchen
             {
                 if (!HasEmptyMagicBowl)
                 {
-                    message = "快拿空小碗，草莓酱在等您！";
+                    message = "快拿白色空配料碗，草莓酱在等您！";
                     return false;
                 }
                 Item jam;
@@ -1511,7 +1517,7 @@ namespace MeowKitchen
             if (economy && IsColdStorageEntry(s)) return "F · 打开冷冻柜";
             if (economy && IsKitchenFridge(s)) return MagicFridgeHint();
             if (s == Spot.PlateShelf && useSharedBowl && At(s) == null) return "脏盘子 · 空手到洗碗水槽按 F 洗盘";
-            if (s == Spot.Flour) return flourStock <= 0 ? "面粉已用完" : CanTakeFlour ? "F · 取面粉" : useSharedBowl ? "拿空的白色小碗来取面粉" : "拿空铁盆来取面粉";
+            if (s == Spot.Flour) return flourStock <= 0 ? "面粉已用完" : CanTakeFlour ? "F · 取面粉" : "面糊要请空陶土碗出场喵！";
             if (CanHold(s)) return "按住 F · " + WorkName(s) + "（松开保留进度）";
             if (IsBakingSpot(s)) return CakeInPan(s) == null ? IsHeld(Kind.Batter) ? "F · 倒入面糊" : "拿搅拌好的面糊来烘饼" : FireAt(s) ? "拿灭火器 · 按住 F 灭火" : PanPhase(s) >= 2 ? "空手 F · 把饼拿在手上" : "正在自动烘饼，可先加工" + Ingredients.Of(Ingredient.Potato).name;
             if (s == Spot.Delivery) return economy && !dayRuntime.dayOpen ? "还没开门营业；先到店门按 F 开门" : settled ? book.Done ? "订单已完成" : "空手 F · 招呼下一位客人" : served ? "空手 F · 收起 " + moneyOnTable + " 小鱼干" : "F · 交付圆盘内的一份成品";
@@ -1536,7 +1542,7 @@ namespace MeowKitchen
         }
         public string NextStep()
         {
-            if (AllOrdersDone) return "今天的客人都收到餐啦。按 Tab 看评价，或按 Esc 重新体验。";
+            if (AllOrdersDone) return "本日已收工，可以查看今日账本或开始下一天。";
             if (Finished && !book.Done) return "这一单结算完了；到出餐口按 F 招呼下一位客人（" + CustomerName + "）。";
             if (served) return "顾客已付款，空出手到出餐口按 F 收小鱼干。";
             if (FireAt(Spot.Pan) || FireAt(Spot.Pan2)) return "锅起火了！拿灭火器，对准起火的饼锅按住 F。";
@@ -1554,7 +1560,7 @@ namespace MeowKitchen
             foreach (Item i in AllItems()) if (i.kind == Kind.Batter) return "放下搅拌器，拿面糊到右侧饼锅按 F 倒糊。";
             foreach (Item i in AllItems()) if (i.kind == Kind.WetBowl) return "把装好面粉和水的容器放在台面上，拿搅拌器对准按住 F。";
             if (IsHeld(Kind.FlourBowl)) return "拿装好面粉的容器到水池，按住 F 接水。";
-            return (useSharedBowl ? "拿起白色小碗" : "拿起小铁盆") + " → 取面粉 → 接水 → 用搅拌器搅拌。也可以先备" + potato + "。";
+            return "拿起陶土面糊碗 → 取面粉 → 接水 → 用搅拌器搅拌。白色小碗用于备" + potato + "。";
         }
         IEnumerable<Item> AllItems()
         {

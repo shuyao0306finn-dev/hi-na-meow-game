@@ -301,6 +301,12 @@ namespace MeowKitchen
         {
             if(formalAssets!=null || formalReady) return null;
             var root=new GameObject(item.Name); root.transform.SetParent(parent,false); root.transform.localPosition=position;
+            if(item.bowlType==BowlType.Terracotta)
+            {
+                DrawFood("TerracottaBowl",root.transform,.39f,Vector3.zero);
+                if(item.kind!=Kind.Bowl){DrawArtProp(doughArt.transform,root.transform,.28f,Vector3.up*.07f,new Vector3(1f,item.kind==Kind.FlourBowl?.4f:.15f,1f));var surface=root.transform.GetChild(root.transform.childCount-1).GetComponent<Renderer>();if(surface)surface.sharedMaterial=Mat(item.kind==Kind.FlourBowl?new Color(.96f,.93f,.83f):item.kind==Kind.WetBowl?new Color(.9f,.82f,.57f):new Color(.98f,.87f,.53f));}
+                return root;
+            }
             if (item.sharedBowl)
             {
                 DrawSharedBowl(item.kind, root.transform);

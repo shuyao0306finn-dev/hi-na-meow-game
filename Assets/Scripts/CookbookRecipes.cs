@@ -44,8 +44,11 @@ namespace MeowKitchen
         {
             if (fillings == null) return null;
             var ordered = fillings.OrderBy(ingredient => ingredient).ToArray();
-            return Array.Find(All, recipe => recipe.Fillings.OrderBy(ingredient => ingredient).SequenceEqual(ordered));
+            return Array.Find(All, recipe => HasCompleteRecipe(recipe)&&recipe.Fillings.OrderBy(ingredient => ingredient).SequenceEqual(ordered));
         }
+
+        internal static bool HasCompleteRecipe(CookbookRecipe recipe)=>recipe!=null&&recipe.Fillings!=null&&recipe.Fillings.Length>0&&
+            recipe.Fillings.All(i=>Prep.TryGetValue(i,out var step)&&!string.IsNullOrWhiteSpace(step.key)&&!string.IsNullOrWhiteSpace(step.title)&&!string.IsNullOrWhiteSpace(step.instructions));
 
         static readonly Dictionary<Ingredient, (string key, string title, string instructions)> Prep =
             new Dictionary<Ingredient, (string, string, string)>
@@ -60,12 +63,14 @@ namespace MeowKitchen
 
         internal static IEnumerable<string> RawIconKeys(CookbookRecipe recipe)
         {
+            if(!HasCompleteRecipe(recipe))yield break;
             yield return "F";
             foreach (var filling in recipe.Fillings.Distinct()) yield return Prep[filling].key;
         }
 
         internal static IEnumerable<(string title, string instructions)> Steps(CookbookRecipe recipe)
         {
+            if(!HasCompleteRecipe(recipe))yield break;
             yield return ("调糊烙饼", "陶土碗取粉 → 按住 F 2秒接水 → 放好碗 → 拿搅拌器，按住 F 搅匀（每份2秒）→ 放下搅拌器 → 端碗倒糊 → 放好碗。取粉、拿放和倒糊均短按 F。");
             yield return ("熟饼装盘", "空手取出熟饼 → 暂放台面 → 展开饼装进干净圆盘 → 放稳。需要洗盘时，空手对水槽短按 F，等2秒。");
             var seen = new Dictionary<Ingredient, int>();

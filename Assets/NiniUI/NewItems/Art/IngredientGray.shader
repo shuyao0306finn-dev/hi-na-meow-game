@@ -1,10 +1,8 @@
-Shader "NiniUI/NewItems/LockedCardPalette"
+Shader "NiniUI/NewItems/IngredientGray"
 {
     Properties
     {
         [PerRendererData] _MainTex ("Sprite", 2D) = "white" {}
-        _Dark ("Card illustration tone",Color) = (.72,.65,.53,1)
-        _Light ("Card paper tone",Color) = (.85,.80,.71,1)
         _StencilComp ("Stencil Comparison",Float)=8
         _Stencil ("Stencil ID",Float)=0
         _StencilOp ("Stencil Operation",Float)=0
@@ -31,12 +29,13 @@ Shader "NiniUI/NewItems/LockedCardPalette"
             #include "UnityUI.cginc"
             struct input {float4 vertex:POSITION;float4 color:COLOR;float2 uv:TEXCOORD0;};
             struct output {float4 vertex:SV_POSITION;float4 color:COLOR;float2 uv:TEXCOORD0;float4 world:TEXCOORD1;};
-            sampler2D _MainTex;float4 _Dark,_Light,_ClipRect;
+            sampler2D _MainTex;float4 _ClipRect;
             output vert(input v){output o;o.world=v.vertex;o.vertex=UnityObjectToClipPos(v.vertex);o.color=v.color;o.uv=v.uv;return o;}
             fixed4 frag(output i):SV_Target
             {
                 fixed4 source=tex2D(_MainTex,i.uv);
-                fixed4 result=fixed4(lerp(_Dark.rgb,_Light.rgb,dot(source.rgb,float3(.299,.587,.114))),source.a)*i.color;
+                fixed gray=dot(source.rgb,float3(.299,.587,.114));
+                fixed4 result=fixed4(gray,gray,gray,source.a)*i.color;
                 #ifdef UNITY_UI_CLIP_RECT
                 result.a*=UnityGet2DClipping(i.world.xy,_ClipRect);
                 #endif

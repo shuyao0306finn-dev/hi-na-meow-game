@@ -65,7 +65,7 @@ namespace MeowKitchen
         /// U1：整局唯一的暂停判定。四条营业时钟（待客 / 烘饼 / 加工 / 洗碗）都靠这一个值停，
         /// 不许在别处再写第二份 `timeScale` 或 `if(paused)`。公式见冻结点③ / PauseGate。
         /// </summary>
-        public PauseInputs Inputs { get { return new PauseInputs { started = started, menuOpen = menuOpen, tabletOpen = tablet.IsOpen, m3ModalOpen = M3ModalOpen, coldStorageOpen = ColdStorageOpen, openingModalOpen = FirstDayModalOpen, cookbookOpen = CookbookOpen, focused = Application.isFocused, automated = automated }; } }
+        public PauseInputs Inputs { get { return new PauseInputs { started = started, menuOpen = menuOpen, tabletOpen = tablet.IsOpen, m3ModalOpen = M3ModalOpen, coldStorageOpen = ColdStorageOpen, openingModalOpen = FirstDayModalOpen, cookbookOpen = CookbookOpen, focused = Application.isFocused || tutorialIntegrationCheck && cookbookDiagnosticFocus, automated = automated }; } }
         public bool Paused => PauseGate.IsPaused(Inputs);
         void Awake()
         {
@@ -157,6 +157,7 @@ namespace MeowKitchen
                 if (tabletPhotos && tabletPhotos.TryBack()) { RefreshCursor(); return; }
                 if (OpeningUiEnabled && !started) { openingMenu.Back(); return; }
                 if (ColdStorageOpen) { CloseColdStorage(); return; }
+                if(ClosingExploring&&!tablet.IsOpen&&!menuOpen){ReturnToClosingOptions();endShiftView?.Refresh();return;}
                 if(CurrentDayPhase==DayPhase.EndOptions&&!tablet.IsOpen){CloseDayLedger();artistTutorial?.Sync();return;}
                 bool consumed=tablet.Back();
                 if(!consumed) {
@@ -267,7 +268,7 @@ namespace MeowKitchen
             }
             if(f && !blockHeldKey && station!=null && model.CanHold(station.spot)) {
                 FaceProcessingTarget(station.Placement());
-                if (station.spot == Spot.Board || KitchenModel.IsStove(station.spot) || station.spot==Spot.Mixing || station.spot==Spot.Water) {
+                if (station.spot == Spot.Board || KitchenModel.IsStove(station.spot) || KitchenModel.IsBakingSpot(station.spot) || station.spot==Spot.Mixing || station.spot==Spot.Water) {
                     activeProcessingSpot=station.spot; processingEffectOrigin=station.Placement();
                 }
                 catActionUntil = 0;
@@ -303,6 +304,7 @@ namespace MeowKitchen
         }
         void LateUpdate()
         {
+            if(panWorkEffects&&model!=null)panWorkEffects.PresentFires(world,model,Paused);
             UpdateWaterBowlVisibility();
             RefreshBusinessVisualReceivers();
             if (world == null || world.cat == null || world.cameraView == null || automated) return;
@@ -338,6 +340,9 @@ namespace MeowKitchen
             if(move.sqrMagnitude>.01f) world.cat.rotation=Quaternion.Slerp(world.cat.rotation,Quaternion.LookRotation(move),12*dt);
             verticalSpeed=controller.isGrounded?-2:verticalSpeed-20*dt;
             Vector3 horizontal=move*(speed*dt);
+            // Before each actual opening, movement cannot cross into the outdoor footprint.
+            // Completed days retain outdoor access for the owner's closing exploration.
+            if(world.usingKitchenArt&&!model.DayOpen&&model.Business?.Closed!=true&&world.IsOutdoorPosition(world.cat.position+horizontal))horizontal=Vector3.zero;
             if(world.usingKitchenArt && !world.TryArtFloor(world.cat.position+horizontal,out _)) horizontal=Vector3.zero;
             controller.Move(horizontal+Vector3.up*(verticalSpeed*dt));
         }
@@ -637,7 +642,7 @@ namespace MeowKitchen
                 if(cake==null) continue;
                 var visual=world.ItemVisual(cake,world.foodRoot,world.stations[spot].Placement());
                 visual.transform.localScale=Vector3.one*.56f;
-                if(model.FireAt(spot)) world.StatusMarker("起火",visual.transform,Vector3.up*.42f);
+                if(model.FireAt(spot)&&!panWorkEffects) world.StatusMarker("起火",visual.transform,Vector3.up*.42f);
             }
             if (model.commerce.BoxWaiting)
                 world.DrawSupplyCarton();
@@ -764,6 +769,8 @@ namespace MeowKitchen
             return state;
         }
         void OnDestroy() {
+            ResetCookbook();
+            if(cookbook)Destroy(cookbook.gameObject);
             DisposeAudio();
             if(audioSource!=null) audioSource.Stop();
             if(bgmSource!=null) bgmSource.Stop();
