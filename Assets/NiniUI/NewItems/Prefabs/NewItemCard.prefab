@@ -402,7 +402,6 @@ MonoBehaviour:
   title: {fileID: 6351488459821495890}
   description: {fileID: 9081335345006941602}
   learnedBackground: {fileID: 21300000, guid: b7b4e68db6416d048aaa05f1fcdc6542, type: 3}
-  lockedBackground: {fileID: 21300000, guid: 5dacc24fd8b730d4f96fb317e6e06540, type: 3}
   button: {fileID: 4269436035022094009}
 --- !u!1 &7868910155804439332
 GameObject:

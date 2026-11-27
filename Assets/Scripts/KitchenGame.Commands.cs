@@ -154,7 +154,7 @@ namespace MeowKitchen
                 automated = automated,
                 rightButtonHeld = Input.GetMouseButton(1),
             };
-            SetCursor(UiCommandRules.CursorShouldLock(s));
+            SetCursor(CursorShouldLockForCurrentPage(s));
             // Modal commands refresh the cursor on their accepted state change.
             // Freeze/resume positional audio in that same frame, using the same
             // composed pause facts as the business clocks.
@@ -168,6 +168,7 @@ namespace MeowKitchen
 
         /// <summary>供取证用：给定输入快照算出的光标期望值，不触碰真实 `Cursor`。</summary>
         public static bool CursorShouldLockFor(UiCursorState state) { return UiCommandRules.CursorShouldLock(state); }
+        bool CursorShouldLockForCurrentPage(UiCursorState state)=>(CurrentDayPhase!=DayPhase.Closing||ClosingExploring)&&UiCommandRules.CursorShouldLock(state);
 
         /// <summary>
         /// `I-45`：退出游戏的唯一实现。原先是 `KitchenHud.cs` 里的私有方法，

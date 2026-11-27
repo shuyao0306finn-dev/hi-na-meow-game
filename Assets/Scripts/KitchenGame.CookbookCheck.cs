@@ -17,14 +17,18 @@ namespace MeowKitchen
             fishOpening.Page.ShopName.text = "小店";
             fishOpening.Page.Confirm.onClick.Invoke();
             yield return new WaitForSecondsRealtime(1.5f);
+            // Keep actual customer flow and start gates; only deterministic clock tests ignore desktop focus.
+            cookbookDiagnosticFocus=System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-cookbook-no-key-injection")>=0;
             firstDay.TryConfirmNames("菜谱核对", "小店", out _);
-            firstDay.ObserveMovement(.6f, 20);
             var flags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
             typeof(ArtistTutorialBridge).GetField("openingDone", flags).SetValue(artistTutorial, true);
             typeof(ArtistTutorialBridge).GetField("introPracticeRead", flags).SetValue(artistTutorial, true);
+            artistTutorial.Sync();
+            ObserveFirstDayMovement(Vector3.zero,Vector3.right,90,10.1f);
             TutorialSkipConfirmed();
             artistTutorial.Sync();
-            TutorialRequire(TryOpenDoor(), "open the shop through the formal flow");
+            bool opened=TryOpenDoor();TutorialRequire(opened, "open the shop through the formal flow: started="+started+", stage="+firstDay.Stage+", paused="+Paused+", message="+model.message);
+            TutorialRequire(businessSaves.TryRead(out var openingSave,out _)&&openingSave.phase=="Opening","opening replaces the pre-open checkpoint rather than resuming practice after reopening");
             for (int i = 0; i < 8; i++) TickCustomerArrival(2);
             TutorialRequire(!model.WaitingForCustomer && model.AutoCustomerFlow, "customer arrives and automatic customer flow is enabled");
             HandleCookbookInput();
@@ -33,6 +37,7 @@ namespace MeowKitchen
             TutorialRequire(button.gameObject.activeInHierarchy &&
                 ((RectTransform)button.transform).anchoredPosition.y < ((RectTransform)cookingHud.Page.photoButton.transform).anchoredPosition.y,
                 "the cookbook entry is active below the camera button");
+            int unavailable=0;button.GetComponent<NiniUI.BasicMotion.BasicButtonInteraction>().onUnavailable.AddListener(()=>unavailable++);
             button.onClick.Invoke();
             TutorialRequire(CookbookOpen && Paused, "HUD click acquires the unified pause immediately");
             TutorialRequire(cookbookOrder == model.Order &&
@@ -40,11 +45,13 @@ namespace MeowKitchen
             TutorialRequire(CookbookRecipes.RawIconKeys(CookbookRecipes.Find(cookbookOrder.cakes[0]))
                 .SequenceEqual(new[] { "F", "T" }), "potato order uses the two raw icons");
             yield return CaptureOpening("cookbook-p01.png");
+            TutorialRequire(unavailable==0,"accepted immediate cookbook entry does not emit disabled feedback after bounce");
 
             foreach (var pan in KitchenModel.BakingSpots)
             {
-                model.held = new Item(Kind.Batter, true);
+                model.held = new Item(Kind.Batter);
                 TutorialRequire(model.Press(pan), "batter is poured into a real pan");
+                model.Tick(1,false);
             }
             model.Tick(2, false);
             float firstPan = model.BakeTimeAt(Spot.Pan);
@@ -61,6 +68,9 @@ namespace MeowKitchen
             TutorialRequire(model.BakeTimeAt(Spot.Pan) == firstPan + 1 && model.BakeTimeAt(Spot.Pan2) == secondPan + 1 &&
                 model.waitingTime == waited + 1, "resumes from the remaining time");
 
+            yield return CheckCookbookProgramGuards();
+            model.ClearPracticeItems();
+
             var firstRoundOrders = model.book.orders.ToArray();
             TutorialRequire(firstRoundOrders.Length == 3 && firstRoundOrders.Sum(order => order.CakeCount) == 4,
                 "formal first round has three orders and four cakes");
@@ -70,9 +80,11 @@ namespace MeowKitchen
                 yield return null;
                 TutorialRequire(TryToggleCookbook() && cookbookOrder == order && cookbookLine == 0, "new order starts on its first plate");
                 TutorialRequire(TryToggleCookbook(), "close reference page before delivery");
+                if(model.book.index==1)yield return BuyCookbookFirstRoundIngredients();
                 foreach (var filling in order.cakes.Reverse())
                 {
-                    DeliverCookbookCheckPlate(filling);
+                    ProduceCookbookCheckPlate(filling);
+                    TutorialRequire(model.Press(Spot.Delivery),"real first-round produced plate is accepted at counter");
                     if (model.served) continue;
                     yield return null;
                     TutorialRequire(TryToggleCookbook() && cookbookLine == 0 &&
@@ -92,6 +104,7 @@ namespace MeowKitchen
             while (model.moneyOnTable > 0)
                 TutorialRequire(model.Press(Spot.Delivery), "collect a pending payment through the real counter");
             TutorialRequire(model.AllOrdersDone && model.Business.Closed, "the first round reaches closing after the fourth plate and all payments");
+            TutorialRequire(model.balance==540&&model.TodayReceipts==500&&model.reviews.Entries.Count()==3&&model.reviews.Entries.All(r=>r.stars==5),"three actual recipes and four cakes close with 500 receipts, 60 purchase cost, 100 fee and 540 balance; three perfect reviews");
             TickBusinessPersistence();
 
             foreach (bool sameFlavor in new[] { false, true })
@@ -123,7 +136,7 @@ namespace MeowKitchen
                 "dessert triple uses the complete scrollable step sequence");
             yield return null;
             TutorialRequire(TryToggleCookbook(), "open a page to validate the long recipe layout");
-            cookbook.Present(triple, 1, 0);
+            cookbook.Present(CookbookDiagnosticSnapshot(triple));
             Canvas.ForceUpdateCanvases();
             var scroll = cookbook.GetComponentInChildren<ScrollRect>();
             TutorialRequire(scroll.content.rect.height > scroll.viewport.rect.height &&
@@ -133,6 +146,17 @@ namespace MeowKitchen
             yield return null;
             TutorialRequire(scroll.verticalNormalizedPosition < .02f, "the end of the recipe is reachable");
             yield return CaptureOpening("cookbook-p12-end.png");
+            var pendingBack=cookbook.GetComponentsInChildren<NiniUI.BasicMotion.BasicButtonInteraction>(true).First();
+            pendingBack.TryActivate();
+            ApplyRestoredBusiness(KitchenModel.RestoreBusiness(openingSave,settings),openingSave);
+            TutorialRequire(!CookbookOpen&&cookbookOrder==null&&!pendingBack.Busy,"restoring opening save closes page, cancels pending callbacks and drops old order/run selection");
+            yield return null;
+            model.WaitingForCustomer=false;artistTutorial.Sync();
+            TutorialRequire(TryToggleCookbook()&&cookbookLine==0,"restored order begins with first reference plate");
+            TutorialRequire(model.Business.TryCash("cookbook-bankruptcy-check",-500,"isolated lifecycle verification"),"actual cash transaction reaches bankruptcy threshold");
+            TutorialRequire(IsBankrupt&&!CookbookOpen&&!TryToggleCookbook(),"bankruptcy immediately closes and blocks reference page");
+            string previousRun=model.Business.data.runId;
+            TutorialRequire(RestartAfterBankruptcy()&&model.Business.data.runId!=previousRun&&!CookbookOpen&&cookbookOrder==null,"bankruptcy restart owns a fresh run without stale reference page");
             ResetCookbook();
         }
 

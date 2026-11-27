@@ -28,6 +28,8 @@ namespace MeowKitchen {
    model.slots.Clear();foreach(Spot spot in Enum.GetValues(typeof(Spot)))model.slots[spot]=null;foreach(var slot in save.slots)model.slots[slot.spot]=slot.item?.ToItem();
    foreach(var pan in save.pans){model.PanState(pan.spot).Cake=pan.cake?.ToItem();model.PanState(pan.spot).Elapsed=pan.elapsed;}
    model.held=save.held?.ToItem();model.WaitingForCustomer=model.dayRuntime.dayOpen;
+   foreach(var placed in save.placed)model.onFloor.Add(placed.item.ToItem());
+   model.RestorePermanentBowls();
    model.magicFridge.phase=save.magicPhase;model.magicFridge.progress=save.magicProgress;
    model.ranking=0;int.TryParse(model.Business.RankText(BusinessBoard.Satisfaction),out model.ranking);
    model.message=save.phase=="Bankrupt"?"小店暂时歇业啦。":save.phase=="Closing"?"已恢复最近完成营业日的收工状态。":"已恢复首日开门起点。";

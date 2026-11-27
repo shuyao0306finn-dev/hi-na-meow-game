@@ -1,4 +1,6 @@
 using System;
+using System.Linq;
+using NiniUI.Cookbook;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
@@ -12,6 +14,8 @@ namespace MeowKitchen
         int cookbookLine;
         int cookbookDeliveredCount;
         int cookbookClosedFrame = -1;
+        string cookbookRunId;
+        bool cookbookDiagnosticFocus;
 
         public bool CookbookOpen { get; private set; }
 
@@ -34,7 +38,8 @@ namespace MeowKitchen
             cookbook?.InstallEntry((RectTransform)photoButton.parent, photoButton);
         }
 
-        bool CookbookCovered => menuOpen || tablet.IsOpen || ColdStorageOpen || M3ModalOpen || FirstDayModalOpen;
+        bool CookbookCovered => menuOpen || tablet.IsOpen || ColdStorageOpen || M3ModalOpen || FirstDayModalOpen ||
+            tabletPhotos && tabletPhotos.IsOpen || settingsUi && settingsUi.page.gameObject.activeInHierarchy;
 
         bool CookbookAvailable => cookbook != null && started && !automated && !FormalBlocked &&
             !CookbookCovered && !IsBankrupt && !BusinessSaveBlocked;
@@ -56,6 +61,7 @@ namespace MeowKitchen
 
             if (CookbookOpen)
             {
+                RefreshCookbook();
                 cookbook.SetOpen(!CookbookCovered);
                 if (CookbookCovered) return false;
             }
@@ -74,7 +80,7 @@ namespace MeowKitchen
 
         internal bool TryToggleCookbook()
         {
-            if (!CookbookAvailable || cookbookClosedFrame == Time.frameCount) return false;
+            if (!isActiveAndEnabled || !CookbookAvailable || CookbookTextFocused() || cookbookClosedFrame == Time.frameCount) return false;
             if (CookbookOpen)
             {
                 CloseCookbook();
@@ -83,6 +89,8 @@ namespace MeowKitchen
 
             CookbookOpen = true;
             processingLocked = false;
+            activeProcessingSpot = null;
+            blockHeldKey = true;
             cookbook.SetOpen(true);
             RefreshCookbook();
             RefreshCursor();
@@ -100,14 +108,25 @@ namespace MeowKitchen
             PresentCookbook();
             return true;
         }
+        internal bool TrySelectCookbookLine(CookbookRequest request)
+        {
+            if(request==null||cookbookOrder==null||!ReferenceEquals(cookbookOrder,model.Order)||
+                request.runId!=model.Business?.data.runId||request.orderId!=cookbookOrder.id)return false;
+            int line=-1;
+            for(int i=0;i<cookbookOrder.CakeCount;i++)if(request.orderLineId==CookbookLineId(cookbookOrder.id,i)&&request.recipeId==(CookbookRecipes.Find(cookbookOrder.cakes[i])?.Id??"missing")){line=i;break;}
+            return line>=0&&TrySelectCookbookLine(line);
+        }
+        static string CookbookLineId(string orderId,int line)=>orderId+":plate:"+line;
 
         void RefreshCookbook()
         {
             var order = BusinessOpen && !model.WaitingForCustomer && !model.served &&
                 !model.settled && !model.AllOrdersDone ? model.Order : null;
 
-            if (!ReferenceEquals(cookbookOrder, order))
+            string runId=model.Business?.data.runId;
+            if (cookbookRunId!=runId || !ReferenceEquals(cookbookOrder, order))
             {
+                cookbookRunId=runId;
                 cookbookOrder = order;
                 cookbookLine = cookbookDeliveredCount = 0;
             }
@@ -123,9 +142,13 @@ namespace MeowKitchen
 
         void PresentCookbook()
         {
-            var recipe = cookbookOrder != null && cookbookLine < cookbookOrder.CakeCount
-                ? CookbookRecipes.Find(cookbookOrder.cakes[cookbookLine]) : null;
-            cookbook.Present(recipe, cookbookOrder?.CakeCount ?? 0, cookbookLine);
+            if(cookbookOrder==null){cookbook.Present(null);return;}
+            var delivered=model.ReadDeliveredOrderLines();
+            var snapshot=new CookbookSnapshot{runId=cookbookRunId,orderId=cookbookOrder.id,selectedOrderLineId=CookbookLineId(cookbookOrder.id,cookbookLine)};
+            for(int i=0;i<cookbookOrder.CakeCount;i++)snapshot.lines.Add(new CookbookOrderLine{
+                orderLineId=CookbookLineId(cookbookOrder.id,i),recipeId=CookbookRecipes.Find(cookbookOrder.cakes[i])?.Id??"missing",delivered=i<delivered.Length&&delivered[i],hasTargetOverride=true,
+                targetFillings=cookbookOrder.cakes[i].GroupBy(ingredient=>ingredient).Select(group=>new CookbookFilling{key=NewIngredientKeys.FirstOrDefault(pair=>pair.Value==group.Key).Key??"missing",count=group.Count()}).ToList()});
+            cookbook.Present(snapshot);
         }
 
         void CloseCookbook()
@@ -143,7 +166,10 @@ namespace MeowKitchen
         {
             CloseCookbook();
             cookbookOrder = null;
+            cookbookRunId = null;
             cookbookLine = cookbookDeliveredCount = 0;
         }
+
+        void OnDisable() { ResetCookbook(); }
     }
 }

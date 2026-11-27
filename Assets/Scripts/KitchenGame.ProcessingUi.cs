@@ -67,7 +67,7 @@ namespace MeowKitchen
             // The page owns no timer and never issues a completion command.
             Page.ApplyNormalized("process:"+generation,snapshot.progress,snapshot.visible,game.Paused);
             float scale=Mathf.Min(canvas.rect.width/1920f,canvas.rect.height/1080f);
-            rect.anchorMin=rect.anchorMax=rect.pivot=Vector2.one*.5f;rect.anchoredPosition=new Vector2(0,-148)*scale;rect.localScale=Vector3.one*scale;
+            rect.anchorMin=rect.anchorMax=rect.pivot=Vector2.one*.5f;rect.anchoredPosition=new Vector2(0,-148)*scale;rect.localScale=Vector3.one*(scale*.5f);
         }
     }
 }

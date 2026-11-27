@@ -16,17 +16,15 @@ namespace MeowKitchen
         public bool CanLearnNewIngredients=>started&&model?.Business!=null&&!IsBankrupt&&!BusinessSaveBlocked&&!model.Business.data.allTeachingSkipped&&model.BusinessDay==1&&BusinessOpen&&model.book.index==1&&!model.WaitingForCustomer&&!model.served;
         public bool TryLearnNewIngredient(string requestId,string key,string source,out string reason)
         {
-            reason="还没到学习的时候喵，跟着大锤的引导来吧！";
-            if(string.IsNullOrWhiteSpace(requestId)||model?.Business==null)return false;
-            var receipts=model.Business.data.learningReceipts;
-            var prior=receipts.FirstOrDefault(r=>r.requestId==requestId);
-            if(prior!=null){bool same=prior.key==key&&prior.source==source;if(!same)reason="学习请求编号已经使用。";else reason="";return same;}
-            if(!CanLearnNewIngredients||source!="TXT-SUP-03"||!NewIngredientKeys.TryGetValue(key??"",out var ingredient)||ingredient==Ingredient.Potato)return false;
-            if(model.commerce.Unlocked(ingredient)){reason="这一项已经学会啦。";return false;}
-            var receipt=new IngredientLearningReceipt{requestId=requestId,key=key,source=source};receipts.Add(receipt);
-            if(!model.commerce.TryUnlock(ingredient,out reason)){receipts.Remove(receipt);return false;}
+            reason="当前还不能学习这项原料喵。";
+            if(string.IsNullOrWhiteSpace(requestId)||source!="TXT-SUP-03"||!NewIngredientKeys.TryGetValue(key,out var ingredient)||ingredient==Ingredient.Potato||model?.Business==null)return false;
+            var receipt=model.Business.data.learningReceipts.FirstOrDefault(r=>r.requestId==requestId);
+            if(receipt!=null){bool same=receipt.key==key&&receipt.source==source;if(same)reason="";return same;}
+            if(!CanLearnNewIngredients||!tablet.IsOpen||tablet.Current!=TabletApp.Unlocks||model.commerce.Unlocked(ingredient))return false;
+            if(!model.commerce.TryUnlock(ingredient,out reason))return false;
+            model.Business.data.learningReceipts.Add(new IngredientLearningReceipt{requestId=requestId,key=key,source=source});
             if(SupplyGuideState.AllFiveUnlocked(model))artistTutorial?.CompleteIngredientLearning();
-            return true;
+            model.Business.CompleteMutation();reason="";return true;
         }
         internal void InstallNewItemsUi(Canvas canvas,TabletView programs)
         {
@@ -46,7 +44,7 @@ namespace MeowKitchen
         internal NewItemsPage Page {get;private set;}
         internal bool IsVisible=>Page&&Page.IsOpen&&screen.gameObject.activeInHierarchy;
         IEnumerable<string> Learned()=>KitchenGame.NewIngredientKeys.Where(p=>game.model.commerce.Unlocked(p.Value)).Select(p=>p.Key);
-        IEnumerable<string> Eligible()=>game.CanLearnNewIngredients?KitchenGame.NewIngredientKeys.Where(p=>p.Key!="T"&&!game.model.commerce.Unlocked(p.Value)).Select(p=>p.Key):Array.Empty<string>();
+        IEnumerable<string> Eligible()=>game.CanLearnNewIngredients?KitchenGame.NewIngredientKeys.Where(p=>p.Value!=Ingredient.Potato&&!game.model.commerce.Unlocked(p.Value)).Select(p=>p.Key):Array.Empty<string>();
         string Signature()=>string.Join(",",Learned().OrderBy(k=>k));
         internal void Bind(KitchenGame owner,TabletView existing,Canvas host,RectTransform full,NewItemsPage page)
         {game=owner;programs=existing;canvas=host;screen=full;Page=page;Page.LearnRequested+=Learn;Page.onBack.AddListener(()=>{game.tablet.Back();game.RefreshCursor();programs.Refresh(true);game.tabletDesktop?.Sync();Sync();});}

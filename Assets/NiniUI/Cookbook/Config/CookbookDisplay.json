@@ -1,0 +1,868 @@
+{
+  "schemaVersion": 1,
+  "date": "2026-11-26",
+  "purpose": "cookbook-display-only",
+  "businessIdMappingRequired": true,
+  "iconKeysAreSemanticNotUnityPaths": true,
+  "leftPage": {
+    "showQuantity": false,
+    "showIngredientName": false,
+    "showInventory": false,
+    "showPrice": false,
+    "tip": "陶土碗调面糊，白色小碗装小料，一次一种喵！"
+  },
+  "rightPage": {
+    "pureReference": true,
+    "showCompletionChecks": false,
+    "highlightCurrentStep": false,
+    "fireTip": "10秒熟，15秒焦，熟了及时取喵！",
+    "fireSafetyTip": "20秒会起火，拿灭火器按住F2秒灭火喵！"
+  },
+  "emptyText": "客人还没点单，先歇歇小爪爪喵！",
+  "missingRecipeText": "这页菜谱还在整理喵！",
+  "input": {
+    "physicalKeyDescription": "数字1左侧的同一个反引号／波浪号物理键",
+    "requiresShift": false,
+    "trigger": "press-edge",
+    "textFocusOrIme": "ignore-shortcut"
+  },
+  "rawIcons": [
+    {
+      "key": "F",
+      "rawName": "面粉",
+      "iconSemanticKey": "raw.flour",
+      "finalFillingName": "饼皮"
+    },
+    {
+      "key": "T",
+      "rawName": "土豆",
+      "iconSemanticKey": "raw.potato",
+      "finalFillingName": "土豆丝"
+    },
+    {
+      "key": "H",
+      "rawName": "火腿",
+      "iconSemanticKey": "raw.ham",
+      "finalFillingName": "火腿碎"
+    },
+    {
+      "key": "R",
+      "rawName": "肉松",
+      "iconSemanticKey": "raw.pork_floss",
+      "finalFillingName": "肉松"
+    },
+    {
+      "key": "J",
+      "rawName": "草莓",
+      "iconSemanticKey": "raw.strawberry",
+      "finalFillingName": "草莓酱"
+    },
+    {
+      "key": "C",
+      "rawName": "稀奶油",
+      "iconSemanticKey": "raw.cream",
+      "finalFillingName": "奶油"
+    },
+    {
+      "key": "X",
+      "rawName": "巧克力",
+      "iconSemanticKey": "raw.chocolate",
+      "finalFillingName": "巧克力碎"
+    }
+  ],
+  "steps": [
+    {
+      "stepId": "RCP-DOUGH",
+      "title": "调糊烙饼",
+      "lines": [
+        "陶土碗取粉→接水",
+        "放好碗→拿搅拌器→搅匀",
+        "放下搅拌器→端碗倒糊→放好碗"
+      ],
+      "requirements": "取粉／拿放／倒糊短按F；接水按住F2秒；搅拌按实际面糊份数×2秒；碗容量不因本页改变"
+    },
+    {
+      "stepId": "RCP-PLATE",
+      "title": "熟饼装盘",
+      "lines": [
+        "饼熟取出→暂放台面",
+        "洗好圆盘→展开饼装盘→放稳"
+      ],
+      "requirements": "10秒熟，15秒焦，20秒起火。先空手取饼；空手对水槽短按F洗盘等2秒；已有净盘则直接装盘；必须装盘后才加料"
+    },
+    {
+      "stepId": "RCP-T",
+      "title": "做土豆丝",
+      "lines": [
+        "取土豆→切丝→空白碗装生丝",
+        "倒入炒锅→放下白碗→炒熟",
+        "空白碗取熟丝"
+      ],
+      "requirements": "原料整颗空手取；切／炒按住F各2秒；拿放、收生丝、入锅及取熟丝短按F；下一步立即加入目标盘"
+    },
+    {
+      "stepId": "RCP-H",
+      "title": "切火腿碎",
+      "lines": [
+        "取火腿→菜板切碎→空白碗收料"
+      ],
+      "requirements": "原料整段空手取；按住F切2秒；收碎料短按F，后接加料"
+    },
+    {
+      "stepId": "RCP-J",
+      "title": "草莓变身",
+      "lines": [
+        "取草莓→放进神奇冰箱",
+        "按住加工→空白碗取酱"
+      ],
+      "requirements": "仓库原篮子空手取草莓；短按F放入，按住F2秒加工，持空白碗短按F取酱；后接加料"
+    },
+    {
+      "stepId": "RCP-C",
+      "title": "打发奶油",
+      "lines": [
+        "空白碗接稀奶油→放好碗",
+        "拿搅拌器→打发→放下工具",
+        "端起奶油白碗"
+      ],
+      "requirements": "冷冻柜取稀奶油；按住F打发2秒，在原白碗内产奶油；拿放短按F，后接加料，不生成新碗或裱花袋"
+    },
+    {
+      "stepId": "RCP-X",
+      "title": "切巧克力",
+      "lines": [
+        "取巧克力→菜板切碎→空白碗收料"
+      ],
+      "requirements": "冷冻柜空手取整块；按住F切2秒；短按F收碎料，后接加料"
+    },
+    {
+      "stepId": "RCP-R",
+      "title": "装肉松",
+      "lines": [
+        "空白碗取肉松"
+      ],
+      "requirements": "原仓库肉松货位短按F取1份，不增加加工，后接加料"
+    },
+    {
+      "stepId": "RCP-ADD",
+      "title": "加入盘内",
+      "lines": [
+        "对准盘内展开饼→白碗加料"
+      ],
+      "requirements": "短按F加入本轮1份，白碗变空；同盘继续下一组。陶土碗不作加料碗；折好饼不能再加"
+    },
+    {
+      "stepId": "RCP-SERVE",
+      "title": "对折交餐",
+      "lines": [
+        "核对配料→按E对折",
+        "放好空碗→端盘交餐"
+      ],
+      "requirements": "对准盘内饼按E；放下白碗后短按F拿成品盘，到出餐口短按F交付；双份交齐才结账"
+    }
+  ],
+  "recipes": [
+    {
+      "recipeId": "P01",
+      "displayName": "土豆丝",
+      "currentFirstRound": true,
+      "fillingKeys": [
+        {
+          "key": "T",
+          "count": 1,
+          "displayName": "土豆丝"
+        }
+      ],
+      "ingredients": [
+        {
+          "rawKey": "F",
+          "displayName": "面粉",
+          "requiredUnits": 1,
+          "iconSemanticKey": "raw.flour"
+        },
+        {
+          "rawKey": "T",
+          "displayName": "土豆",
+          "requiredUnits": 1,
+          "iconSemanticKey": "raw.potato"
+        }
+      ],
+      "leftIconKeys": [
+        "F",
+        "T"
+      ],
+      "expandedStepIds": [
+        "RCP-DOUGH",
+        "RCP-PLATE",
+        "RCP-T",
+        "RCP-ADD",
+        "RCP-SERVE"
+      ],
+      "fillingGroups": [
+        {
+          "fillingKey": "T",
+          "stepId": "RCP-T",
+          "repeatCount": 1,
+          "afterEach": "RCP-ADD"
+        }
+      ]
+    },
+    {
+      "recipeId": "P02",
+      "displayName": "街坊三拼",
+      "currentFirstRound": true,
+      "fillingKeys": [
+        {
+          "key": "T",
+          "count": 1,
+          "displayName": "土豆丝"
+        },
+        {
+          "key": "H",
+          "count": 1,
+          "displayName": "火腿碎"
+        },
+        {
+          "key": "R",
+          "count": 1,
+          "displayName": "肉松"
+        }
+      ],
+      "ingredients": [
+        {
+          "rawKey": "F",
+          "displayName": "面粉",
+          "requiredUnits": 1,
+          "iconSemanticKey": "raw.flour"
+        },
+        {
+          "rawKey": "T",
+          "displayName": "土豆",
+          "requiredUnits": 1,
+          "iconSemanticKey": "raw.potato"
+        },
+        {
+          "rawKey": "H",
+          "displayName": "火腿",
+          "requiredUnits": 1,
+          "iconSemanticKey": "raw.ham"
+        },
+        {
+          "rawKey": "R",
+          "displayName": "肉松",
+          "requiredUnits": 1,
+          "iconSemanticKey": "raw.pork_floss"
+        }
+      ],
+      "leftIconKeys": [
+        "F",
+        "T",
+        "H",
+        "R"
+      ],
+      "expandedStepIds": [
+        "RCP-DOUGH",
+        "RCP-PLATE",
+        "RCP-T",
+        "RCP-ADD",
+        "RCP-H",
+        "RCP-ADD",
+        "RCP-R",
+        "RCP-ADD",
+        "RCP-SERVE"
+      ],
+      "fillingGroups": [
+        {
+          "fillingKey": "T",
+          "stepId": "RCP-T",
+          "repeatCount": 1,
+          "afterEach": "RCP-ADD"
+        },
+        {
+          "fillingKey": "H",
+          "stepId": "RCP-H",
+          "repeatCount": 1,
+          "afterEach": "RCP-ADD"
+        },
+        {
+          "fillingKey": "R",
+          "stepId": "RCP-R",
+          "repeatCount": 1,
+          "afterEach": "RCP-ADD"
+        }
+      ]
+    },
+    {
+      "recipeId": "P03",
+      "displayName": "草莓奶油",
+      "currentFirstRound": true,
+      "fillingKeys": [
+        {
+          "key": "J",
+          "count": 1,
+          "displayName": "草莓酱"
+        },
+        {
+          "key": "C",
+          "count": 1,
+          "displayName": "奶油"
+        }
+      ],
+      "ingredients": [
+        {
+          "rawKey": "F",
+          "displayName": "面粉",
+          "requiredUnits": 1,
+          "iconSemanticKey": "raw.flour"
+        },
+        {
+          "rawKey": "J",
+          "displayName": "草莓",
+          "requiredUnits": 1,
+          "iconSemanticKey": "raw.strawberry"
+        },
+        {
+          "rawKey": "C",
+          "displayName": "稀奶油",
+          "requiredUnits": 1,
+          "iconSemanticKey": "raw.cream"
+        }
+      ],
+      "leftIconKeys": [
+        "F",
+        "J",
+        "C"
+      ],
+      "expandedStepIds": [
+        "RCP-DOUGH",
+        "RCP-PLATE",
+        "RCP-J",
+        "RCP-ADD",
+        "RCP-C",
+        "RCP-ADD",
+        "RCP-SERVE"
+      ],
+      "fillingGroups": [
+        {
+          "fillingKey": "J",
+          "stepId": "RCP-J",
+          "repeatCount": 1,
+          "afterEach": "RCP-ADD"
+        },
+        {
+          "fillingKey": "C",
+          "stepId": "RCP-C",
+          "repeatCount": 1,
+          "afterEach": "RCP-ADD"
+        }
+      ]
+    },
+    {
+      "recipeId": "P04",
+      "displayName": "巧克力奶油",
+      "currentFirstRound": true,
+      "fillingKeys": [
+        {
+          "key": "X",
+          "count": 1,
+          "displayName": "巧克力碎"
+        },
+        {
+          "key": "C",
+          "count": 1,
+          "displayName": "奶油"
+        }
+      ],
+      "ingredients": [
+        {
+          "rawKey": "F",
+          "displayName": "面粉",
+          "requiredUnits": 1,
+          "iconSemanticKey": "raw.flour"
+        },
+        {
+          "rawKey": "X",
+          "displayName": "巧克力",
+          "requiredUnits": 1,
+          "iconSemanticKey": "raw.chocolate"
+        },
+        {
+          "rawKey": "C",
+          "displayName": "稀奶油",
+          "requiredUnits": 1,
+          "iconSemanticKey": "raw.cream"
+        }
+      ],
+      "leftIconKeys": [
+        "F",
+        "X",
+        "C"
+      ],
+      "expandedStepIds": [
+        "RCP-DOUGH",
+        "RCP-PLATE",
+        "RCP-X",
+        "RCP-ADD",
+        "RCP-C",
+        "RCP-ADD",
+        "RCP-SERVE"
+      ],
+      "fillingGroups": [
+        {
+          "fillingKey": "X",
+          "stepId": "RCP-X",
+          "repeatCount": 1,
+          "afterEach": "RCP-ADD"
+        },
+        {
+          "fillingKey": "C",
+          "stepId": "RCP-C",
+          "repeatCount": 1,
+          "afterEach": "RCP-ADD"
+        }
+      ]
+    },
+    {
+      "recipeId": "P05",
+      "displayName": "火腿碎",
+      "currentFirstRound": false,
+      "fillingKeys": [
+        {
+          "key": "H",
+          "count": 1,
+          "displayName": "火腿碎"
+        }
+      ],
+      "ingredients": [
+        {
+          "rawKey": "F",
+          "displayName": "面粉",
+          "requiredUnits": 1,
+          "iconSemanticKey": "raw.flour"
+        },
+        {
+          "rawKey": "H",
+          "displayName": "火腿",
+          "requiredUnits": 1,
+          "iconSemanticKey": "raw.ham"
+        }
+      ],
+      "leftIconKeys": [
+        "F",
+        "H"
+      ],
+      "expandedStepIds": [
+        "RCP-DOUGH",
+        "RCP-PLATE",
+        "RCP-H",
+        "RCP-ADD",
+        "RCP-SERVE"
+      ],
+      "fillingGroups": [
+        {
+          "fillingKey": "H",
+          "stepId": "RCP-H",
+          "repeatCount": 1,
+          "afterEach": "RCP-ADD"
+        }
+      ]
+    },
+    {
+      "recipeId": "P06",
+      "displayName": "肉松",
+      "currentFirstRound": false,
+      "fillingKeys": [
+        {
+          "key": "R",
+          "count": 1,
+          "displayName": "肉松"
+        }
+      ],
+      "ingredients": [
+        {
+          "rawKey": "F",
+          "displayName": "面粉",
+          "requiredUnits": 1,
+          "iconSemanticKey": "raw.flour"
+        },
+        {
+          "rawKey": "R",
+          "displayName": "肉松",
+          "requiredUnits": 1,
+          "iconSemanticKey": "raw.pork_floss"
+        }
+      ],
+      "leftIconKeys": [
+        "F",
+        "R"
+      ],
+      "expandedStepIds": [
+        "RCP-DOUGH",
+        "RCP-PLATE",
+        "RCP-R",
+        "RCP-ADD",
+        "RCP-SERVE"
+      ],
+      "fillingGroups": [
+        {
+          "fillingKey": "R",
+          "stepId": "RCP-R",
+          "repeatCount": 1,
+          "afterEach": "RCP-ADD"
+        }
+      ]
+    },
+    {
+      "recipeId": "P07",
+      "displayName": "火腿土豆",
+      "currentFirstRound": false,
+      "fillingKeys": [
+        {
+          "key": "H",
+          "count": 1,
+          "displayName": "火腿碎"
+        },
+        {
+          "key": "T",
+          "count": 1,
+          "displayName": "土豆丝"
+        }
+      ],
+      "ingredients": [
+        {
+          "rawKey": "F",
+          "displayName": "面粉",
+          "requiredUnits": 1,
+          "iconSemanticKey": "raw.flour"
+        },
+        {
+          "rawKey": "H",
+          "displayName": "火腿",
+          "requiredUnits": 1,
+          "iconSemanticKey": "raw.ham"
+        },
+        {
+          "rawKey": "T",
+          "displayName": "土豆",
+          "requiredUnits": 1,
+          "iconSemanticKey": "raw.potato"
+        }
+      ],
+      "leftIconKeys": [
+        "F",
+        "H",
+        "T"
+      ],
+      "expandedStepIds": [
+        "RCP-DOUGH",
+        "RCP-PLATE",
+        "RCP-H",
+        "RCP-ADD",
+        "RCP-T",
+        "RCP-ADD",
+        "RCP-SERVE"
+      ],
+      "fillingGroups": [
+        {
+          "fillingKey": "H",
+          "stepId": "RCP-H",
+          "repeatCount": 1,
+          "afterEach": "RCP-ADD"
+        },
+        {
+          "fillingKey": "T",
+          "stepId": "RCP-T",
+          "repeatCount": 1,
+          "afterEach": "RCP-ADD"
+        }
+      ]
+    },
+    {
+      "recipeId": "P08",
+      "displayName": "肉松土豆",
+      "currentFirstRound": false,
+      "fillingKeys": [
+        {
+          "key": "R",
+          "count": 1,
+          "displayName": "肉松"
+        },
+        {
+          "key": "T",
+          "count": 1,
+          "displayName": "土豆丝"
+        }
+      ],
+      "ingredients": [
+        {
+          "rawKey": "F",
+          "displayName": "面粉",
+          "requiredUnits": 1,
+          "iconSemanticKey": "raw.flour"
+        },
+        {
+          "rawKey": "R",
+          "displayName": "肉松",
+          "requiredUnits": 1,
+          "iconSemanticKey": "raw.pork_floss"
+        },
+        {
+          "rawKey": "T",
+          "displayName": "土豆",
+          "requiredUnits": 1,
+          "iconSemanticKey": "raw.potato"
+        }
+      ],
+      "leftIconKeys": [
+        "F",
+        "R",
+        "T"
+      ],
+      "expandedStepIds": [
+        "RCP-DOUGH",
+        "RCP-PLATE",
+        "RCP-R",
+        "RCP-ADD",
+        "RCP-T",
+        "RCP-ADD",
+        "RCP-SERVE"
+      ],
+      "fillingGroups": [
+        {
+          "fillingKey": "R",
+          "stepId": "RCP-R",
+          "repeatCount": 1,
+          "afterEach": "RCP-ADD"
+        },
+        {
+          "fillingKey": "T",
+          "stepId": "RCP-T",
+          "repeatCount": 1,
+          "afterEach": "RCP-ADD"
+        }
+      ]
+    },
+    {
+      "recipeId": "P09",
+      "displayName": "草莓酱",
+      "currentFirstRound": false,
+      "fillingKeys": [
+        {
+          "key": "J",
+          "count": 1,
+          "displayName": "草莓酱"
+        }
+      ],
+      "ingredients": [
+        {
+          "rawKey": "F",
+          "displayName": "面粉",
+          "requiredUnits": 1,
+          "iconSemanticKey": "raw.flour"
+        },
+        {
+          "rawKey": "J",
+          "displayName": "草莓",
+          "requiredUnits": 1,
+          "iconSemanticKey": "raw.strawberry"
+        }
+      ],
+      "leftIconKeys": [
+        "F",
+        "J"
+      ],
+      "expandedStepIds": [
+        "RCP-DOUGH",
+        "RCP-PLATE",
+        "RCP-J",
+        "RCP-ADD",
+        "RCP-SERVE"
+      ],
+      "fillingGroups": [
+        {
+          "fillingKey": "J",
+          "stepId": "RCP-J",
+          "repeatCount": 1,
+          "afterEach": "RCP-ADD"
+        }
+      ]
+    },
+    {
+      "recipeId": "P10",
+      "displayName": "巧克力碎",
+      "currentFirstRound": false,
+      "fillingKeys": [
+        {
+          "key": "X",
+          "count": 1,
+          "displayName": "巧克力碎"
+        }
+      ],
+      "ingredients": [
+        {
+          "rawKey": "F",
+          "displayName": "面粉",
+          "requiredUnits": 1,
+          "iconSemanticKey": "raw.flour"
+        },
+        {
+          "rawKey": "X",
+          "displayName": "巧克力",
+          "requiredUnits": 1,
+          "iconSemanticKey": "raw.chocolate"
+        }
+      ],
+      "leftIconKeys": [
+        "F",
+        "X"
+      ],
+      "expandedStepIds": [
+        "RCP-DOUGH",
+        "RCP-PLATE",
+        "RCP-X",
+        "RCP-ADD",
+        "RCP-SERVE"
+      ],
+      "fillingGroups": [
+        {
+          "fillingKey": "X",
+          "stepId": "RCP-X",
+          "repeatCount": 1,
+          "afterEach": "RCP-ADD"
+        }
+      ]
+    },
+    {
+      "recipeId": "P11",
+      "displayName": "双份奶油",
+      "currentFirstRound": false,
+      "fillingKeys": [
+        {
+          "key": "C",
+          "count": 2,
+          "displayName": "奶油"
+        }
+      ],
+      "ingredients": [
+        {
+          "rawKey": "F",
+          "displayName": "面粉",
+          "requiredUnits": 1,
+          "iconSemanticKey": "raw.flour"
+        },
+        {
+          "rawKey": "C",
+          "displayName": "稀奶油",
+          "requiredUnits": 2,
+          "iconSemanticKey": "raw.cream"
+        }
+      ],
+      "leftIconKeys": [
+        "F",
+        "C"
+      ],
+      "expandedStepIds": [
+        "RCP-DOUGH",
+        "RCP-PLATE",
+        "RCP-C",
+        "RCP-ADD",
+        "RCP-C",
+        "RCP-ADD",
+        "RCP-SERVE"
+      ],
+      "fillingGroups": [
+        {
+          "fillingKey": "C",
+          "stepId": "RCP-C",
+          "repeatCount": 2,
+          "afterEach": "RCP-ADD"
+        }
+      ]
+    },
+    {
+      "recipeId": "P12",
+      "displayName": "甜口三拼",
+      "currentFirstRound": false,
+      "fillingKeys": [
+        {
+          "key": "J",
+          "count": 1,
+          "displayName": "草莓酱"
+        },
+        {
+          "key": "X",
+          "count": 1,
+          "displayName": "巧克力碎"
+        },
+        {
+          "key": "C",
+          "count": 1,
+          "displayName": "奶油"
+        }
+      ],
+      "ingredients": [
+        {
+          "rawKey": "F",
+          "displayName": "面粉",
+          "requiredUnits": 1,
+          "iconSemanticKey": "raw.flour"
+        },
+        {
+          "rawKey": "J",
+          "displayName": "草莓",
+          "requiredUnits": 1,
+          "iconSemanticKey": "raw.strawberry"
+        },
+        {
+          "rawKey": "X",
+          "displayName": "巧克力",
+          "requiredUnits": 1,
+          "iconSemanticKey": "raw.chocolate"
+        },
+        {
+          "rawKey": "C",
+          "displayName": "稀奶油",
+          "requiredUnits": 1,
+          "iconSemanticKey": "raw.cream"
+        }
+      ],
+      "leftIconKeys": [
+        "F",
+        "J",
+        "X",
+        "C"
+      ],
+      "expandedStepIds": [
+        "RCP-DOUGH",
+        "RCP-PLATE",
+        "RCP-J",
+        "RCP-ADD",
+        "RCP-X",
+        "RCP-ADD",
+        "RCP-C",
+        "RCP-ADD",
+        "RCP-SERVE"
+      ],
+      "fillingGroups": [
+        {
+          "fillingKey": "J",
+          "stepId": "RCP-J",
+          "repeatCount": 1,
+          "afterEach": "RCP-ADD"
+        },
+        {
+          "fillingKey": "X",
+          "stepId": "RCP-X",
+          "repeatCount": 1,
+          "afterEach": "RCP-ADD"
+        },
+        {
+          "fillingKey": "C",
+          "stepId": "RCP-C",
+          "repeatCount": 1,
+          "afterEach": "RCP-ADD"
+        }
+      ]
+    }
+  ]
+}
