@@ -18,6 +18,7 @@ namespace MeowKitchen
         bool cookbookDiagnosticFocus;
 
         public bool CookbookOpen { get; private set; }
+        internal Transform CookbookEntryTarget => cookbook ? cookbook.EntryTarget : null;
 
         internal void InstallCookbook(Canvas canvas)
         {
@@ -93,6 +94,7 @@ namespace MeowKitchen
             blockHeldKey = true;
             cookbook.SetOpen(true);
             RefreshCookbook();
+            artistTutorial?.NotifyCookbookOpened();
             RefreshCursor();
             artistTutorial?.Sync();
             return true;

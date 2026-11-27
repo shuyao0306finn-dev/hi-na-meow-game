@@ -1,7 +1,21 @@
 {
   "sourceUrl": "https://my.feishu.cn/docx/WjW3dESgtoPDS6xksn7c2Ar26Ks",
-  "capturedAt": "2026-11-26",
+  "capturedAt": "2026-11-27",
   "steps": [
+    {
+      "id": "TUT-COOKBOOK",
+      "sourceId": "TUT-COOKBOOK（2026-11-27 玩家确认）",
+      "stage": "order",
+      "practiceStage": 0,
+      "namePrompt": "",
+      "operationNumber": 0,
+      "trigger": "首日第一位顾客已到点单台，真实订单已显示，且尚未完成菜谱引导",
+      "title": "打开菜谱，看看这单怎么做！",
+      "hint": "点击相机下方的菜谱，或按数字 1 左侧的 ` 键",
+      "target": "HUD 相机下方的菜谱入口",
+      "dialogue": "第一位客人的订单来啦！老板，记不住做法也别慌喵，点相机下方的菜谱图标，就能查看这单的做法。／数字1左边的那个键也能打开；看完按返回或Esc关上。读菜谱时锅和客人都会等您，咱慢慢看喵！",
+      "completion": "玩家实际打开首单菜谱才完成；读完台词不算完成，不扣料、不生产、不提前生成订单；关闭菜谱后继续正常做第一单。破产重开全教学跳过时不出现。"
+    },
     {
       "id": "TXT-OPEN-01",
       "sourceId": "TXT-OPEN-01",

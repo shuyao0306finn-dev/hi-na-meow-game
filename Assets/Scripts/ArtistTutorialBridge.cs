@@ -195,6 +195,7 @@ namespace MeowKitchen
                 if (game.FirstDay.CanOpenDoor) { target = game.world.door ? game.world.door.transform : null; return "TXT-OPEN-08"; }
                 return Cooking(true);
             }
+            if(NeedsFirstCookbookVisit()){target=game.CookbookEntryTarget;return "TUT-COOKBOOK";}
             bool thirdArrived=game.BusinessOpen&&model.BusinessDay==1&&model.book.index==2&&!model.WaitingForCustomer&&!model.served;
             if(thirdArrived&&!read.Contains("TUT-COLD-02A")){Target(Spot.StrawberryShelf);return "TUT-COLD-02A";}
             var first=model.Business?.data.payments.FirstOrDefault(p=>p.day==1);
@@ -215,6 +216,8 @@ namespace MeowKitchen
         }
         bool NoticeDone(string id)=>game.model.Business?.data.completedNotices.Contains(id)==true;
         void MarkNotice(string id){var notices=game.model.Business?.data.completedNotices;if(notices!=null&&!notices.Contains(id))notices.Add(id);}
+        bool NeedsFirstCookbookVisit()=>game.BusinessOpen&&game.model.BusinessDay==1&&game.model.book.index==0&&!game.model.WaitingForCustomer&&!game.model.served&&game.model.Business?.data.allTeachingSkipped!=true&&!NoticeDone("cookbook:first-open");
+        internal void NotifyCookbookOpened(){if(NeedsFirstCookbookVisit())MarkNotice("cookbook:first-open");}
         internal void NotifyFirstRankDisplayed(){if(game.model.BusinessDay==1&&game.model.Business?.Closed==true&&!NoticeDone("first-rank:displayed")){MarkNotice("first-rank:displayed");game.model.Business.CompleteMutation();}}
         string ClosingDialogue(string id)
         {
@@ -439,6 +442,7 @@ namespace MeowKitchen
 
         bool Completed(string id)
         {
+            if(id=="TUT-COOKBOOK")return NoticeDone("cookbook:first-open");
             if (id == "TUT-03B") return KitchenModel.BakingSpots.Any(p => game.model.CakeInPan(p) != null);
             if (id == "TUT-02C") return Find(Kind.Batter) != null;
             if (id == "TUT-COLD-02C") return game.model.magicFridge.phase == MagicFridgePhase.Done;

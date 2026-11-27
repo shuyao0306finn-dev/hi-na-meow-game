@@ -15,6 +15,7 @@ namespace MeowKitchen
         Button entry;
         string signature;
         internal CookbookPage ArtistPage => page;
+        internal Transform EntryTarget => entry ? entry.transform : null;
 
         internal void Bind(KitchenGame owner, RectTransform parent, Font chineseFont)
         {

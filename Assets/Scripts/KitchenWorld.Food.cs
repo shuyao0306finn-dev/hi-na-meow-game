@@ -163,6 +163,9 @@ namespace MeowKitchen
                 case 2 when cake.Has(Ingredient.Chocolate) && cake.Has(Ingredient.Cream):
                     model = "FoldedChocolateCreamCake";
                     break;
+                case 3 when cake.Has(Ingredient.Strawberry) && cake.Has(Ingredient.Chocolate) && cake.Has(Ingredient.Cream):
+                    model = "FoldedStrawberryChocolateCreamCake";
+                    break;
                 case 3 when cake.Has(Ingredient.Ham) && cake.Has(Ingredient.Potato) && cake.Has(Ingredient.Floss):
                     model = "FoldedHamPotatoFlossCake";
                     break;
