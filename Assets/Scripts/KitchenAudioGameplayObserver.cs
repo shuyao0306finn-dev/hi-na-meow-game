@@ -78,6 +78,7 @@ namespace MeowKitchen
             public int moneyOnTable;
             public int orderIndex;
             public long receipts;
+            public int reviewCount;
             public int flourStock;
             public Item held;
             public ItemSignature heldSignature;
@@ -112,6 +113,7 @@ namespace MeowKitchen
                 snap.moneyOnTable = model.moneyOnTable;
                 snap.orderIndex = model.book != null ? model.book.index : 0;
                 snap.receipts = model.TodayReceipts;
+                snap.reviewCount = model.reviews != null ? model.reviews.Count : 0;
                 snap.flourStock = model.flourStock;
                 snap.held = model.held;
                 snap.heldSignature = ItemSignature.Capture(model.held);
@@ -203,6 +205,7 @@ namespace MeowKitchen
             if (allowOneShots)
             {
                 if (ObserveCash(game, manager, now)) dispatched = true;
+                if (ObserveMailNotify(game, manager, now)) dispatched = true;
                 if (ObserveCustomerOrder(game, manager, now)) dispatched = true;
                 if (ObserveHand(game, manager, now)) dispatched = true;
             }
@@ -284,6 +287,14 @@ namespace MeowKitchen
             string eventId = "order:" + now.runId + ":" + now.dayIndex + ":" + now.orderId + ":" + orderOpenCount;
             return Dispatch(manager, KitchenSfxIds.CustomerOrder, "customer-order", eventId,
                 game.AudioPositionFor(Spot.Delivery));
+        }
+
+        bool ObserveMailNotify(KitchenGame game, KitchenAudioManager manager, Snapshot now)
+        {
+            if (now.reviewCount <= previous.reviewCount) return false;
+            string latest = game.model.reviews.Latest != null ? game.model.reviews.Latest.reviewId : now.reviewCount.ToString();
+            string eventId = "mail-review:" + now.runId + ":" + now.dayIndex + ":" + latest;
+            return Dispatch(manager, KitchenSfxIds.MailNotify, "mail-notify", eventId, Vector3.zero);
         }
 
         bool ObserveHand(KitchenGame game, KitchenAudioManager manager, Snapshot now)

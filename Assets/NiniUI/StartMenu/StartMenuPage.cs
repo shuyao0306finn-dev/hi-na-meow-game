@@ -66,7 +66,15 @@ namespace NiniUI.StartMenu
         }
         BasicButtonInteraction Bind(Button button,UnityEvent command)
         {
-            var effect=PageButtonMotion.Bind(button,()=>KitchenAudioUi.Run(button,"start."+button.name,()=>{CompletedClicks++;command.Invoke();}));
+            var effect=PageButtonMotion.Bind(button,()=>{
+                if(button==openBusinessButton)
+                {
+                    if(!KitchenAudioUi.CanAccept(button))return;
+                    KitchenAudioUi.PlayEffect(KitchenSfxIds.StartShift,"start.open-business");
+                    CompletedClicks++;command.Invoke();
+                }
+                else KitchenAudioUi.Run(button,"start."+button.name,()=>{CompletedClicks++;command.Invoke();});
+            });
             button.onClick.AddListener(()=>{foreach(var other in Effects)if(other!=effect)other.Button.interactable=!IsAnimating;});
             return effect;
         }

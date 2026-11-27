@@ -290,7 +290,7 @@ namespace MeowKitchen
                 Kind audioMixKind=audioMixItem!=null?audioMixItem.kind:Kind.Bowl;
                 if (mixing) { activeProcessingSpot=Spot.Mixing; processingEffectOrigin=floorFocus.transform.position; model.WorkMix(floorFocus.item,dt); } else model.WorkPlate(floorFocus.item,dt);
                 working=true;
-                if(mixing && dt>0f) ObserveActualCreamWork(audioMixItem,audioMixKind,!model.CanMix(floorFocus.item));
+                if(mixing && dt>0f) ObserveActualMixWork(audioMixItem,audioMixKind,!model.CanMix(floorFocus.item));
                 if(!CanWorkLooseItem) { blockHeldKey=true; Sound(finishClip); }
             }
             if(foldDown) {

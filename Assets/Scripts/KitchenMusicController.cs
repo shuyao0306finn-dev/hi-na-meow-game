@@ -39,6 +39,7 @@ namespace MeowKitchen
         bool restoreTrackAttempted;
         string lastSelectedTrackId = string.Empty;
         string persistedTrackId = string.Empty;
+        string activeContextTrackId = string.Empty;
 
         float unscaledElapsed;
 
@@ -47,6 +48,7 @@ namespace MeowKitchen
         public int TrackInputCount { get; private set; }
         public float UnscaledElapsed { get { return unscaledElapsed; } }
         public string SelectedTrackId { get { return manager != null ? manager.SelectedTrackId : string.Empty; } }
+        public string ContextTrackId { get { return activeContextTrackId; } }
         public string PersistedTrackId { get { return persistedTrackId; } }
         public KitchenGame Game { get { return game; } }
         public KitchenAudioManager Manager { get { return manager; } }
@@ -100,6 +102,7 @@ namespace MeowKitchen
 
             SynchronizeSettings();
             RestoreSavedTrackWhenAvailable();
+            ObserveContextTrack();
             ObserveOpenEdges();
 
             bool previous = Input.GetKeyDown(KeyCode.K);
@@ -245,6 +248,29 @@ namespace MeowKitchen
             bool coldOpen = game.ColdStorageOpen;
             if (coldOpen && !lastColdStorageOpen) PlayOpenSfx(KitchenSfxIds.FreezerOpen, "freezer");
             lastColdStorageOpen = coldOpen;
+        }
+
+        void ObserveContextTrack()
+        {
+            string desired = ResolveContextTrack();
+            if (string.IsNullOrEmpty(desired) || string.Equals(desired, activeContextTrackId, StringComparison.Ordinal)) return;
+            activeContextTrackId = desired;
+            manager.SelectTrack(desired);
+        }
+
+        internal string ResolveContextTrack()
+        {
+            if (manager == null || manager.Config == null || game == null) return string.Empty;
+            if (!game.started || game.PlayerSelectionOpen || game.CurrentDayPhase == DayPhase.SelectCat)
+                return manager.Config.FindMusic(KitchenBgmIds.Title) != null ? KitchenBgmIds.Title : string.Empty;
+            if (game.IsBankrupt || game.CurrentDayPhase == DayPhase.Bankrupt)
+                return manager.Config.FindMusic(KitchenBgmIds.Failure) != null ? KitchenBgmIds.Failure : string.Empty;
+            if (game.CurrentDayPhase == DayPhase.AwaitFinalMoney || game.CurrentDayPhase == DayPhase.Closing ||
+                game.CurrentDayPhase == DayPhase.EndOptions)
+                return manager.Config.FindMusic(KitchenBgmIds.DayEnd) != null ? KitchenBgmIds.DayEnd : string.Empty;
+            if (game.model != null && (game.model.FireAt(Spot.Pan) || game.model.FireAt(Spot.Pan2)))
+                return manager.Config.FindMusic(KitchenBgmIds.Hazard) != null ? KitchenBgmIds.Hazard : string.Empty;
+            return manager.Config.FindMusic(KitchenBgmIds.Kitchen) != null ? KitchenBgmIds.Kitchen : string.Empty;
         }
 
 

@@ -81,7 +81,11 @@ namespace MeowKitchen
             string sfxId = null;
             if (spot == Spot.Board) sfxId = KitchenSfxIds.Cut;
             else if (spot == Spot.Stove || spot == Spot.Stove2) sfxId = KitchenSfxIds.Fry;
-            else if (spot == Spot.Mixing && item.kind == Kind.CreamBottle) sfxId = KitchenSfxIds.CreamWhip;
+            else if (spot == Spot.Mixing)
+            {
+                if (item.kind == Kind.CreamBottle) sfxId = KitchenSfxIds.CreamWhip;
+                else if (item.kind == Kind.WetBowl) sfxId = KitchenSfxIds.BatterMix;
+            }
             if (string.IsNullOrEmpty(sfxId))
             {
                 StopAudioWork("no-continuous-work-sound");
@@ -124,7 +128,11 @@ namespace MeowKitchen
             string sfxId = null;
             if (spot == Spot.Board) sfxId = KitchenSfxIds.Cut;
             else if (spot == Spot.Stove || spot == Spot.Stove2) sfxId = KitchenSfxIds.Fry;
-            else if (spot == Spot.Mixing && kindBefore == Kind.CreamBottle) sfxId = KitchenSfxIds.CreamWhip;
+            else if (spot == Spot.Mixing)
+            {
+                if (kindBefore == Kind.CreamBottle) sfxId = KitchenSfxIds.CreamWhip;
+                else if (kindBefore == Kind.WetBowl) sfxId = KitchenSfxIds.BatterMix;
+            }
 
             if (string.IsNullOrEmpty(sfxId) || item == null) return;
             if (completed) return;
@@ -134,10 +142,12 @@ namespace MeowKitchen
             audioWorkPosition = AudioPositionFor(spot);
         }
 
-        void ObserveActualCreamWork(Item item, Kind kindBefore, bool completed)
+        void ObserveActualMixWork(Item item, Kind kindBefore, bool completed)
         {
-            if (kindBefore != Kind.CreamBottle || item == null || completed) return;
-            audioWorkSfx = KitchenSfxIds.CreamWhip;
+            string sfxId = kindBefore == Kind.CreamBottle ? KitchenSfxIds.CreamWhip :
+                kindBefore == Kind.WetBowl ? KitchenSfxIds.BatterMix : null;
+            if (string.IsNullOrEmpty(sfxId) || item == null || completed) return;
+            audioWorkSfx = sfxId;
             audioWorkSource = "audio-work:mixing-item";
             audioWorkItem = item;
             audioWorkPosition = floorFocus!=null ? floorFocus.transform.position + Vector3.up * .3f : AudioPositionFor(Spot.Mixing);

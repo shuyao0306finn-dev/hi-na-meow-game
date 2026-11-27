@@ -81,6 +81,13 @@ namespace MeowKitchen
             return manager != null && manager.PlayTyping();
         }
 
+        public static bool PlayEffect(string sfxId, string sourceId)
+        {
+            if (manager == null || string.IsNullOrEmpty(sfxId)) return false;
+            return manager.PlayOneShot(sfxId, "effect:" + (sourceId ?? "event"),
+                (sourceId ?? "event") + ":" + clickSerial++, Vector3.zero);
+        }
+
         static bool Play(string sourceId, string instanceId)
         {
             if (manager == null) return false;
