@@ -31,9 +31,9 @@ public static class M4D1Checks
         var rows = new List<string>();
         int pass = 0, fail = 0;
 
-        Check(rows, ref pass, ref fail, "day-phase-count", "5",
+        Check(rows, ref pass, ref fail, "day-phase-count", "7",
             Enum.GetValues(typeof(DayPhase)).Length.ToString(CultureInfo.InvariantCulture),
-            Enum.GetValues(typeof(DayPhase)).Length == 5);
+            Enum.GetValues(typeof(DayPhase)).Length == 7);
         Check(rows, ref pass, ref fail, "preopen-between-select-and-playing",
             "SelectCat|PreOpen|Playing",
             (int)DayPhase.SelectCat + "|" + (int)DayPhase.PreOpen + "|" + (int)DayPhase.Playing,

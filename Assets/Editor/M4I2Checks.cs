@@ -67,24 +67,24 @@ public static class M4I2Checks
         Check(rows, ref pass, ref fail, "unlock-ham-free", "true",
             unlocked.ToString().ToLowerInvariant(), unlocked);
 
-        m.coldStock[Ingredient.Ham] = 8;
+        m.coldStock[Ingredient.Ham] = 19;
         bool canOne = c.CanSubmit(new[] { new CartLine(SupplySku.Ham, 1) }, out why);
         Check(rows, ref pass, ref fail, "submit-at-cap", "true", canOne.ToString().ToLowerInvariant(), canOne);
-        m.coldStock[Ingredient.Ham] = 9;
+        m.coldStock[Ingredient.Ham] = 20;
         bool canOver = c.CanSubmit(new[] { new CartLine(SupplySku.Ham, 1) }, out why);
         Check(rows, ref pass, ref fail, "submit-over-cap", "false", canOver.ToString().ToLowerInvariant(), !canOver);
         m.coldStock[Ingredient.Ham] = 8;
         bool submit = c.TrySubmitOrder(new[] { new CartLine(SupplySku.Ham, 1) }, out why);
         Check(rows, ref pass, ref fail, "submit-creates-box", "true", submit.ToString().ToLowerInvariant(), submit);
-        Check(rows, ref pass, ref fail, "reserved-after-submit", "2",
-            m.ColdReservedOf(Ingredient.Ham).ToString(CultureInfo.InvariantCulture), m.ColdReservedOf(Ingredient.Ham) == 2);
+        Check(rows, ref pass, ref fail, "reserved-after-submit", "1",
+            m.ColdReservedOf(Ingredient.Ham).ToString(CultureInfo.InvariantCulture), m.ColdReservedOf(Ingredient.Ham) == 1);
         bool submitAgain = c.CanSubmit(new[] { new CartLine(SupplySku.Ham, 1) }, out why);
         Check(rows, ref pass, ref fail, "submit-blocked-by-box", "false", submitAgain.ToString().ToLowerInvariant(), !submitAgain);
 
         bool receive = c.TryReceiveBox(out why);
-        Check(rows, ref pass, ref fail, "receive-at-cap", "true|10|false",
+        Check(rows, ref pass, ref fail, "receive-at-cap", "true|9|false",
             receive + "|" + m.ColdStockOf(Ingredient.Ham) + "|" + c.BoxWaiting,
-            receive && m.ColdStockOf(Ingredient.Ham) == 10 && !c.BoxWaiting);
+            receive && m.ColdStockOf(Ingredient.Ham) == 9 && !c.BoxWaiting);
 
         var over = new KitchenModel(new PrototypeConfig(), null, true);
         var oc = over.commerce;
@@ -92,11 +92,11 @@ public static class M4I2Checks
         over.coldStock[Ingredient.Ham] = 4;
         bool created = oc.TrySubmitOrder(new[] { new CartLine(SupplySku.Ham, 2) }, out why);
         int balanceBefore = over.balance;
-        over.coldStock[Ingredient.Ham] = 9;
+        over.coldStock[Ingredient.Ham] = 19;
         bool blocked = oc.TryReceiveBox(out why);
-        Check(rows, ref pass, ref fail, "receive-over-cap-zero-change", "false|9|true|" + balanceBefore,
+        Check(rows, ref pass, ref fail, "receive-over-cap-zero-change", "false|19|true|" + balanceBefore,
             blocked + "|" + over.ColdStockOf(Ingredient.Ham) + "|" + oc.BoxWaiting + "|" + over.balance,
-            created && !blocked && over.ColdStockOf(Ingredient.Ham) == 9 && oc.BoxWaiting && over.balance == balanceBefore);
+            created && !blocked && over.ColdStockOf(Ingredient.Ham) == 19 && oc.BoxWaiting && over.balance == balanceBefore);
 
         var take = new KitchenModel(new PrototypeConfig(), null, true);
         var tc = take.commerce;

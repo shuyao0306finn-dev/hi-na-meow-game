@@ -54,6 +54,7 @@ public static class M4D3Checks
             "review/ORDER-01", false, false, false, 1f, 1, new[] { new[] { Ingredient.Potato } }, true);
         model.reviews.Add(review);
 
+        model.Business.data.closed = true;
         bool carried = model.BeginNextDay();
         Check(rows, ref pass, ref fail, "next-day-accepted", "true|2|false|false|PreOpen",
             carried + "|" + model.dayRuntime.dayIndex + "|" + model.DayOpen + "|" + model.dayRuntime.openedOnce

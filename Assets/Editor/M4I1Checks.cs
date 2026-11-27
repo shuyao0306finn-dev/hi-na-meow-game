@@ -41,16 +41,16 @@ public static class M4I1Checks
             formal.coldStock.Count.ToString(CultureInfo.InvariantCulture), formal.coldStock.Count == 3);
         Check(rows, ref pass, ref fail, "formal-cold-ham-zero", "0",
             formal.ColdStockOf(Ingredient.Ham).ToString(CultureInfo.InvariantCulture), formal.ColdStockOf(Ingredient.Ham) == 0);
-        Check(rows, ref pass, ref fail, "formal-cold-strawberry-zero", "0",
-            formal.ColdStockOf(Ingredient.Strawberry).ToString(CultureInfo.InvariantCulture), formal.ColdStockOf(Ingredient.Strawberry) == 0);
+        Check(rows, ref pass, ref fail, "formal-cold-chocolate-zero", "0",
+            formal.ColdStockOf(Ingredient.Chocolate).ToString(CultureInfo.InvariantCulture), formal.ColdStockOf(Ingredient.Chocolate) == 0);
         Check(rows, ref pass, ref fail, "formal-cold-cream-zero", "0",
             formal.ColdStockOf(Ingredient.Cream).ToString(CultureInfo.InvariantCulture), formal.ColdStockOf(Ingredient.Cream) == 0);
-        Check(rows, ref pass, ref fail, "cold-capacity", "10",
-            KitchenModel.ColdCapacityPerItem.ToString(CultureInfo.InvariantCulture), KitchenModel.ColdCapacityPerItem == 10);
+        Check(rows, ref pass, ref fail, "cold-capacity", "20",
+            KitchenModel.ColdCapacityPerItem.ToString(CultureInfo.InvariantCulture), KitchenModel.ColdCapacityPerItem == 20);
 
-        formal.coldStock[Ingredient.Ham] = 10;
-        Check(rows, ref pass, ref fail, "cold-stock-set-10", "10",
-            formal.ColdStockOf(Ingredient.Ham).ToString(CultureInfo.InvariantCulture), formal.ColdStockOf(Ingredient.Ham) == 10);
+        formal.coldStock[Ingredient.Ham] = 20;
+        Check(rows, ref pass, ref fail, "cold-stock-set-20", "20",
+            formal.ColdStockOf(Ingredient.Ham).ToString(CultureInfo.InvariantCulture), formal.ColdStockOf(Ingredient.Ham) == 20);
         Check(rows, ref pass, ref fail, "cold-stock-noncold-zero", "0",
             formal.ColdStockOf(Ingredient.Potato).ToString(CultureInfo.InvariantCulture), formal.ColdStockOf(Ingredient.Potato) == 0);
         Check(rows, ref pass, ref fail, "legacy-cold-empty", "0",

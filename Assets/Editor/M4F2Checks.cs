@@ -43,8 +43,8 @@ public static class M4F2Checks
 
         var m = new KitchenModel(new PrototypeConfig(), null, true);
         m.commerce.TryUnlock(Ingredient.Strawberry, out why);
-        m.coldStock[Ingredient.Strawberry] = 1;
-        m.commerce.TryTakeCold(SupplySku.Strawberry, out why);
+        m.shelfStock[Ingredient.Strawberry] = 1;
+        m.Press(KitchenModel.StrawberryStockSpot);
         m.Press(Spot.StrawberryShelf);
         m.Work(Spot.StrawberryShelf, 1f);
         float half = m.magicFridge.Progress01(m.config.processingSeconds);
@@ -73,9 +73,9 @@ public static class M4F2Checks
         bool takeJam = m.Press(Spot.CreamShelf);
         Check(rows, ref pass, ref fail, "take-jam-and-no-double-stock", "true|StrawberryJar|Idle|0",
             takeJam + "|" + (m.held == null ? "none" : m.held.kind.ToString()) + "|" + m.magicFridge.phase
-                + "|" + m.ColdStockOf(Ingredient.Strawberry),
+                + "|" + m.shelfStock[Ingredient.Strawberry],
             takeJam && m.held != null && m.held.kind == Kind.StrawberryJar
-                && m.magicFridge.phase == MagicFridgePhase.Idle && m.ColdStockOf(Ingredient.Strawberry) == 0);
+                && m.magicFridge.phase == MagicFridgePhase.Idle && m.shelfStock[Ingredient.Strawberry] == 0);
         Check(rows, ref pass, ref fail, "take-hint", "contains 接一份草莓酱",
             takeHint, takeHint.Contains("接一份草莓酱"));
 

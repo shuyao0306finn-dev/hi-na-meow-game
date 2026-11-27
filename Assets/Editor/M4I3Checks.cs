@@ -119,35 +119,35 @@ public static class M4I3Checks
             noProvPut + "|" + noProvenance.ColdStockOf(Ingredient.Ham),
             !noProvPut && noProvenance.ColdStockOf(Ingredient.Ham) == 1);
 
-        var strawberry = new KitchenModel(new PrototypeConfig(), null, true);
-        strawberry.commerce.TryUnlock(Ingredient.Strawberry, out why);
-        strawberry.coldStock[Ingredient.Strawberry] = 1;
-        bool takeStrawberry = strawberry.commerce.TryTakeCold(SupplySku.Strawberry, out why);
-        bool putStrawberry = takeStrawberry && strawberry.commerce.TryPutBackCold(strawberry.held, out why);
-        Check(rows, ref pass, ref fail, "strawberry-roundtrip", "true|true|1|none",
-            takeStrawberry + "|" + putStrawberry + "|" + strawberry.ColdStockOf(Ingredient.Strawberry) + "|" + (strawberry.held == null ? "none" : "held"),
-            takeStrawberry && putStrawberry && strawberry.ColdStockOf(Ingredient.Strawberry) == 1 && strawberry.held == null);
+        var chocolate = new KitchenModel(new PrototypeConfig(), null, true);
+        chocolate.commerce.TryUnlock(Ingredient.Chocolate, out why);
+        chocolate.coldStock[Ingredient.Chocolate] = 1;
+        bool takeChocolate = chocolate.commerce.TryTakeCold(SupplySku.Chocolate, out why);
+        bool putChocolate = takeChocolate && chocolate.commerce.TryPutBackCold(chocolate.held, out why);
+        Check(rows, ref pass, ref fail, "chocolate-roundtrip", "true|true|1|none",
+            takeChocolate + "|" + putChocolate + "|" + chocolate.ColdStockOf(Ingredient.Chocolate) + "|" + (chocolate.held == null ? "none" : "held"),
+            takeChocolate && putChocolate && chocolate.ColdStockOf(Ingredient.Chocolate) == 1 && chocolate.held == null);
 
         var full = new KitchenModel(new PrototypeConfig(), null, true);
         full.commerce.TryUnlock(Ingredient.Ham, out why);
-        full.coldStock[Ingredient.Ham] = 10;
+        full.coldStock[Ingredient.Ham] = 20;
         full.held = new Item(Kind.Ham) { coldRaw = true };
         int eventsBefore = full.commerce.events.Count;
         bool fullPut = full.commerce.TryPutBackCold(full.held, out why);
-        Check(rows, ref pass, ref fail, "capacity-full-rejected-zero-change", "false|10|true|" + eventsBefore,
+        Check(rows, ref pass, ref fail, "capacity-full-rejected-zero-change", "false|20|true|" + eventsBefore,
             fullPut + "|" + full.ColdStockOf(Ingredient.Ham) + "|" + (full.held != null) + "|" + full.commerce.events.Count,
-            !fullPut && full.ColdStockOf(Ingredient.Ham) == 10 && full.held != null && full.commerce.events.Count == eventsBefore);
+            !fullPut && full.ColdStockOf(Ingredient.Ham) == 20 && full.held != null && full.commerce.events.Count == eventsBefore);
 
         var reserved = new KitchenModel(new PrototypeConfig(), null, true);
         reserved.commerce.TryUnlock(Ingredient.Ham, out why);
         reserved.coldStock[Ingredient.Ham] = 4;
         bool boxMade = reserved.commerce.TrySubmitOrder(new[] { new CartLine(SupplySku.Ham, 1) }, out why);
-        reserved.coldStock[Ingredient.Ham] = 8;
+        reserved.coldStock[Ingredient.Ham] = 19;
         reserved.held = new Item(Kind.Ham) { coldRaw = true };
         bool reservedPut = reserved.commerce.TryPutBackCold(reserved.held, out why);
-        Check(rows, ref pass, ref fail, "reserved-capacity-rejected", "true|false|8|2",
+        Check(rows, ref pass, ref fail, "reserved-capacity-rejected", "true|false|19|1",
             boxMade + "|" + reservedPut + "|" + reserved.ColdStockOf(Ingredient.Ham) + "|" + reserved.ColdReservedOf(Ingredient.Ham),
-            boxMade && !reservedPut && reserved.ColdStockOf(Ingredient.Ham) == 8 && reserved.ColdReservedOf(Ingredient.Ham) == 2);
+            boxMade && !reservedPut && reserved.ColdStockOf(Ingredient.Ham) == 19 && reserved.ColdReservedOf(Ingredient.Ham) == 1);
 
         var legacy = new KitchenModel();
         bool legacyTake = legacy.commerce.TryTakeCold(SupplySku.Ham, out why);

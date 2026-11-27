@@ -63,10 +63,11 @@ public static class M4Q1Checks
         int balanceBeforePay = formal.balance;
         bool pay = formal.Press(Spot.Delivery);
         bool repeat = formal.Press(Spot.Delivery);
-        Check(rows, ref pass, ref fail, "formal-payment-idempotent", "true|true|240|3|1",
+        // 收最后一单会同时结束营业日：进账 240、扣当日房租水电 100，余额净增 140。
+        Check(rows, ref pass, ref fail, "formal-payment-idempotent", "true|false|140|3|1",
             pay + "|" + repeat + "|" + (formal.balance - balanceBeforePay) + "|" + formal.book.index + "|" +
             formal.reviews.Count,
-            pay && !repeat && formal.balance - balanceBeforePay == 240 && formal.book.index == 3
+            pay && !repeat && formal.balance - balanceBeforePay == 240 - BusinessRules.DailyFee && formal.book.index == 3
                 && formal.reviews.Count == reviewCount);
 
         var wrong = new KitchenModel(new PrototypeConfig(), null, true, true);

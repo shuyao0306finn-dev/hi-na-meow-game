@@ -75,11 +75,11 @@ public static class M4F1Checks
 
         var m = new KitchenModel(new PrototypeConfig(), null, true);
         m.commerce.TryUnlock(Ingredient.Strawberry, out why);
-        m.coldStock[Ingredient.Strawberry] = 1;
-        bool coldTake = m.commerce.TryTakeCold(SupplySku.Strawberry, out why);
-        Check(rows, ref pass, ref fail, "cold-take-whole-strawberry", "true|Strawberry|0",
-            coldTake + "|" + (m.held == null ? "none" : m.held.kind.ToString()) + "|" + m.ColdStockOf(Ingredient.Strawberry),
-            coldTake && m.held != null && m.held.kind == Kind.Strawberry && m.ColdStockOf(Ingredient.Strawberry) == 0);
+        m.shelfStock[Ingredient.Strawberry] = 1;
+        bool stockTake = m.Press(KitchenModel.StrawberryStockSpot);
+        Check(rows, ref pass, ref fail, "stock-take-whole-strawberry", "true|Strawberry|0",
+            stockTake + "|" + (m.held == null ? "none" : m.held.kind.ToString()) + "|" + m.shelfStock[Ingredient.Strawberry],
+            stockTake && m.held != null && m.held.kind == Kind.Strawberry && m.shelfStock[Ingredient.Strawberry] == 0);
 
         bool inserted = m.Press(Spot.StrawberryShelf);
         Check(rows, ref pass, ref fail, "model-insert", "true|Loaded|none",
@@ -102,9 +102,9 @@ public static class M4F1Checks
             bowlHint, bowlHint.Contains("接一份草莓酱"));
         bool tookJam = m.Press(Spot.CreamShelf);
         Check(rows, ref pass, ref fail, "model-take-jam", "true|StrawberryJar|Idle|0",
-            tookJam + "|" + (m.held == null ? "none" : m.held.kind.ToString()) + "|" + m.magicFridge.phase + "|" + m.ColdStockOf(Ingredient.Strawberry),
+            tookJam + "|" + (m.held == null ? "none" : m.held.kind.ToString()) + "|" + m.magicFridge.phase + "|" + m.shelfStock[Ingredient.Strawberry],
             tookJam && m.held != null && m.held.kind == Kind.StrawberryJar
-                && m.magicFridge.phase == MagicFridgePhase.Idle && m.ColdStockOf(Ingredient.Strawberry) == 0);
+                && m.magicFridge.phase == MagicFridgePhase.Idle && m.shelfStock[Ingredient.Strawberry] == 0);
 
         WriteEvidence(rows, pass, fail);
         Debug.Log((fail == 0 ? PassLine : FailLine) + " " + pass + "/" + fail);

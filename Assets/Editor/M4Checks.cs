@@ -38,40 +38,40 @@ public static class M4Checks
             Enum.GetValues(typeof(ColdSku)).Length.ToString(CultureInfo.InvariantCulture),
             Enum.GetValues(typeof(ColdSku)).Length == IntroduceAndFridgeContract.ColdSkuCount);
 
-        Ingredient ham, strawberry, cream;
+        Ingredient ham, chocolate, cream;
         Check(rows, ref pass, ref fail, "cold-sku-ham", "Ham",
             IntroduceAndFridgeContract.TryIngredientOf(ColdSku.Ham, out ham) ? ham.ToString() : "false",
             IntroduceAndFridgeContract.TryIngredientOf(ColdSku.Ham, out ham) && ham == Ingredient.Ham);
-        Check(rows, ref pass, ref fail, "cold-sku-strawberry", "Strawberry",
-            IntroduceAndFridgeContract.TryIngredientOf(ColdSku.Strawberry, out strawberry) ? strawberry.ToString() : "false",
-            IntroduceAndFridgeContract.TryIngredientOf(ColdSku.Strawberry, out strawberry) && strawberry == Ingredient.Strawberry);
+        Check(rows, ref pass, ref fail, "cold-sku-chocolate", "Chocolate",
+            IntroduceAndFridgeContract.TryIngredientOf(ColdSku.Chocolate, out chocolate) ? chocolate.ToString() : "false",
+            IntroduceAndFridgeContract.TryIngredientOf(ColdSku.Chocolate, out chocolate) && chocolate == Ingredient.Chocolate);
         Check(rows, ref pass, ref fail, "cold-sku-cream", "Cream",
             IntroduceAndFridgeContract.TryIngredientOf(ColdSku.Cream, out cream) ? cream.ToString() : "false",
             IntroduceAndFridgeContract.TryIngredientOf(ColdSku.Cream, out cream) && cream == Ingredient.Cream);
 
-        Check(rows, ref pass, ref fail, "cold-capacity", "10",
+        Check(rows, ref pass, ref fail, "cold-capacity", IntroduceAndFridgeContract.ColdCapacityPerItem.ToString(CultureInfo.InvariantCulture),
             IntroduceAndFridgeContract.ColdCapacityPerItem.ToString(CultureInfo.InvariantCulture),
-            IntroduceAndFridgeContract.ColdCapacityPerItem == 10);
+            IntroduceAndFridgeContract.ColdCapacityPerItem == 20);
 
         Check(rows, ref pass, ref fail, "submit-at-cap", "true",
-            IntroduceAndFridgeContract.CanSubmit(8, 1, 0).ToString().ToLowerInvariant(),
-            IntroduceAndFridgeContract.CanSubmit(8, 1, 0));
+            IntroduceAndFridgeContract.CanSubmit(19, 1, 0).ToString().ToLowerInvariant(),
+            IntroduceAndFridgeContract.CanSubmit(19, 1, 0));
         Check(rows, ref pass, ref fail, "submit-over-cap", "false",
-            IntroduceAndFridgeContract.CanSubmit(9, 1, 0).ToString().ToLowerInvariant(),
-            !IntroduceAndFridgeContract.CanSubmit(9, 1, 0));
+            IntroduceAndFridgeContract.CanSubmit(20, 1, 0).ToString().ToLowerInvariant(),
+            !IntroduceAndFridgeContract.CanSubmit(20, 1, 0));
         Check(rows, ref pass, ref fail, "submit-reserved-over-cap", "false",
-            IntroduceAndFridgeContract.CanSubmit(8, 1, 2).ToString().ToLowerInvariant(),
-            !IntroduceAndFridgeContract.CanSubmit(8, 1, 2));
+            IntroduceAndFridgeContract.CanSubmit(19, 1, 1).ToString().ToLowerInvariant(),
+            !IntroduceAndFridgeContract.CanSubmit(19, 1, 1));
         Check(rows, ref pass, ref fail, "submit-nonpositive-packs", "false",
             IntroduceAndFridgeContract.CanSubmit(0, 0, 0).ToString().ToLowerInvariant(),
             !IntroduceAndFridgeContract.CanSubmit(0, 0, 0));
 
         Check(rows, ref pass, ref fail, "putback-at-cap", "true",
-            IntroduceAndFridgeContract.CanPutBack(9, 0, true).ToString().ToLowerInvariant(),
-            IntroduceAndFridgeContract.CanPutBack(9, 0, true));
+            IntroduceAndFridgeContract.CanPutBack(19, 0, true).ToString().ToLowerInvariant(),
+            IntroduceAndFridgeContract.CanPutBack(19, 0, true));
         Check(rows, ref pass, ref fail, "putback-reserved-over-cap", "false",
-            IntroduceAndFridgeContract.CanPutBack(8, 2, true).ToString().ToLowerInvariant(),
-            !IntroduceAndFridgeContract.CanPutBack(8, 2, true));
+            IntroduceAndFridgeContract.CanPutBack(19, 1, true).ToString().ToLowerInvariant(),
+            !IntroduceAndFridgeContract.CanPutBack(19, 1, true));
         Check(rows, ref pass, ref fail, "putback-wrong-kind", "false",
             IntroduceAndFridgeContract.CanPutBack(9, 0, false).ToString().ToLowerInvariant(),
             !IntroduceAndFridgeContract.CanPutBack(9, 0, false));

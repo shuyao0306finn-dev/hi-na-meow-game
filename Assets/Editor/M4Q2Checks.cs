@@ -40,15 +40,15 @@ public static class M4Q2Checks
             doorHits == 1 && door.DayOpenedOnce);
 
         var cold = new KitchenModel(new PrototypeConfig(), null, true);
-        cold.commerce.TryUnlock(Ingredient.Strawberry, out _);
-        cold.coldStock[Ingredient.Strawberry] = 1;
+        cold.commerce.TryUnlock(Ingredient.Chocolate, out _);
+        cold.coldStock[Ingredient.Chocolate] = 1;
         int takeHits = 0;
-        for (int i = 0; i < 20; i++) if (cold.commerce.TryTakeCold(Ingredient.Strawberry, out _)) takeHits++;
+        for (int i = 0; i < 20; i++) if (cold.commerce.TryTakeCold(Ingredient.Chocolate, out _)) takeHits++;
         int putHits = 0;
         for (int i = 0; i < 20; i++) if (cold.commerce.TryPutBackCold(cold.held, out _)) putHits++;
         Check(rows, ref pass, ref fail, "idempotent-cold-take-putback", "1|1|1|0",
-            takeHits + "|" + putHits + "|" + cold.ColdStockOf(Ingredient.Strawberry) + "|" + (cold.held == null ? 0 : 1),
-            takeHits == 1 && putHits == 1 && cold.ColdStockOf(Ingredient.Strawberry) == 1 && cold.held == null);
+            takeHits + "|" + putHits + "|" + cold.ColdStockOf(Ingredient.Chocolate) + "|" + (cold.held == null ? 0 : 1),
+            takeHits == 1 && putHits == 1 && cold.ColdStockOf(Ingredient.Chocolate) == 1 && cold.held == null);
 
         var supply = new KitchenModel(new PrototypeConfig(), null, true);
         supply.book.index = 1;
@@ -64,9 +64,9 @@ public static class M4Q2Checks
         for (int i = 0; i < 20; i++) if (supply.commerce.TrySubmitOrder(cart, out _)) submitHits++;
         int receiveHits = 0;
         for (int i = 0; i < 20; i++) if (supply.commerce.TryReceiveBox(out _)) receiveHits++;
-        Check(rows, ref pass, ref fail, "idempotent-submit-receive", "1|1|100|0",
+        Check(rows, ref pass, ref fail, "idempotent-submit-receive", "1|1|50|0",
             submitHits + "|" + receiveHits + "|" + supply.TodayPurchases + "|" + (supply.commerce.BoxWaiting ? 1 : 0),
-            submitHits == 1 && receiveHits == 1 && supply.TodayPurchases == 100 && !supply.commerce.BoxWaiting);
+            submitHits == 1 && receiveHits == 1 && supply.TodayPurchases == 50 && !supply.commerce.BoxWaiting);
 
         var skipModel = new KitchenModel(new PrototypeConfig(), null, true);
         var skip = new FirstDayDirector();
@@ -82,7 +82,7 @@ public static class M4Q2Checks
         var next = new KitchenModel(new PrototypeConfig(), null, true, true);
         next.book.index = 3;
         next.dayRuntime.dayOpen = true;
-        next.dayRuntime.nextDayApplied = true;
+        next.Business.data.closed = true;
         int nextHits = 0;
         for (int i = 0; i < 20; i++) if (next.BeginNextDay()) nextHits++;
         Check(rows, ref pass, ref fail, "idempotent-next-day", "1|2|0",

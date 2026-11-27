@@ -63,9 +63,9 @@ public static class M4T3Checks
             new CartLine(SupplySku.Cream, 1),
         };
         bool submitted = model.commerce.TrySubmitOrder(cart, out why);
-        Check(rows, ref pass, ref fail, "supply-box-waiting", "true|100|100",
+        Check(rows, ref pass, ref fail, "supply-box-waiting", "true|150|50",
             submitted + "|" + model.balance + "|" + model.TodayPurchases,
-            submitted && model.commerce.BoxWaiting && model.balance == 100 && model.TodayPurchases == 100);
+            submitted && model.commerce.BoxWaiting && model.balance == 150 && model.TodayPurchases == 50);
         Check(rows, ref pass, ref fail, "supply-close-tablet", "CloseTablet",
             SupplyGuideState.Evaluate(model, tablet).ToString(),
             SupplyGuideState.Evaluate(model, tablet) == SupplyGuideStep.CloseTablet);

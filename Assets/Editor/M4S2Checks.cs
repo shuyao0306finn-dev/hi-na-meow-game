@@ -92,7 +92,7 @@ public static class M4S2Checks
         bool noSource = c.CanPutBackCold(m.held, out why);
         Check(rows, ref pass, ref fail, "can-put-no-source", "false", noSource.ToString().ToLowerInvariant(), !noSource);
 
-        m.coldStock[Ingredient.Ham] = 10;
+        m.coldStock[Ingredient.Ham] = 20;
         m.held = new Item(Kind.Ham) { coldRaw = true };
         bool full = c.CanPutBackCold(m.held, out why);
         Check(rows, ref pass, ref fail, "can-put-full", "false", full.ToString().ToLowerInvariant(), !full);
@@ -101,7 +101,7 @@ public static class M4S2Checks
         reserved.commerce.TryUnlock(Ingredient.Ham, out why);
         reserved.coldStock[Ingredient.Ham] = 4;
         reserved.commerce.TrySubmitOrder(new[] { new CartLine(SupplySku.Ham, 1) }, out why);
-        reserved.coldStock[Ingredient.Ham] = 8;
+        reserved.coldStock[Ingredient.Ham] = 19;
         reserved.held = new Item(Kind.Ham) { coldRaw = true };
         bool reservedPut = reserved.commerce.CanPutBackCold(reserved.held, out why);
         Check(rows, ref pass, ref fail, "can-put-reserved", "false", reservedPut.ToString().ToLowerInvariant(), !reservedPut);
