@@ -135,7 +135,10 @@ namespace MeowKitchen
         {
             Busy = true; shutter.interactable = false;
             LastSavedPath = null;
-            yield return new WaitForEndOfFrame();
+            // -batchmode has no presentation pass, so WaitForEndOfFrame never resumes there;
+            // the automated opening smoke would otherwise hang with Busy=true forever.
+            if (Application.isBatchMode) yield return null;
+            else yield return new WaitForEndOfFrame();
             Camera camera = game.world.cameraView;
             RenderTexture previousTarget = camera.targetTexture;
             RenderTexture previousActive = RenderTexture.active;

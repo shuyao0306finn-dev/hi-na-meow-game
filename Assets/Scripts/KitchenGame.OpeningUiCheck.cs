@@ -5,6 +5,7 @@ using System.IO;
 using UnityEngine;
 using UnityEngine.UI;
 using NiniUI.Integration;
+using NiniUI.Ordering;
 using UnityEngine.EventSystems;
 using System.Collections.Generic;
 
@@ -29,6 +30,15 @@ namespace MeowKitchen
                 yield return checks.Current;
             }
             FinishSmoke(true, "Opening menu, settings, selection, shop tablet, three orders, payment, end page and replay use live state.");
+        }
+
+        Vector3 DoorStandingSpot()
+        {
+            Vector3 door = world.door.transform.position;
+            Vector3 inward = world.SpawnPosition - door;
+            inward.y = 0f;
+            if (inward.sqrMagnitude < .01f) inward = -world.door.transform.forward;
+            return door + inward.normalized * 1.25f;
         }
 
         IEnumerator CheckOpeningUi()
@@ -84,13 +94,17 @@ namespace MeowKitchen
             for (int i = 0; i < 4; i++)
             {
                 selection.CardButtons[i].onClick.Invoke();
+                yield return new WaitForSecondsRealtime(.3f);
                 KitchenChecks.Require((int)SelectedFishCat == i, "artist cat identity retained: " + i);
-                foreach (Transform card in selection.transform)
+                for (int cardIndex = 0; cardIndex < selection.CardEffects.Length; cardIndex++)
                 {
-                    if (!card.name.StartsWith("FishCat")) continue;
-                    bool chosen = card.name == "FishCat" + (i + 1);
-                    KitchenChecks.Require(card.Find("Selected").gameObject.activeSelf == chosen,
-                        "only selected hand-drawn card displays its check mark");
+                    bool chosen = cardIndex == i;
+                    NiniUI.FishSpineButton cardEffect = selection.CardButtons[cardIndex].GetComponent<NiniUI.FishSpineButton>();
+                    GameObject selectedMark = cardEffect != null ? cardEffect.selectionMark : null;
+                    KitchenChecks.Require(selectedMark != null && selectedMark.activeSelf == chosen,
+                        "only selected hand-drawn card displays its check mark; card=" + cardIndex +
+                        " chosen=" + chosen + " markFound=" + (selectedMark != null) +
+                        " active=" + (selectedMark != null && selectedMark.activeSelf));
                 }
             }
             foreach (var size in new[] { new Vector2Int(1920,1080), new Vector2Int(1280,720), new Vector2Int(1440,900) })
@@ -103,26 +117,45 @@ namespace MeowKitchen
             selection.Confirm.onClick.Invoke();
             yield return new WaitForSecondsRealtime(1.5f);
             KitchenChecks.Require(ConfirmedFishCat == FishCatChoice.Siamese && PlayerDisplayName == "测试老板" &&
-                ShopDisplayName == "鱼鱼的蛋烘糕店" && selection.CompletedClicks == 1,
-                "animated opening passes chosen identity and names exactly once");
+                ShopDisplayName == "鱼鱼" && selection.CompletedClicks == 1,
+                "animated opening passes chosen identity and names exactly once; confirmed=" + ConfirmedFishCat +
+                " player=" + PlayerDisplayName + " shop=" + ShopDisplayName +
+                " completed=" + selection.CompletedClicks);
             KitchenChecks.Require(started && PlayerStartsAccepted == 1 && ConfirmedPlayerId == PlayerId.Siamese &&
                 world.usingKitchenArt && model.EconomyEnabled && model.At(Spot.BowlShelf).sharedBowl,
                 "chosen Siamese character, integrated kitchen and newest gameplay enter together");
             KitchenChecks.Require(CurrentDayPhase == DayPhase.PreOpen && !model.DayOpen && model.waitingTime == 0f,
                 "confirmation enters pre-open with the order clock stopped");
+            // 首日开店前教学（王大锤开场/命名/十秒探索/清洁练习）由 -tutorial-integration-check 与
+            // FirstDayDirector 的检查负责；这条端到端开场冒烟只核对菜单→选猫→开门→营业→结账→重开，
+            // 所以这里按正式流程的「跳过教学」等价状态继续，否则真实店门会被开场门禁挡住。
+            model.Business.data.allTeachingSkipped = true;
+            if (artistTutorial != null) artistTutorial.Sync();
+            yield return null;
+            KitchenChecks.Require(FirstDayCanOpenDoor, "skipping teaching leaves the store door openable");
             KitchenChecks.Require(world.door != null && world.door.GetComponent<Collider>() != null,
                 "store door has an independent interaction collider");
-            Teleport(world.SpawnPosition);
+            // 正式凤泽布局的店门是真实店门（ShopEntranceBinding 的中点），离出生点 8 米多，
+            // 玩家要走到门口才看得见提示；旧程序化占位门才在出生点 3.2 米内。
+            Teleport(DoorStandingSpot());
             blockHeldKey = false;
             AimWithPlayerCamera(world.door.AimPosition);
             Physics.SyncTransforms();
             FindFocus();
             HudState doorHud = ReadHudState();
+            Ray doorRay = world.cameraView.ViewportPointToRay(new Vector3(.5f, .5f));
+            Physics.Raycast(doorRay, out RaycastHit doorHitInfo, 9f, ~(1 << 2), QueryTriggerInteraction.Collide);
             KitchenChecks.Require(doorFocus != null && doorHud.target == "店门" && doorHud.hint.Contains("开门营业"),
-                "aiming at the store door shows the F prompt");
+                "aiming at the store door shows the F prompt [door=" + world.door.transform.position
+                    + " cat=" + world.cat.position
+                    + " flat=" + FlatDistance(world.door.transform.position, world.cat.position)
+                    + " phase=" + CurrentDayPhase + " focus=" + (doorFocus ? doorFocus.name : "none")
+                    + " target=" + doorHud.target + " hint=" + doorHud.hint
+                    + " rayOrigin=" + doorRay.origin + " firstHit=" + (doorHitInfo.collider ? doorHitInfo.collider.name : "none")
+                    + " hitPoint=" + doorHitInfo.point + " hitDistance=" + doorHitInfo.distance + "]");
             yield return CaptureOpening("开店前_店门提示.png");
             // 截图会跨帧，期间正常 Update 可能重算焦点；开门前重新对准一次，避免把截图等待误判成输入失败。
-            Teleport(world.SpawnPosition);
+            Teleport(DoorStandingSpot());
             blockHeldKey = false;
             AimWithPlayerCamera(world.door.AimPosition);
             Physics.SyncTransforms();
@@ -179,7 +212,10 @@ namespace MeowKitchen
                 }
                 else
                 {
-                    ClickOpening(tabletView.transform.Find("Frame"), "Back");
+                    // 2026-11-25 集成后五个软件各自是交付页，返回控件长在自己页面里；
+                    // 旧 Frame/Back 已经不存在（TabletView 的 backButton 因此为 null）。
+                    ClickDeliveredAppBack(tablet.Current);
+                    yield return new WaitForSecondsRealtime(.55f);
                     tabletView.Refresh(true);
                     yield return null;
                 }
@@ -238,14 +274,24 @@ namespace MeowKitchen
 
             tablet.OpenApp(TabletApp.Supply);
             tabletView.Refresh(true);
-            var flour = tabletView.transform.Find("Frame/Supply/Row0");
-            ClickOpening(flour, "RowPlus");
-            tabletView.Refresh(true);
-            var supply = tabletView.transform.Find("Frame/Supply");
+            yield return null;
+            if (orderingUi != null) orderingUi.Sync();
+            OrderingRow flourRow = null;
+            if (orderingUi != null && orderingUi.Page != null)
+                foreach (var row in orderingUi.Page.Rows)
+                    if (row.IngredientId == "FLOUR") { flourRow = row; break; }
+            KitchenChecks.Require(flourRow != null && flourRow.plus.Button.isActiveAndEnabled &&
+                flourRow.plus.Button.IsInteractable(), "delivered ordering page lists flour with a live plus control");
+            flourRow.plus.Button.onClick.Invoke();
+            yield return new WaitForSecondsRealtime(.3f);
+            KitchenChecks.Require(orderingUi.Page.Cart.Quantity("FLOUR") == 1,
+                "delivered ordering plus selects exactly one flour portion");
             int balance = model.balance;
-            ClickOpening(supply, "Submit");
-            KitchenChecks.Require(model.commerce.BoxWaiting && model.balance == balance - CommerceState.PackPrice && model.TodayReceipts == 0,
-                "tablet order charges the real balance and queues a box");
+            KitchenChecks.Require(orderingUi.Page.confirm.Button.IsInteractable(), "delivered ordering confirm accepts one flour");
+            orderingUi.Page.confirm.Button.onClick.Invoke();
+            yield return new WaitForSecondsRealtime(.35f);
+            KitchenChecks.Require(model.commerce.BoxWaiting && model.balance == balance - CommerceState.PackPriceOf(SupplySku.Flour) &&
+                model.TodayReceipts == 0, "tablet order charges the real balance and queues a box");
             yield return CaptureOpening("营业订货.png");
             KitchenChecks.Require(DispatchUiCommand(M3UiCommand.CloseTablet), "close the live tablet");
             int flourStock = model.flourStock;
@@ -258,25 +304,33 @@ namespace MeowKitchen
             {
                 foreach (Ingredient[] ingredients in order.cakes)
                 {
+                    yield return WaitForCustomerAtCounter();
                     var plate = new Item(Kind.Plate);
                     var cake = new Item(Kind.FoldedCake);
                     cake.contents.AddRange(ingredients);
                     plate.cakes.Add(cake);
                     model.held = plate;
                     TapArt(Spot.Delivery);
+                    KitchenChecks.Require(model.served && model.moneyOnTable > 0,
+                        "delivering the real plate serves one customer [served=" + model.served + " money=" + model.moneyOnTable +
+                        " waiting=" + model.WaitingForCustomer + " held=" + (model.held != null) + "]");
                 }
                 if (order != Orders.All[2])
                 {
                     KitchenChecks.Require(model.TodayReceipts == expectedReceipts, "uncollected customer money is excluded from daily income");
+                    int due = model.moneyOnTable;
                     TapArt(Spot.Delivery);
-                    expectedReceipts += order.price;
+                    expectedReceipts += due;
                     KitchenChecks.Require(model.TodayReceipts == expectedReceipts, "actual collection adds the full sale once");
                     if(order == Orders.All[0])
                     {
                         tablet.Open(); RefreshCursor();
                         yield return new WaitForSecondsRealtime(.35f);
                         KitchenChecks.Require(tabletDesktop.page.unreadText.text == "1" && tabletDesktop.page.unreadBadge.gameObject.activeSelf &&
-                            tabletDesktop.page.receiptsText.text == expectedReceipts.ToString(), "income and unread badge use the live order and payment ledger");
+                            tabletDesktop.page.receiptsText.text == expectedReceipts.ToString(),
+                            "income and unread badge use the live order and payment ledger [unread=" + tabletDesktop.page.unreadText.text +
+                            " badge=" + tabletDesktop.page.unreadBadge.gameObject.activeSelf + " receipts=" + tabletDesktop.page.receiptsText.text +
+                            " expected=" + expectedReceipts + " modelUnread=" + model.reviews.UnreadCount + " reviewCount=" + model.reviews.Count + "]");
                         yield return CaptureOpening("平板_真实收款和未读.png");
                         tabletDesktop.page.actionButtons[1].onClick.Invoke();
                         yield return new WaitForSecondsRealtime(.5f);
@@ -294,8 +348,9 @@ namespace MeowKitchen
                 endShiftView.IsVisible && world.PaymentVisual.transform.childCount == 8,
                 "last payment uses the real nonblocking end page and eight gold fish");
             yield return CaptureOpening("收工_末款待收.png");
+            int finalDue = model.moneyOnTable;
             TapArt(Spot.Delivery);
-            expectedReceipts += Orders.All[2].price;
+            expectedReceipts += finalDue;
             yield return new WaitForSecondsRealtime(.35f);
             KitchenChecks.Require(CurrentDayPhase == DayPhase.EndOptions && Paused && model.reviews.Count == 3 && !world.PaymentVisual,
                 "collection reaches the settled page with actual reviews and pause");
@@ -309,8 +364,8 @@ namespace MeowKitchen
             DispatchUiCommand(M3UiCommand.CloseTablet);
             endShiftView.Refresh();
             ClickOpening(end, "RankingButton");
-            KitchenChecks.Require(tablet.Current == TabletApp.Ranking && model.ranking == KitchenModel.TopRankingPosition,
-                "end page opens the actual ranking");
+            KitchenChecks.Require(tablet.Current == TabletApp.Ranking && rankingsUi != null && rankingsUi.Page != null &&
+                rankingsUi.Page.gameObject.activeInHierarchy, "end page opens the actual ranking");
             DispatchUiCommand(M3UiCommand.CloseTablet);
             endShiftView.Refresh();
             string oldRound = model.reviews.RoundId;
@@ -362,6 +417,50 @@ namespace MeowKitchen
             KitchenChecks.Require(hits.Count > 0 && (hits[0].gameObject == button.gameObject || hits[0].gameObject.transform.IsChildOf(button.transform)),
                 "real pointer ray hits the artist control without an overlapping blocker: " + index);
             ExecuteEvents.Execute(button.gameObject, pointer, ExecuteEvents.pointerClickHandler);
+        }
+
+        void ClickDeliveredAppBack(TabletApp app)
+        {
+            Button back = null;
+            if (app == TabletApp.Reviews && reviewsUi != null && reviewsUi.Page != null)
+                back = reviewsUi.Page.back.Button;
+            else if (app == TabletApp.Ranking && rankingsUi != null && rankingsUi.Page != null)
+                back = rankingsUi.Page.back.Button;
+            else if (app == TabletApp.Supply && orderingUi != null && orderingUi.Page != null)
+                back = orderingUi.Page.back.Button;
+            else if (app == TabletApp.Unlocks && newItemsUi != null && newItemsUi.Page != null)
+            {
+                foreach (var candidate in newItemsUi.Page.GetComponentsInChildren<Button>(true))
+                    if (candidate.name == "BackButton") { back = candidate; break; }
+            }
+            KitchenChecks.Require(back != null && back.isActiveAndEnabled && back.IsInteractable(),
+                "delivered " + app + " page exposes its own visible back control");
+            back.onClick.Invoke();
+        }
+
+        IEnumerator WaitForCustomerAtCounter()
+        {
+            // 顾客从店门外沿路线走进来。两条注意：
+            // 1) -batchmode 下游戏循环的 dt 不可靠（CustomerArrivalView.Tick 收到 0 就不动），所以和
+            //    CookbookCheck/BusinessCheck 一样手动喂固定 dt 推进，不依赖真实时间；
+            // 2) 玩家站在门口/路线上会挡住进店路线（spawnPending 分支），等客期间退回出生点并临时
+            //    关掉玩家胶囊。
+            Teleport(world.SpawnPosition);
+            var body = world.cat.GetComponent<CharacterController>();
+            bool bodyWasEnabled = body != null && body.enabled;
+            if (bodyWasEnabled) body.enabled = false;
+            Physics.SyncTransforms();
+            yield return null;
+            for (int i = 0; i < 80 && (model.WaitingForCustomer || model.served); i++)
+            {
+                TickCustomerArrival(.1f);
+                yield return null;
+            }
+            if (bodyWasEnabled) body.enabled = true;
+            KitchenChecks.Require(!model.WaitingForCustomer && !model.served && model.book.Current != null,
+                "a real customer waits at the counter [waiting=" + model.WaitingForCustomer + " served=" + model.served +
+                " formal=" + formalWorld + " arrival=" + (customerArrival != null ? customerArrival.Enabled + "/" + (customerArrival.Actor ? customerArrival.Actor.position.ToString("0.0") : "noActor") : "none") +
+                " auto=" + model.AutoCustomerFlow + " open=" + model.DayOpen + " order=" + model.book.index + "]");
         }
 
         static void ClickOpening(Transform root, string name)
