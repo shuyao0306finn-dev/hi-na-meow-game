@@ -151,6 +151,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: e89174788036e0142a0cc8bed4add545, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
+  coldStorageView: {fileID: 0}
   settings:
     processingSeconds: 2
     bakingStageSeconds: 8
@@ -167,7 +168,18 @@ MonoBehaviour:
   hudView: {fileID: 0}
   introView: {fileID: 0}
   pauseView: {fileID: 0}
+  firstDayView: {fileID: 0}
   m2Smoke: 0
+  openingUiAssets:
+    mainMenu: {fileID: 0}
+    settings: {fileID: 0}
+    catSelection: {fileID: 0}
+    tablet: {fileID: 0}
+    tabletDesktop: {fileID: 0}
+    cookingHud: {fileID: 0}
+    tutorial: {fileID: 0}
+    freezer: {fileID: 0}
+    titleVideo: {fileID: 0}
 --- !u!4 &11159172
 Transform:
   m_ObjectHideFlags: 0
