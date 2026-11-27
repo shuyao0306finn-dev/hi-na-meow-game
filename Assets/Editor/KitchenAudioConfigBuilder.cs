@@ -36,7 +36,7 @@ public static class KitchenAudioConfigBuilder
             EditorUtility.DisplayDialog("Kitchen Audio Config", report, "OK");
     }
 
-    /// <summary>Safe for batch mode: creates the asset and all thirteen rows if needed.</summary>
+    /// <summary>Safe for batch mode: creates the asset and all stable SFX rows if needed.</summary>
     public static KitchenAudioConfig CreateOrUpdate()
     {
         EnsureFolder("Assets/Resources", "Audio");
@@ -117,7 +117,7 @@ public static class KitchenAudioConfigBuilder
         }
 
         text.AppendLine("Config: " + AssetDatabase.GetAssetPath(config));
-        text.AppendLine("SFX rows: " + (config.sfx == null ? 0 : config.sfx.Length) + "/13; missing clips: " + missing.Count);
+        text.AppendLine("SFX rows: " + (config.sfx == null ? 0 : config.sfx.Length) + "/" + KitchenSfxIds.All.Length + "; missing clips: " + missing.Count);
         if (missing.Count > 0) text.AppendLine("  Unbound: " + string.Join(", ", missing.ToArray()));
         text.AppendLine("Duplicate SFX IDs: " + duplicates + "; unknown SFX IDs: " + unknown);
         text.AppendLine("BGM rows: " + (config.bgm == null ? 0 : config.bgm.Length) + "; unplayable rows: " + missingBgm + "; duplicate BGM IDs: " + duplicateBgm);
@@ -130,9 +130,10 @@ public static class KitchenAudioConfigBuilder
     {
         bool continuous = id == KitchenSfxIds.Cut || id == KitchenSfxIds.Fry ||
                           id == KitchenSfxIds.PanSizzle || id == KitchenSfxIds.PanFire ||
-                          id == KitchenSfxIds.CreamWhip;
+                          id == KitchenSfxIds.CreamWhip || id == KitchenSfxIds.BatterMix;
         bool ui = id == KitchenSfxIds.TabletOpen || id == KitchenSfxIds.FreezerOpen ||
-                  id == KitchenSfxIds.UiClick;
+                  id == KitchenSfxIds.UiClick || id == KitchenSfxIds.StartShift ||
+                  id == KitchenSfxIds.MailNotify;
         return new KitchenSfxDefinition
         {
             id = id,

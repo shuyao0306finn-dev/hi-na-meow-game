@@ -15,19 +15,19 @@ MonoBehaviour:
   sfx:
   - id: SFX-CUT
     clip: {fileID: 8300000, guid: 84ee6000d44ad2441a8cbcec349f1b01, type: 3}
-    volume: 0.72
+    volume: 1.2
     spatialBlend: 1
     loop: 1
     notes: Continuous cutting; duration follows remaining gameplay progress.
   - id: SFX-FRY
     clip: {fileID: 8300000, guid: 34155b1280f2c994d8c9c08db9dfa77a, type: 3}
-    volume: 0.65
+    volume: 1.8
     spatialBlend: 1
     loop: 1
     notes: Continuous stir-frying per pan; duration follows remaining progress.
   - id: SFX-PAN-SIZZLE
     clip: {fileID: 8300000, guid: 7b32d9ddcc79cb8428654ec625557b7d, type: 3}
-    volume: 0.6
+    volume: 1.8
     spatialBlend: 1
     loop: 1
     notes: Per-pan sizzle from batter pour until removal or fire.
@@ -57,7 +57,7 @@ MonoBehaviour:
     notes: Successful placement only.
   - id: SFX-CREAM-WHIP
     clip: {fileID: 8300000, guid: 93f4ba8b908fbf449848d0dd74b770a6, type: 3}
-    volume: 0.7
+    volume: 1.2
     spatialBlend: 1
     loop: 1
     notes: Continuous whipping; duration follows remaining progress.
@@ -91,6 +91,66 @@ MonoBehaviour:
     spatialBlend: 1
     loop: 0
     notes: One per cash ledger collection.
+  - id: SFX-START-SHIFT
+    clip: {fileID: 8300000, guid: a9408b6a119f457892897b58815948a0, type: 3}
+    volume: 0.7
+    spatialBlend: 0
+    loop: 0
+    notes: One transition sting after a successful shift confirmation.
+  - id: SFX-BATTER-MIX
+    clip: {fileID: 8300000, guid: 8a0bc80035fe48a8a392a196655b9819, type: 3}
+    volume: 1.1
+    spatialBlend: 1
+    loop: 1
+    notes: Continuous wet-batter mixing while F is held; separate from cream whipping.
+  - id: SFX-MAIL-NOTIFY
+    clip: {fileID: 8300000, guid: 1dc3a389a2a740d5b2a07ce92823bc51, type: 3}
+    volume: 0.72
+    spatialBlend: 0
+    loop: 0
+    notes: One notification when a new customer review is created.
   typingClip: {fileID: 8300000, guid: 0b9df5b2744669d47ac4a0f8fa85198f, type: 3}
   typingVolume: 0.6
-  bgm: []
+  bgm:
+  - id: BGM-TITLE
+    title: 首界面
+    clip: {fileID: 8300000, guid: bf7d92ce95c14f7587775529dac81e80, type: 3}
+    order: 0
+    volume: 0.45
+    notes: Title and cat-selection screens.
+  - id: BGM-KITCHEN
+    title: 做饭音乐
+    clip: {fileID: 8300000, guid: ecd6b0f9c4f347e99a5e4e6c1cf5e0e8, type: 3}
+    order: 10
+    volume: 0.5
+    notes: Default in-shift preparation and business music.
+  - id: BGM-01
+    title: 音乐1
+    clip: {fileID: 8300000, guid: 68b2fffdac2e4b61a1a405644086a152, type: 3}
+    order: 20
+    volume: 0.45
+    notes: Alternate track available through manual K/L selection.
+  - id: BGM-02
+    title: 音乐2
+    clip: {fileID: 8300000, guid: 3ab8398d774448649f2a18f9063c3c43, type: 3}
+    order: 30
+    volume: 0.45
+    notes: Alternate track available through manual K/L selection.
+  - id: BGM-HAZARD
+    title: 突发状况音乐
+    clip: {fileID: 8300000, guid: 3aedc42ca88c47c094ab65f352d5850b, type: 3}
+    order: 40
+    volume: 0.5
+    notes: Active while any pan is on fire.
+  - id: BGM-DAY-END
+    title: 一天结束后的音乐
+    clip: {fileID: 8300000, guid: 84979fcbb10245849b83ba50e46285f5, type: 3}
+    order: 50
+    volume: 0.45
+    notes: Payment completion, closing, summary, and next-day options.
+  - id: BGM-FAILURE
+    title: 做的太差了的失败音乐
+    clip: {fileID: 8300000, guid: c4d096c679dc4cd187bcf42d49684376, type: 3}
+    order: 60
+    volume: 0.45
+    notes: Terminal bankruptcy state.

@@ -5,7 +5,7 @@ using UnityEngine;
 namespace MeowKitchen
 {
     /// <summary>
-    /// Stable identifiers for the thirteen kitchen sound effects. Values are the
+    /// Stable identifiers for kitchen sound effects. Values are the
     /// contract between gameplay/UI code and the audio configuration asset; never
     /// rename them for a locally imported clip.
     /// </summary>
@@ -24,13 +24,27 @@ namespace MeowKitchen
         public const string UiClick = "SFX-UI-CLICK";
         public const string CustomerOrder = "SFX-CUSTOMER-ORDER";
         public const string CashCollect = "SFX-CASH-COLLECT";
+        public const string StartShift = "SFX-START-SHIFT";
+        public const string BatterMix = "SFX-BATTER-MIX";
+        public const string MailNotify = "SFX-MAIL-NOTIFY";
 
         public static readonly string[] All =
         {
             Cut, Fry, PanSizzle, PanState, PanFire, Pickup, Putdown,
             CreamWhip, TabletOpen, FreezerOpen, UiClick, CustomerOrder,
-            CashCollect
+            CashCollect, StartShift, BatterMix, MailNotify
         };
+    }
+
+    public static class KitchenBgmIds
+    {
+        public const string Title = "BGM-TITLE";
+        public const string Kitchen = "BGM-KITCHEN";
+        public const string Hazard = "BGM-HAZARD";
+        public const string DayEnd = "BGM-DAY-END";
+        public const string Failure = "BGM-FAILURE";
+        public const string Alternate1 = "BGM-01";
+        public const string Alternate2 = "BGM-02";
     }
 
     [Serializable]
@@ -90,7 +104,7 @@ namespace MeowKitchen
 
         public KitchenSfxDefinition[] sfx = Array.Empty<KitchenSfxDefinition>();
 
-        [Tooltip("Tutorial body typewriter click. This is intentionally separate from the thirteen stable gameplay/UI SFX IDs.")]
+        [Tooltip("Tutorial body typewriter click. This stays separate from the stable gameplay/UI SFX IDs.")]
         public AudioClip typingClip;
 
         [Range(0f, 2f)]
