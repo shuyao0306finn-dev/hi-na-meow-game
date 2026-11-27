@@ -17,7 +17,7 @@ using UnityEngine.UI;
 ///
 /// 覆盖两块：
 ///   1. DayFlow 纯模型事实：前两单交付仍 Playing、第三单交付未收 AwaitFinalMoney、
-///      收完末款 EndOptions、交付即 999、没有第四位客人、重复收款拒收、
+///      收完末款 EndOptions、结算前 ranking=0（显示层映射 999）、没有第四位客人、重复收款拒收、
 ///      不同订单 / 旧回合 / 未知订单 / 重复订单负例，以及不按 Finished 或四饼数推断。
 ///   2. A2 结束页交付合同：配置缺件合法 notReady、共享
 ///      M3EndAssets.ValidateFormalPage(GameObject, out string[]) 的正例与
@@ -36,9 +36,6 @@ public static class M3D3Checks
     const string S1StartedKey = "MeowKitchen.S1";
     const string S1FinishedKey = "MeowKitchen.S1Finished";
     const string S1PassedKey = "MeowKitchen.S1Passed";
-    const string S2StartedKey = "MeowKitchen.S2";
-    const string S2FinishedKey = "MeowKitchen.S2Finished";
-    const string S2PassedKey = "MeowKitchen.S2Passed";
 
     [Serializable]
     public sealed class CaseRow
@@ -197,8 +194,8 @@ public static class M3D3Checks
                 && DayFlowState.CountDeliveredFirstDayOrders(model) == 3,
             Snapshot(model));
 
-        Add(result, "D3-DF-09", "第三单交付瞬间", "ranking=999（不等末款），book 未 Done",
-            model.ranking == KitchenModel.TopRankingPosition && !book.Done && book.index == 2,
+        Add(result, "D3-DF-09", "第三单交付瞬间", "ranking=0（未结算，显示层映射 999），book 未 Done",
+            model.ranking == 0 && !book.Done && book.index == 2,
             Snapshot(model));
 
         Add(result, "D3-DF-10", "AwaitFinalMoney 不制造订单完成", "属日末两态但还不是 EndOptions，钱仍在出餐口",
@@ -208,9 +205,11 @@ public static class M3D3Checks
             Snapshot(model));
 
         // ---- 收末款 = EndOptions
+        // 收最后一单会自动 FinishBusinessDay：TryCloseDay 扣掉当日房租（DailyFee），
+        // 所以余额净增 = 末单价格 - DailyFee，不是整单价格。
         bool collected3 = model.Press(Spot.Delivery);
-        Add(result, "D3-DF-11", "空手收末款", "balance+240，moneyOnTable=0，book.Done，phase=EndOptions",
-            collected3 && model.balance == balanceBefore3 + book.orders[2].price
+        Add(result, "D3-DF-11", "空手收末款", "balance+240-房租，moneyOnTable=0，book.Done，phase=EndOptions",
+            collected3 && model.balance == balanceBefore3 + book.orders[2].price - BusinessRules.DailyFee
                 && model.moneyOnTable == 0 && book.Done
                 && DayFlowState.EvaluateDayPhase(model) == DayPhase.EndOptions,
             Snapshot(model));
@@ -723,10 +722,11 @@ public static class M3D3Checks
             eval == null ? "<missing>" : eval.ToString());
         string[] phaseNames = Enum.GetNames(typeof(DayPhase));
         Add(result, "D3-API-07", "DayPhase 成员",
-            "SelectCat / PreOpen / Playing / AwaitFinalMoney / EndOptions，顺序固定",
-            phaseNames.Length == 5 && phaseNames[0] == "SelectCat"
+            "SelectCat / PreOpen / Playing / AwaitFinalMoney / EndOptions / Bankrupt / Closing，顺序固定",
+            phaseNames.Length == 7 && phaseNames[0] == "SelectCat"
                 && phaseNames[1] == "PreOpen" && phaseNames[2] == "Playing"
-                && phaseNames[3] == "AwaitFinalMoney" && phaseNames[4] == "EndOptions",
+                && phaseNames[3] == "AwaitFinalMoney" && phaseNames[4] == "EndOptions"
+                && phaseNames[5] == "Bankrupt" && phaseNames[6] == "Closing",
             string.Join(",", phaseNames));
 
         MethodInfo validate = typeof(M3EndAssets).GetMethod(
@@ -790,23 +790,13 @@ public static class M3D3Checks
         return method == null ? name + "=<missing>" : name + "():" + method.ReturnType.Name;
     }
 
-    // ------------------------------------------------------------ 旧 S1/S2 安全包装
+    // ------------------------------------------------------------ 旧 S1 安全包装 / 已退役 S2
 
     /// <summary>
     /// 与旧 S1UiChecks.Run 使用同一 SessionState 键和既有 InitializeOnLoad 退出钩子，
     /// 但绝不调用 PrototypeBuild.Prepare 或 S1UiChecks.Run；场景只在内存里新建且不保存。
     /// </summary>
     public static void RunLegacyS1()
-    {
-        RunLegacyProbe(true);
-    }
-
-    public static void RunLegacyS2()
-    {
-        RunLegacyProbe(false);
-    }
-
-    static void RunLegacyProbe(bool s1)
     {
         if (EditorApplication.isPlayingOrWillChangePlaymode)
         {
@@ -815,14 +805,25 @@ public static class M3D3Checks
         }
 
         EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
-        GameObject probe = new GameObject(s1 ? "S1 Probe" : "S2 Probe");
-        if (s1) probe.AddComponent<S1UiProbe>();
-        else probe.AddComponent<S2UiProbe>();
+        GameObject probe = new GameObject("S1 Probe");
+        probe.AddComponent<S1UiProbe>();
 
-        SessionState.SetBool(s1 ? S1StartedKey : S2StartedKey, true);
-        SessionState.SetBool(s1 ? S1FinishedKey : S2FinishedKey, false);
-        SessionState.SetBool(s1 ? S1PassedKey : S2PassedKey, false);
+        SessionState.SetBool(S1StartedKey, true);
+        SessionState.SetBool(S1FinishedKey, false);
+        SessionState.SetBool(S1PassedKey, false);
         EditorApplication.EnterPlaymode();
+    }
+
+    /// <summary>
+    /// 旧 S2 包装已退役：S2UiProbe 在 2026-11-25 集成提交后引用的旧平板页面节点
+    /// 已被交付 prefab 整页取代，页面级验收改由 -ordering-buttons-only、
+    /// -reviews-ui-only、-rankings-ui-only、-new-items-ui-only、-pause-ui-only、
+    /// -cooking-hud-check 与 -opening-ui-smoke 承担。
+    /// </summary>
+    public static void RunLegacyS2()
+    {
+        Debug.Log("M3_S2_CHECKS_RETIRED legacy S2 wrapper removed; tablet pages are covered by the focused smokes");
+        if (Application.isBatchMode) EditorApplication.Exit(0);
     }
 
     // ------------------------------------------------------------ 证据
