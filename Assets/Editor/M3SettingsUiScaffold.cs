@@ -429,7 +429,7 @@ public static class M3SettingsUiScaffold
         animator.updateMode = AnimatorUpdateMode.UnscaledTime;
         animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
         animator.applyRootMotion = false;
-        animator.keepAnimatorControllerStateOnDisable = false;
+        animator.keepAnimatorStateOnDisable = false;
     }
 
     public static void EnsureAnimationAssets()

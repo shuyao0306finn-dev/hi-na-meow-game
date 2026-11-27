@@ -183,7 +183,7 @@ public static class M3TabletUiScaffold
             if (animator == null) continue;
             animator.updateMode = AnimatorUpdateMode.UnscaledTime;
             animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
-            animator.keepAnimatorControllerStateOnDisable = false;
+            animator.keepAnimatorStateOnDisable = false;
             PrefabUtility.RecordPrefabInstancePropertyModifications(animator);
         }
         for (int i = 0; i < 5; i++)
@@ -210,7 +210,7 @@ public static class M3TabletUiScaffold
         animator.updateMode = AnimatorUpdateMode.UnscaledTime;
         animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
         animator.applyRootMotion = false;
-        animator.keepAnimatorControllerStateOnDisable = false;
+        animator.keepAnimatorStateOnDisable = false;
         EditorUtility.SetDirty(animator);
         EditorUtility.SetDirty(group);
     }

@@ -285,7 +285,7 @@ public static class M3MainMenuUiScaffold
         animator.updateMode = AnimatorUpdateMode.UnscaledTime;
         animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
         animator.applyRootMotion = false;
-        animator.keepAnimatorControllerStateOnDisable = false;
+        animator.keepAnimatorStateOnDisable = false;
 
         if (button.onClick.GetPersistentEventCount() != 0)
             throw new InvalidOperationException("共享按钮有持久 OnClick，拒绝继承业务回调：" + button.name);

@@ -78,7 +78,7 @@ public static class M3UiScaffoldAssets
         if (animator.runtimeAnimatorController == null) throw new InvalidOperationException("Missing UI controller: " + controllerPath);
         animator.updateMode = AnimatorUpdateMode.UnscaledTime;
         animator.cullingMode = AnimatorCullingMode.AlwaysAnimate; animator.applyRootMotion = false;
-        animator.keepAnimatorControllerStateOnDisable = false;
+        animator.keepAnimatorStateOnDisable = false;
         return animator;
     }
 
