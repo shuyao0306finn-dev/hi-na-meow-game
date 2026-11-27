@@ -108,12 +108,25 @@ namespace MeowKitchen
             game.menuOpen = false;
             manager = game.AudioManager;
             var delivered = KitchenAudioConfig.LoadDefault();
-            Check(delivered != null && delivered.FindMissingSfxIds().Count == 0 && delivered.typingClip != null,
+            Check(delivered != null && delivered.FindMissingSfxIds().Count == 0 && delivered.typingClip != null &&
+                  delivered.bgm != null && delivered.bgm.Length == 7,
                 "scene build contains all delivered SFX and the typing clip");
             manager.Initialize(delivered);
+            musicInput.Initialize(game, manager);
+            Check(manager.SelectedTrackId == KitchenBgmIds.Title, "delivered BGM starts on the title theme");
+            game.started = false;
+            Check(musicInput.ResolveContextTrack() == KitchenBgmIds.Title, "title context selects title BGM");
+            game.started = true;
+            game.model.BeginPreOpenDay();
+            Check(musicInput.ResolveContextTrack() == KitchenBgmIds.Kitchen, "shift context selects kitchen BGM");
+            musicInput.enabled = false;
             Check(manager.PlayOneShot(KitchenSfxIds.CashCollect, "delivered-probe", "delivered-once", Vector3.zero),
                 "delivered positional clip loads and plays");
             Check(manager.PlayTyping(), "delivered typing clip loads and plays");
+            Check(manager.PlayOneShot(KitchenSfxIds.StartShift, "delivered-start", "delivered-start", Vector3.zero),
+                "delivered shift-start sting loads and plays");
+            Check(manager.PlayOneShot(KitchenSfxIds.MailNotify, "delivered-mail", "delivered-mail", Vector3.zero),
+                "delivered mail notification loads and plays");
             fixture = CreateFixture();
             manager.Initialize(fixture);
             Check(FindObjectsOfType<KitchenAudioManager>().Length == 1, "reinitialization does not duplicate managers");
@@ -236,6 +249,14 @@ namespace MeowKitchen
             // Real state operations are sampled explicitly; no generated fixture is saved to Assets.
             game.Restart();
             game.ObserveAudioNow();
+            game.model.reviews.Add(new ReviewEntry(
+                "audio-mail-review", "audio-mail-order", "Customer01", "周一困", 5, "", null,
+                false, false, false, 0, 1, new[] { new[] { Ingredient.Potato } }, false));
+            int mailCount = manager.PlayedOneShotCount;
+            game.ObserveAudioNow();
+            Check(manager.PlayedOneShotCount == mailCount + 1, "new customer review dispatches one mail notification");
+            game.Restart();
+            game.ObserveAudioNow();
             manager.ClearSceneSounds("gameplay-test");
             int count = manager.PlayedOneShotCount;
             Check(game.model.Press(Spot.BowlShelf), "real bowl pickup succeeds");
@@ -324,6 +345,12 @@ namespace MeowKitchen
             Check(manager.ActiveLoopCount == 1, "actual frying progress starts its continuous sound");
             game.model.Work(Spot.Stove, 1.75f); game.ObserveAudioWork(Spot.Stove, true, true);
             Check(manager.ActiveLoopCount == 0, "completed frying stops its continuous sound");
+            game.model.slots[Spot.Mixing] = new Item(Kind.WetBowl);
+            game.model.held = new Item(Kind.Mixer);
+            game.model.Work(Spot.Mixing, .25f); game.ObserveAudioWork(Spot.Mixing, true);
+            Check(manager.ActiveLoopCount == 1, "actual batter mixing starts its continuous sound");
+            game.ObserveAudioWork(Spot.Mixing, false);
+            Check(manager.ActiveLoopCount == 0, "batter mixing stops on release");
             game.model.slots[Spot.Mixing] = new Item(Kind.CreamBottle);
             game.model.held = new Item(Kind.Mixer);
             game.model.Work(Spot.Mixing, .25f); game.ObserveAudioWork(Spot.Mixing, true);
@@ -341,7 +368,9 @@ namespace MeowKitchen
             count = manager.PlayedOneShotCount;
             Check(game.model.Press(Spot.Delivery), "actual finished plate is accepted");
             game.ObserveAudioNow();
-            Check(game.model.moneyOnTable > 0 && manager.PlayedOneShotCount == count, "customer placing money does not ring cash collection");
+            Check(game.model.moneyOnTable > 0 && manager.PlayedOneShotCount == count + 1,
+                "delivery creates one mail notification but does not ring cash collection");
+            count = manager.PlayedOneShotCount;
             int balance = game.model.balance;
             Check(game.model.Press(Spot.Delivery), "actual table cash enters the balance");
             game.ObserveAudioNow();
@@ -421,8 +450,16 @@ namespace MeowKitchen
             input.ObserveOpenNow();
             input.ObserveOpenNow();
             Check(manager.PlayedOneShotCount == count + 1, "opening and refreshing the tablet use one dedicated open sound");
+            yield return null;
+            Check(game.tablet.IsOpen && game.tabletDesktop != null &&
+                  game.tabletDesktop.page.gameObject.activeInHierarchy &&
+                  !game.tabletView.Frame.gameObject.activeInHierarchy,
+                "opening the tablet shows the hand-drawn desktop without the legacy frame");
             game.tablet.Close();
             input.ObserveOpenNow();
+            yield return null;
+            Check(!game.tablet.IsOpen && !game.tabletDesktop.page.gameObject.activeInHierarchy,
+                "closing the tablet hides the hand-drawn desktop");
         }
     }
 }
